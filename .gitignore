@@ -1,0 +1,20 @@
+# API-nycklar och hemligheter
+.env
+.env.*
+!.env.example
+
+# Installerade paket
+node_modules/
+
+# Byggfiler
+dist/
+build/
+
+# Loggar
+*.log
+
+# Lokala inställningar
+*.local
+
+# Säkerhetskopior
+*.zip
