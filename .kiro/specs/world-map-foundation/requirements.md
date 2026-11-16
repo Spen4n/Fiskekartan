@@ -22,7 +22,9 @@ The World Map Foundation defines the entry point and primary navigation surface 
 - **Compass**: The directional indicator control visible in Map_View.
 - **Continent_Shortcut**: A dropdown UI control that moves the camera to a preset region of the globe, labelled with English continent names.
 - **Transition**: The animated change between Main_Menu state and Map_View state triggered by zooming past a defined threshold.
-- **Zoom_Threshold**: The zoom level at which the Transition begins. The exact value is a technical decision for the design phase; it must be configurable so it can be adjusted during development.
+- **Zoom_Threshold**: The zoom level at which the Transition begins. The approved design sets it to zoom 5; it must remain configurable so it can be adjusted during development.
+- **Detail_Label_Zoom**: The zoom level from which regular detailed map labels appear and continent labels disappear. The approved design sets it to zoom 11; it must remain configurable.
+- **Mobile_Menu**: The navigation overlay opened by the hamburger menu button on viewports narrower than 768 px.
 
 ## Requirements
 
@@ -33,7 +35,7 @@ The World Map Foundation defines the entry point and primary navigation surface 
 #### Acceptance Criteria
 
 1. THE Application SHALL render the Globe as the central, dominant visual element of the Main_Menu.
-2. THE Globe SHALL be presented in a clean state: no fishing pins, cluster indicators, place names, or continent text labels shall be rendered on the Globe surface in the initial version.
+2. WHILE the zoom level is below the Zoom_Threshold, THE Globe SHALL be presented in a clean state: no fishing pins, cluster indicators, or geographic text labels of any kind, including continent names, SHALL be rendered on the Globe surface.
 3. WHEN the Globe is rendered, THE Globe_Scene SHALL apply even, consistent illumination across the Globe surface such that all landmasses remain clearly readable. The lighting SHALL convey a sense of natural light from above consistent with the approved design reference `01_world_map_startmenu_globe.png`. No hemisphere shall render so dark that landmasses become indistinguishable.
 4. THE Globe SHALL convey subtle three-dimensional depth through gentle shading and a soft specular highlight on the lit side, without producing a strongly contrasting dark hemisphere that would obscure landmass readability.
 
@@ -71,7 +73,7 @@ The World Map Foundation defines the entry point and primary navigation surface 
 
 1. THE Application SHALL apply a colour palette using premium dark forest-green and deep-blue as dominant tones, with warm bronze/gold as the accent colour for interactive elements (buttons, icons, and decorative ornaments) and all other UI surfaces.
 2. THE Sidebar SHALL display bronze ornaments and wave motifs consistent with the antique Greek wave ornament visual language, without covering or crowding navigable content areas.
-3. WHILE the Application is in Main_Menu state, THE Sidebar SHALL display exactly the following navigation items in top-to-bottom order: World Map, Fish Compendium, My Profile, Options.
+3. WHILE the Application is in Main_Menu state on a viewport 768 px wide or wider, THE Sidebar SHALL display exactly the following navigation items in top-to-bottom order: World Map, Fish Compendium, My Profile, Options. On narrower viewports, the same navigation items in the same order SHALL be provided inside the Mobile_Menu defined in Requirement 9 AC-5 and AC-6.
 4. WHILE the Application is in Main_Menu state, THE Application SHALL render Trophies and News as visually distinct placeholder elements that are non-interactive: they SHALL produce no navigation, state change, or user-facing feedback on any pointer or keyboard event, and SHALL have no click handler or routing target.
 5. WHILE the Application is in Main_Menu state, THE Application SHALL render Trophies and News placeholder elements in a visually disabled style — distinguishable from the active navigation items in AC-3 through reduced opacity or an equivalent visual treatment indicating unavailability — so that users understand these areas are not yet functional.
 
@@ -95,11 +97,17 @@ The World Map Foundation defines the entry point and primary navigation surface 
 #### Acceptance Criteria
 
 1. THE Map SHALL render a top-down, non-tilted view in the initial version. Map tilt is explicitly deferred.
-2. THE Map SHALL render towns, roads, water bodies, terrain, coastlines, and readable place-name labels.
+2. THE Map SHALL render towns, roads, water bodies, terrain, and coastlines.
 3. THE Map SHALL apply a green/blue tonal colour scheme consistent with the game-inspired aesthetic shown in design reference `02_world_map_karlskrona_style.png`. The reference is an artistic guide, not a pixel-perfect rendering target.
 4. WHEN the Main_Menu panels complete their hide animation after a Transition, THE Map SHALL fill the full application viewport with no visible gap or uncovered area.
 5. WHEN the Map is first displayed after a Transition from the Globe, THE Map SHALL centre on the geographic location and zoom level that was in view on the Globe at the moment the Transition was triggered, preserving the user's navigation context.
 6. WHILE map tile data is being fetched, THE Map SHALL display a loading indicator in place of any unloaded tile area.
+7. WHILE the zoom level is below the Zoom_Threshold, THE Map SHALL NOT display any geographic text labels.
+8. WHILE the zoom level is at or above the Zoom_Threshold and below the Detail_Label_Zoom, THE Map SHALL display continent names as the only geographic text labels and SHALL NOT display country, state, city, town, road, water-body, point-of-interest, or other geographic labels.
+9. THE continent labels SHALL use the English names Europe, Asia, Africa, North America, South America, Oceania, and Antarctica, SHALL be styled subtly and consistently with the approved design reference `01_world_map_startmenu_globe.png` so that they do not compete with the map for attention, and SHALL have no click, hover, or navigation behaviour.
+10. WHILE the zoom level is at or above the Detail_Label_Zoom, THE Map SHALL display regular detailed labels, including country, city, town, and road labels and other relevant geographic labels, and SHALL NOT display continent labels.
+11. WHEN the zoom level crosses the Zoom_Threshold or the Detail_Label_Zoom in either direction, THE label changes SHALL NOT introduce blank frames, flicker, or any interruption of the seamless Transition required by Requirement 5.
+12. IF the browser or device cannot initialise WebGL2, THEN THE Application SHALL display a clear English message, in place of the map, explaining that the map cannot be displayed and suggesting an up-to-date browser or turning on hardware acceleration, and SHALL NOT show a blank or frozen screen.
 
 ### Requirement 7: 2D Map Navigation Controls
 
@@ -141,10 +149,13 @@ The World Map Foundation defines the entry point and primary navigation surface 
 
 #### Acceptance Criteria
 
-1. THE Application SHALL adapt the Main_Menu globe layout to viewport widths between 375 px and 767 px such that the Globe remains the dominant visual element and the Sidebar navigation items remain visible and operable without horizontal scrolling.
+1. THE Application SHALL adapt the Main_Menu globe layout to viewport widths between 375 px and 767 px such that the Globe remains the dominant visual element and navigation is provided through the Mobile_Menu without horizontal scrolling.
 2. THE Map_View SHALL support touch gestures (pinch-to-zoom, single-finger pan, two-finger rotation) as the primary interactions on touch devices.
-3. THE Continent_Shortcut dropdown SHALL be available on both desktop and mobile. Its size, placement, and trigger affordance SHALL adapt responsively to the available viewport. The exact layout details are a decision for the technical design phase.
+3. THE Continent_Shortcut dropdown SHALL be available on both desktop and mobile. On viewports narrower than 768 px it SHALL be located inside the Mobile_Menu, and its size and placement SHALL adapt responsively to the available viewport.
 4. THE Application SHALL be operable on a 375 px wide mobile viewport with no horizontal overflow, all interactive controls having a touch target of at least 44 × 44 px, and all primary content visible without zooming.
+5. WHILE the viewport is narrower than 768 px, THE Application SHALL provide navigation through a hamburger menu button in the top-left corner that opens the Mobile_Menu. THE Mobile_Menu SHALL be collapsed by default when the Application loads. THE menu button SHALL have an accessible name, SHALL expose its expanded or collapsed state to assistive technologies, SHALL be operable with the Enter or Space key, and SHALL have a touch target of at least 44 × 44 px. In Map_View, the same button SHALL provide the menu access defined in Requirement 7 AC-15.
+6. WHEN the user opens the Mobile_Menu in Main_Menu state, THE Application SHALL display as an overlay above the map the four navigation items in the order defined in Requirement 4 AC-3, the Continent_Shortcut dropdown, and the Trophies and News placeholders, which SHALL remain non-interactive and visually disabled as defined in Requirement 4 AC-4 and AC-5.
+7. WHEN the Mobile_Menu is open and the user activates the menu button or presses the Escape key, THE Application SHALL close the Mobile_Menu and return keyboard focus to the menu button.
 
 ## Technical Architecture Notes
 
@@ -152,7 +163,7 @@ The following notes record verified findings from pre-design research. They info
 
 ### MapLibre GL JS Globe Projection
 
-MapLibre GL JS 5.0 (released January 2025) includes a native globe projection. Key verified properties:
+MapLibre GL JS 5.0 (released January 2025) introduced a native globe projection, which MapLibre GL JS 6.x keeps. The project uses 6.18.0. Key verified properties:
 
 - Renders the same vector tile data as the Mercator map — no separate Three.js scene or second canvas is required.
 - The projection transitions automatically and smoothly from globe to Mercator around zoom level 12 via a shader-driven `globeness` parameter. This transition is designed to be imperceptible and matches the seamless requirement in Requirement 5.
@@ -177,7 +188,7 @@ Verified directly against [openfreemap.org](https://openfreemap.org) and its [Te
 
 ## Open Questions
 
-The following questions require decisions during the technical design phase. Product-level open questions have been resolved and removed from this table.
+These three technical questions were resolved in the approved technical design (design.md): OQ-04 uses a single MapLibre GL JS instance with native globe projection; OQ-05 uses OpenFreeMap tiles with a customised Liberty style; OQ-08 sets the Zoom_Threshold to zoom 5 and the projection transition to zoom 9–11. The table is kept for traceability.
 
 | ID | Question | Affects | Owner |
 |----|----------|---------|-------|

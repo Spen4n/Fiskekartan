@@ -1,12 +1,12 @@
-﻿# Design Document: World Map Foundation
+# Design Document: World Map Foundation
 
 ## Overview
 
 The World Map Foundation is the visual and interactive core of Fiskekartan. It delivers an interactive 3D globe main menu set against an underwater environment, a seamless zoom-driven transition to a 2D fishing map, and the foundational navigation controls on which all future features will be built.
 
-The entire rendering surface is a single **MapLibre GL JS 5.x** instance. MapLibre's native globe projection eliminates any need for a separate Three.js canvas; the same WebGL context renders both the globe and the flat 2D map. The underwater background scene (gradient, light rays, particles, fish silhouettes) lives in a separate DOM layer behind the MapLibre canvas using CSS and Canvas2D — it never touches MapLibre's WebGL context.
+The entire rendering surface is a single **MapLibre GL JS 6.x** (6.18.0) instance. MapLibre's native globe projection eliminates any need for a separate Three.js canvas; the same WebGL context renders both the globe and the flat 2D map. The underwater background scene (gradient, light rays, particles, fish silhouettes) lives in a separate DOM layer behind the MapLibre canvas using CSS and Canvas2D — it never touches MapLibre's WebGL context.
 
-Five independently configurable zoom constants govern every transition in the system and are defined in one place (`src/config/mapConstants.ts`) so they can be tuned during visual testing without editing component code.
+Seven zoom constants govern every transition and label band in the system and are defined in one place (`src/config/mapConstants.ts`) so they can be tuned during visual testing without editing component code.
 
 ## Architecture
 
@@ -17,7 +17,7 @@ graph TD
     A --> D[UIOverlay<br/>z-index 2]
     B --> B1[CSS gradient<br/>deep navy to teal]
     B --> B2[Canvas2D<br/>particles · light rays · fish silhouettes]
-    C --> C1[MapLibre GL JS 5.x<br/>globe to Mercator via zoom interpolation]
+    C --> C1[MapLibre GL JS 6.x<br/>globe to Mercator via zoom interpolation]
     D --> D1[Sidebar<br/>slides left on Map_View]
     D --> D2[MapControls<br/>compass · zoom buttons · my-location]
     D --> D3[SearchPlaceholder<br/>static icon — no behaviour]
@@ -25,6 +25,8 @@ graph TD
 ```
 
 `<BackgroundScene>` and `<MapLibreContainer>` are `position: fixed; inset: 0` siblings. The MapLibre canvas uses a **transparent CSS background** so that the underwater gradient is visible through ocean areas while the globe is displayed. The MapLibre style's `background-color` paint property is set to `transparent` for zoom levels below `PROJECTION_TRANSITION_START`, so land polygons render over the underwater gradient while ocean areas remain see-through. At zoom levels above `PROJECTION_TRANSITION_END` the background colour transitions to the dark aquatic map colour so the 2D map has a solid ground.
+
+**Style loading:** `MapLibreContainer` fetches the self-hosted base style (`/map-styles/fiskekartan.json`), passes it through the pure function `buildMapStyle()` (see Label zoom rules), and creates the map with the resulting style object.
 
 ### Application state machine
 
@@ -66,6 +68,12 @@ export const UI_PANEL_THRESHOLD = 5;
 // These are independent concerns.
 export const PROJECTION_TRANSITION_START = 9;
 export const PROJECTION_TRANSITION_END   = 11;
+
+// Label zoom bands (Requirement 6 AC-7 to AC-11).
+// Continent names only from CONTINENT_LABEL_MIN_ZOOM up to (not including)
+// DETAIL_LABEL_MIN_ZOOM; regular detailed labels from DETAIL_LABEL_MIN_ZOOM.
+export const CONTINENT_LABEL_MIN_ZOOM = UI_PANEL_THRESHOLD;        // 5
+export const DETAIL_LABEL_MIN_ZOOM    = PROJECTION_TRANSITION_END; // 11
 ```
 
 **Why these values?**
@@ -194,6 +202,25 @@ interface ContinentShortcutProps {
 - On position unavailable / insufficient accuracy: display error message; leave map position unchanged.
 - Never perform background GPS tracking.
 
+### Component: MobileMenu
+
+**Purpose:** Hamburger navigation used on viewports narrower than 768 px (Requirement 9 AC-5 to AC-7).
+
+**Interface:**
+
+```typescript
+interface MobileMenuProps {
+  mapView: boolean;   // Main_Menu content vs. Map_View menu content
+}
+```
+
+**Responsibilities:**
+- Render one menu `<button>` in the top-left corner, collapsed by default on load, with `aria-label="Open navigation menu"`, `aria-expanded`, and `aria-controls` pointing at the menu panel. The tap area is at least 44 × 44 px.
+- In Main_Menu state, the open panel overlays the map and contains the four navigation items (World Map, Fish Compendium, My Profile, Options), the `ContinentShortcut` dropdown, and the Trophies and News placeholders, which stay non-interactive and visually disabled.
+- In Map_View state, the same button opens the map menu (Fish Compendium, My Profile, Options) required by Requirement 7 AC-15, so mobile has one top-left menu control.
+- Close on a second button press or the Escape key, and return focus to the menu button.
+- On viewports 768 px or wider this component is not rendered; the desktop `Sidebar` and the Map_View menu icon in `MapControls` are used instead.
+
 ## Data Models
 
 ### ContinentPreset
@@ -296,11 +323,49 @@ sequenceDiagram
     end
 ```
 
+## MapLibre GL JS v6 integration
+
+The project uses **MapLibre GL JS 6.18.0**, the latest stable v6 release. v6 was chosen over v5 because no map code existed yet, so the move costs nothing now and avoids a migration later.
+
+**Security note.** `npm audit` flags `maplibre-gl <= 6.4.0` for the attribution sanitizer advisory GHSA-jrc7-96c5-q579. The v5.24.1 release notes show that the same fix (#8189) was also released for v5, so the advisory's range is wider than the real exposure. With 6.18.0 installed, `npm audit` reports 0 vulnerabilities.
+
+**ES module imports.** v6 is published as ES modules only and has no default export. Code uses named or namespace imports:
+
+```typescript
+import { Map, NavigationControl, GPUInitializationError, setWorkerUrl } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+```
+
+**Worker setup with Vite.** Bundlers must point MapLibre at its worker file once, before the first map is created (`src/map/maplibreSetup.ts`):
+
+```typescript
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+setWorkerUrl(workerUrl);
+```
+
+The worker is then served from the app's own origin, so a future Content Security Policy only needs `worker-src 'self'` and `img-src data: blob: 'self'`.
+
+**WebGL2 is required.** v6 removed WebGL1 support. When WebGL2 is unavailable, the `Map` constructor throws `GPUInitializationError` instead of returning a map. `MapLibreContainer` catches this error and shows a message instead of a blank screen (see Error Handling). Any other constructor error is shown with a generic message and logged to the console.
+
+**Compatibility with the approved design**
+
+| Design feature | v6 status |
+|---|---|
+| Globe projection and zoom-interpolated `vertical-perspective` → `mercator` expression | Supported; `projection.type` accepts `interpolate` expressions in the v6 style spec |
+| `setProjection`, `NavigationControl` (compass), `GlobeControl` | Exported and unchanged |
+| `easeTo`, `flyTo`, `rotateTo`, `stop`, `moveend` chaining (auto-rotation) | Unchanged public API |
+| `pitchWithRotate: false`, `touchPitch: false` (no tilt) | Unchanged map options |
+| Style JSON, GeoJSON continent label source, symbol layer `minzoom`/`maxzoom` | Unchanged |
+| `map.transform` | Removed in v6; the design does not use it |
+| `styleimagemissing` image resolution | Changed in v6; the design does not use it |
+| Vector tile overscaling (`zoomLevelsToOverscale` default) | Changed in v6 and may alter label placement slightly; covered by the label visual checks in Checkpoint 2 |
+
+**Testing.** Vitest runs ES modules natively. Unit tests replace `maplibre-gl` with the shared mock, so WebGL is never needed in tests.
 ## Globe and Projection
 
 ### Projection configuration
 
-MapLibre GL JS 5.0 accepts a `projection` field in the style spec that supports an `interpolate` expression over zoom:
+MapLibre GL JS (globe projection since 5.0; this project uses 6.18.0) accepts a `projection` field in the style spec that supports an `interpolate` expression over zoom:
 
 ```json
 "projection": {
@@ -328,11 +393,43 @@ The MapLibre canvas element receives `background: transparent` via CSS. The Libe
 
 Land polygons render on top of the transparent ocean, so the underwater gradient is visible only through ocean areas — exactly as the approved design reference shows.
 
-### Label suppression on the globe
+### Label zoom rules
 
-All symbol layers (city names, country labels, road labels, place names) in the custom Liberty style JSON receive a `minzoom` value equal to `UI_PANEL_THRESHOLD` (5). Labels are therefore invisible while the user is in `Main_Menu` state and appear only once the user has zoomed into `Map_View`. This is a style-layer property set during the Maputnik customisation session and requires no runtime JavaScript.
+| Zoom | Labels shown |
+|---|---|
+| Below 5 (`CONTINENT_LABEL_MIN_ZOOM`) | None |
+| 5 up to (not including) 11 | Continent names only |
+| 11 (`DETAIL_LABEL_MIN_ZOOM`) and above | Regular detailed labels (countries, states, cities, towns, roads, water, points of interest as styled); no continent names |
 
-The globe therefore shows clean landmass geometry with no text clutter, consistent with the approved design reference `01_world_map_startmenu_globe.png` and Requirement 1 AC-2.
+**Why the existing Liberty label layers cannot simply be enabled**
+
+1. Continent features in the OpenMapTiles `place` layer (`class = continent`) are only written to tiles at zoom 0–3. OpenFreeMap generates its tiles with Planetiler's OpenMapTiles profile, whose `Place` layer sets `setZoomRange(0, 3)` for continent points. Tiles at zoom 5–10 contain no continent features, so a style layer filtering on `class = continent` would render nothing in the required band. Liberty also has no dedicated continent label layer.
+2. Liberty's country label layers (`label_country_1`, `label_country_2`, `label_country_3`) have `maxzoom: 9`, and `label_state` has `minzoom: 5` and `maxzoom: 8`. Raising only their `minzoom` to 11 would hide them permanently. Country and state points have no maximum tile zoom (Planetiler sets only a minimum zoom for them), so lifting the style `maxzoom` is safe.
+3. Liberty contains 25 symbol layers (place, road, water, POI, house number and others) with minimum zooms from 0 upward. All of them must be held back until zoom 11.
+
+**Approach: `buildMapStyle()` applied at load time**
+
+`src/map/buildMapStyle.ts` is a pure function. It takes the base style JSON (customised Liberty) and returns the style passed to MapLibre:
+
+- For every symbol layer from the base style, set `minzoom` to `max(layer.minzoom ?? 0, DETAIL_LABEL_MIN_ZOOM)`. If the layer's `maxzoom` is at or below `DETAIL_LABEL_MIN_ZOOM`, remove the `maxzoom` so the layer is not permanently hidden. The density and size of country and state labels at zoom 11+ are tuned visually in Checkpoint 2.
+- Add a GeoJSON source `continent-labels` with seven point features generated in code from `CONTINENT_PRESETS`, using each preset's English `label`. The anchor is the preset centre unless an optional `labelAnchor: [lng, lat]` is added to the preset. No external data or extra network request is involved.
+- Add one symbol layer `continent-label` with `minzoom: CONTINENT_LABEL_MIN_ZOOM` and `maxzoom: DETAIL_LABEL_MIN_ZOOM`. MapLibre hides a layer at zooms greater than or equal to its `maxzoom`, so the continent band and the detailed band never overlap.
+
+Keeping these rules in code, instead of hand-editing 25 layers in Maputnik, means the thresholds come from `mapConstants.ts`, survive later Maputnik colour edits, and can be unit- and property-tested without WebGL.
+
+**Continent label styling.** The labels are subtle and match `01_world_map_startmenu_globe.png`:
+
+- Font `Noto Sans Regular`, served by OpenFreeMap's glyph endpoint and already used by Liberty, so no extra font hosting is needed.
+- Upper case with wide letter spacing (`text-letter-spacing` about 0.3) and a modest `text-size` of roughly 12–16 px that grows slightly with zoom.
+- Warm off-white or bronze text (`#e8dfc8` range) at about 60% opacity, with a soft dark-teal halo (`#0a2a3a`).
+- `text-opacity` interpolates from its normal value at zoom 10 to 0 at zoom 11, so continent names fade out just before detailed labels appear. Detailed labels fade in with MapLibre's default symbol fade (`fadeDuration`, 300 ms).
+- No click or hover handlers are attached to the layer.
+
+Exact values are tuned visually in Checkpoint 2.
+
+**Seamless transition.** The switch to detailed labels happens at zoom 11, which equals `PROJECTION_TRANSITION_END`, when the map has finished flattening. Detailed labels therefore never appear during the globe-to-Mercator blend. Only seven sparse continent labels exist during the zoom 9–11 blend. The collision-box misalignment described in MapLibre issue #6542 is not expected to be visible with so few labels; this is checked in the visual verification checklist.
+
+**Globe overview (zoom below 5).** No labels are shown, as required by Requirement 1 AC-2.
 
 ### Auto-rotation
 
@@ -431,6 +528,7 @@ The following clarifies which controls and behaviours are active in this range:
 | Top-left menu icon | Visible — provides access to Compendium, Profile, Options |
 | Compass, +/− zoom, My Location | Visible and fully interactive |
 | Search placeholder icon | Visible (non-interactive) |
+| Map labels | Continent names only; detailed labels appear from zoom 11 |
 | Auto-rotation | Stopped — `spinGlobe()` exits early when `zoom >= UI_PANEL_THRESHOLD` |
 | Continent shortcuts | Remain in the hidden Sidebar; not reachable in this state |
 | Globe drag rotation | Still active — the user can drag-rotate the globe as before |
@@ -493,7 +591,8 @@ Both Dark and Fiord are available at `https://tiles.openfreemap.org/styles/dark`
 | National parks / forests | Darker green, subtle |
 | Buildings | Very dark, near-invisible |
 | Background (globe ocean) | Transparent (see Globe section above) |
-| Symbol layer minzoom | `UI_PANEL_THRESHOLD` (5) across all symbol layers |
+| Label zoom bands | Applied in code by `buildMapStyle()`, not edited in Maputnik (see Label zoom rules) |
+| Continent labels | Warm off-white/bronze, about 60% opacity, dark-teal halo (see Label zoom rules) |
 
 Exact hex values must be confirmed against `02_world_map_karlskrona_style.png` during the Maputnik session.
 
@@ -501,7 +600,7 @@ Exact hex values must be confirmed against `02_world_map_karlskrona_style.png` d
 
 The MapLibre canvas is `position: fixed; inset: 0; width: 100%; height: 100%` — it fills the viewport on all device sizes automatically.
 
-**Mobile Sidebar (<= 767 px):** Hidden by default, toggled by a hamburger button in the top-left of `<UIOverlay>`. When open it overlays the map rather than pushing it, keeping the globe fully visible. Exact mobile layout to be confirmed before implementation (see Open Items).
+**Mobile navigation (< 768 px), approved:** a hamburger menu button in the top-left corner opens the `MobileMenu` overlay. It is collapsed by default, has accessible name and expanded-state attributes, works with Enter, Space and Escape, and has a touch target of at least 44 × 44 px. The open overlay sits above the map instead of pushing it, so the globe stays visible behind it. The desktop `Sidebar` is not shown at these widths.
 
 **Touch targets:** All interactive controls must have a minimum tap area of 44 x 44 px (WCAG 2.5.5). Actual visible icon size may be smaller if surrounding padding meets this minimum.
 
@@ -535,12 +634,19 @@ Keyboard navigation: MapLibre supports arrow-key pan and +/- zoom on the map can
 **Response:** Display inline error message: "Your current location could not be determined."
 **Recovery:** Map position left unchanged. User may try again.
 
+### WebGL2 unavailable
+
+**Condition:** the `Map` constructor throws `GPUInitializationError` because the browser or device does not support WebGL2, or hardware acceleration is turned off.
+**Response:** show a full-screen message in the underwater visual style instead of the map: "The map can't be displayed. Fiskekartan needs WebGL2, which this browser or device doesn't support or has turned off. Please try an up-to-date browser, or turn on hardware acceleration in your browser settings."
+**Recovery:** no automatic retry. The message stays until the user reloads the page. The background scene still renders because it does not use WebGL.
 ### Tile load failure
 
 **Condition:** Network error or OpenFreeMap returns non-2xx for a tile request.
 **Response:** MapLibre GL JS renders a loading indicator in the failed tile area (Requirement 6 AC-6). No application-level error handler needed for individual tile failures.
 
 ## Testing Strategy
+
+**Test environment note:** MapLibre GL JS needs WebGL, which jsdom does not provide. Unit and property-based tests mock `maplibre-gl`. Real rendering, projection blending and label behaviour are verified manually in a browser using the visual verification checklist.
 
 ### Unit testing
 
@@ -550,6 +656,9 @@ Keyboard navigation: MapLibre supports arrow-key pan and +/- zoom on the map can
 - `useReducedMotion` hook returns correct value and re-fires on media query change.
 - Geolocation state machine: all three outcomes (success, denied, unavailable).
 - Auto-rotation: `map.stop()` is called on user interaction; `startRotation()` is not called when reduced motion is active.
+- `buildMapStyle()`: every base symbol layer ends with `minzoom >= DETAIL_LABEL_MIN_ZOOM`; layers with a base `maxzoom` at or below 11 have it removed; the `continent-label` layer and `continent-labels` source exist with seven English names.
+- `MobileMenu`: collapsed on first render; `aria-expanded` toggles; Escape closes it and returns focus; Trophies and News inside it are non-interactive.
+- `MapLibreContainer`: when the mocked `Map` constructor throws `GPUInitializationError`, the WebGL2 message is rendered and no map instance is stored.
 
 ### Property-based testing
 
@@ -559,6 +668,7 @@ Keyboard navigation: MapLibre supports arrow-key pan and +/- zoom on the map can
 - For any sequence of zoom events that crosses `UI_PANEL_THRESHOLD` k times, the final `mapView` state matches the final zoom comparison — no event is dropped or double-processed.
 - For any `ContinentPreset` in the array, `zoom >= MAP_MIN_ZOOM` and `zoom < UI_PANEL_THRESHOLD`.
 - For any sequence of idle-timer-fire and user-interaction events interleaved with reduced-motion toggles, whenever `reducedMotion` is `true` at the end of the sequence, `startRotation()` has not been called after the last reduced-motion activation.
+- For any generated set of base symbol layers with arbitrary `minzoom` and `maxzoom` values, and any zoom z in `[MAP_MIN_ZOOM, MAP_MAX_ZOOM]`, the layers visible at z after `buildMapStyle()` follow the three label bands (Property 7).
 
 ### Visual verification
 
@@ -571,9 +681,10 @@ The projection transition between zoom 9 and zoom 11 must be verified visually d
 | Slow continuous zoom from 1 to 14 | Globe morphs smoothly to flat map; no blank frames, no tile swap visible |
 | Slow continuous zoom-out from 14 to 1 | Flat map morphs back to globe; equally seamless in reverse |
 | Rapid zoom in past 11 then immediately back | No stuck state; transition reverses cleanly |
-| Zoom to exactly 10 (mid-blend) and hold | Globe visibly flattening; labels still absent below zoom 5; no crash |
+| Zoom to exactly 10 (mid-blend) and hold | Globe visibly flattening; only continent names visible; no crash |
 | Panel animation (zoom past 5) | Sidebar slides out; globe still visible and spherical behind it |
-| Labels first appear | Visible at zoom 5 exactly; none visible below 5 |
+| Zoom from 4.9 to 5.0 | No labels below zoom 5; subtle continent names appear from zoom 5 |
+| Zoom from 10.9 to 11.0 and back | Continent names fade out; country, city and road labels appear from zoom 11; no flicker or blank frames in either direction |
 | Mobile device (physical or emulated 375px) | No frame drops during transition; touch gestures control zoom smoothly |
 | Slow tile connection (throttled in DevTools) | Loading indicator appears in unloaded areas; no white flash on the globe |
 
@@ -681,24 +792,43 @@ map.getMaxZoom() === MAP_MAX_ZOOM    // = 18
 
 *Example test*: initialise the map with the production config and assert both bounds immediately after the `load` event fires.
 
+### Property 7: Label zoom bands (universal)
+
+**Validates: Requirements 6 AC-7, 6 AC-8, 6 AC-10**
+
+For any base style and any zoom `z` in `[MAP_MIN_ZOOM, MAP_MAX_ZOOM]`, let the visible symbol layers be those in the output of `buildMapStyle()` with `minzoom <= z < maxzoom` (missing `minzoom` = 0, missing `maxzoom` = infinity):
+
+```
+z < CONTINENT_LABEL_MIN_ZOOM                         -> no visible symbol layers
+CONTINENT_LABEL_MIN_ZOOM <= z < DETAIL_LABEL_MIN_ZOOM -> only 'continent-label' visible
+z >= DETAIL_LABEL_MIN_ZOOM                            -> 'continent-label' not visible
+every base symbol layer is visible at some zoom >= DETAIL_LABEL_MIN_ZOOM
+```
+
+*fast-check*: generate arrays of symbol layers with random `minzoom` and `maxzoom` values (including Liberty-like `maxzoom` 8 and 9), run `buildMapStyle()`, sample zoom values, and assert the four rules.
+
 ## Dependencies
 
 | Dependency | Version | Purpose |
 |------------|---------|---------|
-| maplibre-gl | ^5.x | Globe rendering, 2D map, all built-in controls |
-| React | ^18.x | Component tree, state, context |
+| maplibre-gl | ^6.18.0 | Globe rendering, 2D map, all built-in controls (ES modules only, requires WebGL2) |
+| React / React DOM | ^19.x | Component tree, state, context |
+| Vite | ^8.x | Dev server and build; serves the MapLibre worker |
+| TypeScript | ~7.0 | Type checking (`tsc -b`) |
+| oxlint | ^1.x | Linting (ships with the Vite React template) |
+| Vitest, jsdom, Testing Library | latest | Unit and component tests |
 | Maputnik | (dev tool) | Style JSON editing — not a runtime dependency |
 | OpenFreeMap tile servers | — | Vector tile data |
-| fast-check | ^3.x | Property-based testing |
+| fast-check | ^4.x | Property-based testing |
 
 ## Open Items Before Implementation
 
 The following items require a decision before implementation begins:
 
-1. **Mobile Sidebar pattern** — the design proposes a hamburger-toggle overlay on viewports <= 767 px. Confirm this approach or choose an alternative (collapsed icon-only rail, bottom sheet).
+1. **Fish silhouette artwork** — pike and perch SVG silhouettes are on the critical path for the background scene (Requirement 3 AC-4). Confirm whether assets exist or whether a CSS-shape placeholder is acceptable for the initial build.
 
-2. **Fish silhouette artwork** — pike and perch SVG silhouettes are on the critical path for the background scene (Requirement 3 AC-4). Confirm whether assets exist or whether a CSS-shape placeholder is acceptable for the initial build.
+2. **Continent preset coordinates and label anchors** — the initial lat/lon/zoom values in `CONTINENT_PRESETS` and the continent label anchors need a visual tuning pass once MapLibre is running (Checkpoint 2). No decision needed now.
 
-3. **Continent preset coordinates** — the initial lat/lon/zoom values in `CONTINENT_PRESETS` are reasonable defaults but require a visual tuning pass once MapLibre is running. No decision needed now.
+3. **Final hex colour palette** — confirm land/water/road/label colour values against `02_world_map_karlskrona_style.png` before the Maputnik session.
 
-4. **Final hex colour palette** — confirm land/water/road/label colour values against `02_world_map_karlskrona_style.png` before the Maputnik session.
+The mobile navigation pattern (hamburger menu, collapsed by default) is approved and no longer an open item.

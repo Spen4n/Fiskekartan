@@ -28,7 +28,7 @@ Det finns **många fastställda produktbeslut**, men inte alla är realistiska i
 
 | Nivå | Inriktning | Exempel |
 |---|---|---|
-| **P0: fungerande kärna** | Ska få demonstrerbar funktion först | Glob/startskärm → dynamisk karta; läs offentliga pins som gäst; inloggning; skapa/ändra/ta bort privata och offentliga pins; åtkomstskydd; grundläggande popup; tillståndsstatus; **obligatorisk placeringsspärr >200 m från verifierat vatten** |
+| **P0: fungerande kärna** | Ska få demonstrerbar funktion först | Glob/startskärm → dynamisk karta; läs offentliga pins som gäst; inloggning; skapa/ändra/ta bort privata och offentliga pins; åtkomstskydd; grundläggande popup; tillståndsstatus; privat synlighet som standard; hastighetsbegränsning för publik pin-skapande |
 | **P1: önskad hackathon-målbild** | Nästa steg om tid och säkerhet räcker | Personlig 3D Pin Creator och animationer; kluster/favoriter; artkort och Fish Compendium; kart- och artsökning; profiler, bilder/galleri; förfinad UI; verifierade områdeskontroller |
 | **P2: bonus** | Bara om basen är säker och stabil | Mer komplett artdatabas/illustrationer, avancerade designanimationer och extra visuell finslipning |
 | **Senare** | Utanför första leveransen | XP, nivåer, avancerade troféer, Community/forum, News-system, regional dynamisk heat-ranking, landfilter i Compendium, fritt Pin Creator-skapande, fristående fotoalbum, global regleringsdatabas, satellitläge, kartlutning, kosmetiska köp |
@@ -100,7 +100,7 @@ Artsökning ska förstå alla registrerade språknamn även när användarens va
 - Gäster får utforska offentliga pins; inloggning behövs för att skapa/spara egna och för att favorisera.
 - Skapande kan påbörjas genom att välja plats på kartan eller aktivt använda aktuell GPS-position. **Exakt UI-läge för att undvika oavsiktliga klick är ännu inte beslutat.**
 - Obligatoriska fält: **geografiska koordinater**, **platsnamn**, och **Fishing Permit Required?** med `Yes / No / Unknown`.
-- **Obligatorisk geografisk validering:** vald position måste ligga **högst 200 meter från ett verifierbart, relevant vattenområde**. Annars **nekas placering och sparande**; detta gäller både Private/Public och vid **flytt av befintliga pins**, oavsett om koordinaten kommer från kartklick eller aktiv GPS. Se avsnitt 15.
+- **Geografiska koordinater** valideras mot giltiga latitud-/longitudvärden. Ingen proximity-validering mot vattenarea krävs för MVP; se avsnitt 15 för bakgrund och framtida tillägg.
 - Vid `Yes` får skaparen frivilligt beskriva vilken typ av tillstånd/kort som krävs. Uppgifterna är användargenererade och inte verifierad juridisk rådgivning.
 - Frivilligt: beskrivning, fiskarter, offentliga platsbilder och särskilda **privata anteckningar**. Även en offentlig pin får ha privata anteckningar som bara ägaren kan se.
 - **Privat är standard** för ny pin. Personlig standard (Private/Public) kan ändras i Options och åsidosättas vid skapandet.
@@ -259,14 +259,15 @@ My Spots/Public Spots, Photos och My Favorites är klickbara genvägar. Favorite
 
 **Fiskekort/regler:** samhället bidrar genom det obligatoriska permit-statusfältet och frivilliga detaljer på varje pin. Ingen global databas eller automatiskt regleringslager före hackathonet. Presentera alltid användargenererade tillståndsuppgifter med lämplig reservation, inte som myndighetsbesked.
 
-**Vattennära placering (obligatoriskt):** En pin får **inte skapas eller flyttas** om den valda koordinaten ligger **mer än 200 meter från ett kvalificerande, verifierbart vattenområde**. Vid giltig vattenyta är avståndet noll; annars beräknas närmaste geografiska avstånd i meter till vattengeometrin (inte skärmpixlar eller kartans blå/gröna färger). Valideringen gäller **både privata och offentliga pins**, oavsett om positionen valts genom kartan eller via explicit GPS.
+**Vattennära placering — uppskjuten till efter MVP:**
+Den ursprungliga produktregeln att en pin ska placeras **inom 200 meter från ett verifierbart vattenområde** kvarstår som ett mål för en framtida version, men implementeras **inte** i Kiroween MVP.
 
-- **Hård spärr:** om avståndet är `>200 m` nekas placeringen och sparandet. Användaren får ett tydligt meddelande på engelska, t.ex. **“Too Far From Water — Fishing spots must be placed within 200 meters of a recognized body of water. Please choose another location.”**
-- Kontrollera **även vid uppdatering av en pins position** och alltid på **serversidan**. Klientkontroll och förhandsmarkering får bara vara användarhjälp; ingen klient kan kringgå regeln via API.
-- **Om vattengeometri saknas, är otillräcklig eller inte kan verifieras:** godkänn **inte** placeringen automatiskt. Visa i stället **“Location Could Not Be Verified — Water proximity could not be confirmed here. Please try another location.”** och låt användaren försöka igen. Det är ett medvetet fail-closed-beteende, men kan minska täckningen tills bra data finns.
-- Som datakälla kan man pröva **OpenStreetMap-baserade vattenpolygoner och vattenvägar samt kust-/havspolygoner**, med datakontroll, lämpliga licensvillkor och lokalt index/cache. Filtrera bort uppenbart irrelevanta objekt som diken, dränering och dekorativa bassänger. Närmare definition av godtagbara vattentyper och täckningsgrad verifieras före driftsättning.
-- Teknisk kandidat: **PostGIS `ST_DWithin` med `geography` och 200 meter** (eller motsvarande geodetisk distanskontroll). Den visuella kartstilen får aldrig styra godkännande.
-- Regeln innebär **inte** att fiske är lagligt/tillåtet vid vattnet; permit-status och dokumenterade spärrzoner kontrolleras separat.
+- **MVP-beteende:** användare kan placera en pin vid valfri giltig geografisk koordinat. Ingen vattenproximity-kontroll eller vattendata-uppslagning görs.
+- **Inga vattenvalideringstabeller, PostGIS-frågor eller extern geodata** sätts upp för MVP.
+- **Framtida tillägg:** pin-skapande och pin-uppdatering ska gå via en gemensam server-side valideringsfunktion (idag enbart koordinatkontroll) så att en vattenproximity-kontroll kan kopplas in senare utan att pin-systemet designas om. När regeln införs ska den gälla både vid skapande och flytt, kontrolleras enbart på serversidan, och ge tydliga engelska felmeddelanden, inklusive ett separat meddelande när vattendata inte kan verifieras. Möjliga datakällor och tekniker (t.ex. OpenStreetMap-vattenpolygoner, PostGIS `ST_DWithin` med `geography`) utvärderas då.
+- Regeln innebär **inte** att fiske är lagligt/tillåtet vid vattnet; permit-status och dokumenterade spärrzoner hanteras separat.
+
+**Moderering och rapportering (gäller MVP):** autentisering krävs för att skapa och publicera pins; nya pins är privata som standard; åtkomstkontroll för privata pins sker server-side; rapportering av olämpliga offentliga pins; administratör granskar och tar bort; inget automatiskt borttagande enbart på grund av rapporter. En enkel, proportionerlig hastighetsbegränsning ska tillämpas server-side för skapande av offentliga pins för att motverka mass-spam. Inga komplexa modereringssystem eller betalda externa tjänster introduceras.
 
 **Skyddsområden/publicering:** applikationen ska i största möjliga utsträckning blockera **skapande och flytt av både privata och offentliga pins** inom **verifierade, dokumenterade områden** där platspublicering/registrering inte ska tillåtas. Säkerhetskontrollen sker **på serversidan**. Hitta inte på geografiska gränser; juridisk status och källa måste verifieras. Global täckning kan inte garanteras. Ett fiskeförbud innebär **inte automatiskt** att en pin är förbjuden; hantera dessa regler separat. Ingen geodata över känsliga gränser ska exponeras ovarsamt.
 
@@ -290,7 +291,7 @@ Förslag på huvudentiteter, **inte fastslaget SQL-schema**:
 - `favorites` (original_pin_id, user_id; unik aktivrelation) samt `favorite_snapshots` (privat copy-ID, frozen text/position, egna anteckningar; länkar till originalbilder endast via åtkomstkontroll)
 - `reports` och auditlogg för modereringsbeslut
 - `restricted_zones` / serverkontroll med verifierat ursprung och regelklass
-- `water_features` eller indexerad geodatakälla med kvalificerade vattenytor/vattendrag/kuster, dataursprung och uppdateringsdatum för servervalidering av **högst 200 m** vid create/update; exakta tabeller och dataflöden fastställs i arkitekturfasen
+- *(Framtida tillägg)* `water_features` eller indexerad geodatakälla för proximity-validering — **inte** del av MVP-schemat. Pin-skapande och pin-uppdatering ska dock struktureras så att ett valideringssteg enkelt kan kopplas in senare utan att omdesigna hela pin-flödet.
 
 Använd **RLS och servervalidering** för ägande, privata anteckningar, privata bilder, offentlighetsstatus och skyddade positioner. Kontrollera även att sparade favoritkopior inte går att finna av obehöriga genom sök, kluster eller API. Publicera aldrig serverhemligheter i frontend eller Git.
 
@@ -299,7 +300,7 @@ Använd **RLS och servervalidering** för ägande, privata anteckningar, privata
 1. Gäst kan öppna glob/World Map och läsa offentlig pin men inte privat pin eller privat bild via direkt API-anrop.
 2. Zoom på glob växlar från huvudmenyn till detaljerad karta; menyblocken glider undan och kan återkomma vid utzoomning.
 3. Plats- och fisksökning är separata. Fisksökning med `+` och `,` ger korrekt AND/OR-beteende på **enskilda pins** och rensning behåller kartvyn.
-4. Inloggad användare kan skapa privat pin med position, platsnamn och permit-status; redigera, flytta, publicera och privatisera den, **förutsatt att placeringsreglerna klaras**.
+4. Inloggad användare kan skapa privat pin med position, platsnamn och permit-status; redigera, flytta, publicera och privatisera den.
 5. En annan användare kan inte läsa/redigera privat pin eller privata anteckningar till en offentlig pin.
 6. Pin Creator tillåter 1–3 former, 48 färger, S/M/L, rotation i 15°-steg och sparad design som påverkar alla egna pins.
 7. Private har samma färger som Public men ett separat hänglås. Popular använder 5/25/100-gränser och blå eld vid 100+.
@@ -311,8 +312,8 @@ Använd **RLS och servervalidering** för ägande, privata anteckningar, privata
 13. Om veriferade betesuppgifter saknas visas inte Preferred Baits. Appen hittar aldrig på artfakta i bakgrunden.
 14. My Gallery grupperar per originalpin eller visar All Photos; offentlig profil visar inga privata bilder; metadata såsom EXIF GPS avlägsnas före lagring.
 15. Pins som försöker skapas eller flyttas in i en korrekt verifierad spärrzon nekas på serversidan, om zonkontrollen är implementerad.
-16. **Vattenavstånd:** skapande och flytt inom **200 m** från godkänd vattengeometri kan sparas om andra krav också uppfylls; avstånd **över 200 m** ger ett servernekat svar och ett begripligt felmeddelande, i både privat och offentligt läge. Försök via direkt API-anrop får inte gå förbi spärren.
-17. Om vattenavstånd **inte kan verifieras** ska platsen nekas med ett **annat, korrekt** meddelande än ”för långt från vatten”. Testa både sjö, vattendrag och kust där tillförlitliga data finns.
+16. *(Uppskjuten, ej MVP)* När vattenproximity-validering införs i en senare version ska skapande och flytt inom 200 m från godkänd vattengeometri accepteras, och avstånd över 200 m ge ett servernekat svar med ett begripligt felmeddelande. Direkta API-anrop får inte kunna kringgå kontrollen.
+17. *(Uppskjuten, ej MVP)* Om vattenavstånd inte kan verifieras ska ett separat, korrekt felmeddelande visas (inte "för långt från vatten").
 18. Trophies och News är bara platshållare; ingen dold eller utlovad funktionalitet byggs utan särskilt beslut.
 
 ## 18. Fortfarande öppna frågor — återkom utan att blanda ihop dem med beslut
@@ -323,7 +324,7 @@ Använd **RLS och servervalidering** för ägande, privata anteckningar, privata
 - Exakt antal geometriska **formtyper** i Pin Creator (1–3 former per konstruktion är däremot fastställt).
 - Eventuell senare funktionalitet för **Trophies** och **News** är inte beslutad. I nuvarande omfattning är de **icke-funktionella designplatshållare**.
 - Omfattning och datakvalitetskontroll för **100+ arter** och deras illustrationer; licens och villkor för vald kart-/geokodningstjänst.
-- **Vattenvalideringens datakälla, täckning och vilka vattenobjekt som räknas** (sjöar, åar, kust m.m.) måste granskas praktiskt. Den fastställda produktsregeln är en hård 200-metersgräns, inte ett förslag.
+- **Vattenvalideringens datakälla och täckning** (sjöar, åar, kust m.m.) är en öppen fråga inför en framtida version. Regeln är uppskjuten från MVP; när den ska implementeras måste datakälla, licensvillkor och täckningsgrad utvärderas.
 - Exakta internationella källor och täckningsgrad för skyddade områden. Rättslig bedömning av snapshots vid kontoradering och vanlig originalborttagning.
 - Eventuell prestandafallback för **många samtidigt synliga animerade 3D-pins**, samt konfiguration för minskad rörelse.
 

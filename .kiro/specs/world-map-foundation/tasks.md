@@ -2,405 +2,386 @@
 
 ## Overview
 
-This plan breaks the World Map Foundation into thirteen phases that can be developed and verified independently. Phases 1 and 2 set up the project scaffold and shared constants. Phase 3 provides the MapLibre map instance and MapContext on which Phases 4–12 all depend. Phase 6 (map style) must complete before Phase 7 and Phase 10. Phase 9 (auto-rotation) depends on both Phase 3 and Phase 10. Phase 13 is a full visual verification pass that depends on all prior phases.
+This plan implements the World Map Foundation in TypeScript with React, Vite and MapLibre GL JS, as specified in design.md. The fourteen phases are grouped into four review checkpoints. Work happens in the existing repository on the existing branch `feature/fiskekartan-mvp`.
 
-The implementation language is **TypeScript** with React and Vite, as specified throughout the design document.
+| Checkpoint | Phases | Scope |
+|---|---|---|
+| 1 — Foundation | 1–3 | Project setup, zoom configuration, MapLibre map instance |
+| 2 — Visual Design | 4–6 | Underwater environment, menus, globe appearance, map style and label bands |
+| 3 — Functionality | 7–12 | Map controls, geolocation, globe rotation, panel animations, accessibility, mobile navigation |
+| 4 — Quality Assurance | 13–14 | Full automated test pass, visual verification, final corrections |
+
+**Checkpoint rules**
+
+- Within a checkpoint, complete the tasks in dependency order. Run the relevant tests as each task is finished instead of saving testing for Checkpoint 4.
+- At the end of each checkpoint, stop and report: what was implemented, which tests were run and their results, known limitations or unresolved issues, and how the user can verify the result manually.
+- Do not start the next checkpoint until the user explicitly approves.
+
+**Git rules**
+
+- Use the existing branch `feature/fiskekartan-mvp`. Do not create another branch.
+- Never reset, force-push, stash, or overwrite existing work, and never delete or regenerate `docs/` or `.kiro/`.
+- At the end of a checkpoint, propose a commit that stages specific files by name. Commit only after the user approves. Do not push unless the user asks.
+
+**Testing note:** MapLibre GL JS needs WebGL, which jsdom does not provide. Unit and property-based tests use a shared `maplibre-gl` mock. Real rendering, projection blending and label behaviour are checked manually in a browser.
 
 ## Tasks
 
-- [ ] 1. Project scaffold
-  - [ ] 1.1 Create a Git feature branch named `feature/world-map-foundation` from the current HEAD on the main/master branch
-    - Run `git checkout -b feature/world-map-foundation` from the repository root
-    - Confirm the branch is active with `git branch --show-current`
+- [x] 1. Project scaffold (Checkpoint 1)
+  - [x] 1.1 Confirm the existing repository and branch
+    - Run `git branch --show-current` and confirm the output is `feature/fiskekartan-mvp`; if it is not, stop and ask the user
+    - Run `git status` and record any uncommitted changes; do not stash, reset or discard them
+    - Do not create a new branch
     - _Requirements: all — this branch hosts all feature work_
-
-  - [ ] 1.2 Initialise a React + TypeScript + Vite project inside the workspace root
-    - Run `npm create vite@latest . -- --template react-ts` (or equivalent) to scaffold into the existing directory
-    - Confirm `vite.config.ts`, `tsconfig.json`, `src/main.tsx`, and `src/App.tsx` are created
+  - [x] 1.2 Scaffold the React + TypeScript + Vite project without overwriting existing files
+    - Generate the Vite `react-ts` template in a temporary folder outside the repository (for example `$env:TEMP\fiskekartan-scaffold`)
+    - Copy only the generated project files (`package.json`, `index.html`, `vite.config.ts`, `tsconfig*.json`, `.oxlintrc.json`, `src/`, `public/`) into the repository root; never use Vite's option to remove existing files
+    - Merge the template's `.gitignore` entries into the existing `.gitignore` instead of replacing it
+    - Run `git status` and confirm that `docs/`, `.kiro/` and the existing `.gitignore` entries are unchanged
     - _Requirements: all — project foundation_
-
-  - [ ] 1.3 Install runtime dependencies: `maplibre-gl`, `react`, `react-dom`
-    - Run `npm install maplibre-gl react react-dom`
-    - Confirm packages appear in `package.json` dependencies
-    - _Requirements: 1, 2, 3, 5, 6, 7 — MapLibre drives the entire map and globe surface_
-
-  - [ ]* 1.4 Install dev dependencies: `typescript`, `vitest`, `@testing-library/react`, `fast-check`, `@vitest/coverage-v8`
-    - Run `npm install -D typescript vitest @testing-library/react @testing-library/user-event fast-check @vitest/coverage-v8 jsdom`
-    - Add `vitest` configuration to `vite.config.ts` (environment: `jsdom`)
+  - [x] 1.3 Install runtime dependencies
+    - Run `npm install maplibre-gl@^6.18.0 react react-dom` (MapLibre v6 is ES-module-only and requires WebGL2)
+    - Confirm the packages appear under `dependencies` in `package.json`
+    - _Requirements: 1, 2, 5, 6, 7_
+  - [x] 1.4 Install and configure the test toolchain
+    - Run `npm install -D vitest jsdom @testing-library/react @testing-library/user-event fast-check @vitest/coverage-v8`
+    - Configure Vitest in `vite.config.ts` with `environment: 'jsdom'`
+    - Add a shared `maplibre-gl` mock (for example `src/test/maplibreMock.ts`) used by component tests
+    - Add the npm script `"test": "vitest --run"` and confirm `npm test` runs with zero tests and no errors
     - _Requirements: all — test toolchain_
+  - [x] 1.5 Create the folder structure
+    - Create `src/components/`, `src/config/`, `src/hooks/`, `src/map/`, `src/test/` and `public/map-styles/`
+    - Add a `.gitkeep` file to any folder that is still empty
+    - _Requirements: all_
+  - [x] 1.6 Configure TypeScript strict mode and linting
+    - Set `"strict": true` in the TypeScript configs
+    - Use the template's oxlint configuration (`.oxlintrc.json`, React and TypeScript plugins) through `npm run lint`
+    - Run `npx tsc -b` and `npm run lint` with no errors
+    - _Requirements: all_
 
-  - [ ] 1.5 Create the prescribed folder structure
-    - Create: `src/components/`, `src/config/`, `src/hooks/`, `public/map-styles/`
-    - Add a `.gitkeep` placeholder in each empty directory so they are tracked by Git
-    - _Requirements: all — directory layout referenced by every subsequent task_
-
-  - [ ] 1.6 Configure TypeScript strict mode and ESLint
-    - Set `"strict": true` in `tsconfig.json` and `tsconfig.app.json`
-    - Confirm `eslint.config.js` (or `.eslintrc`) is present and covers `.ts` and `.tsx` files
-    - _Requirements: all — type safety underpins all component and config code_
-
-- [ ] 2. Zoom constants and configuration
-  - [ ] 2.1 Create `src/config/mapConstants.ts` with all zoom constants and continent presets
+- [x] 2. Zoom constants and configuration (Checkpoint 1)
+  - [x] 2.1 Create `src/config/mapConstants.ts`
     - Export `MAP_MIN_ZOOM = 1`, `MAP_MAX_ZOOM = 18`, `UI_PANEL_THRESHOLD = 5`, `PROJECTION_TRANSITION_START = 9`, `PROJECTION_TRANSITION_END = 11`
-    - Export `CONTINENT_PRESETS` array with all seven entries (Europe, Asia, Africa, North America, South America, Oceania, Antarctica), each at zoom 3
-    - Export `ContinentPreset` interface: `{ label: string; center: [number, number]; zoom: number }`
-    - _Requirements: 2 AC-6, 5 AC-1, 7 AC-7_
-
-  - [ ]* 2.2 Write unit tests for continent preset coordinate bounds
-    - For each preset assert: `zoom >= MAP_MIN_ZOOM` AND `zoom < UI_PANEL_THRESHOLD`
-    - For each preset assert: `center[0]` in `[-180, 180]` and `center[1]` in `[-90, 90]`
+    - Export `CONTINENT_LABEL_MIN_ZOOM = UI_PANEL_THRESHOLD` and `DETAIL_LABEL_MIN_ZOOM = PROJECTION_TRANSITION_END`
+    - Export the `ContinentPreset` interface `{ label: string; center: [number, number]; zoom: number; labelAnchor?: [number, number] }`
+    - Export `CONTINENT_PRESETS` with seven entries in this order: Europe, Asia, Africa, North America, South America, Oceania, Antarctica, each at zoom 3
+    - _Requirements: 2 AC-6, 5 AC-1, 6 AC-7, 6 AC-8, 6 AC-10, 7 AC-7_
+  - [x] 2.2 Write unit tests for the constants and presets
+    - Assert the ordering `MAP_MIN_ZOOM < UI_PANEL_THRESHOLD < PROJECTION_TRANSITION_START < PROJECTION_TRANSITION_END < MAP_MAX_ZOOM`
+    - For each preset assert `zoom >= MAP_MIN_ZOOM`, `zoom < UI_PANEL_THRESHOLD`, longitude in [-180, 180] and latitude in [-90, 90]
+    - Run `npm test` and confirm the tests pass
     - _Requirements: 2 AC-6_
-
-  - [ ]* 2.3 Write property-based test for continent preset zoom bounds (Property 3)
+  - [x] 2.3 Write the property-based test for continent preset zoom bounds
     - **Property 3: All continent presets stay within globe zoom range**
-    - Use fast-check `fc.constant` to enumerate all seven presets; assert `preset.zoom >= MAP_MIN_ZOOM && preset.zoom < UI_PANEL_THRESHOLD` for every member of `CONTINENT_PRESETS`
+    - Use fast-check to draw presets from `CONTINENT_PRESETS` and assert `preset.zoom >= MAP_MIN_ZOOM && preset.zoom < UI_PANEL_THRESHOLD`
     - **Validates: Requirement 2 AC-6**
     - _Requirements: 2 AC-6_
 
-- [ ] 3. MapLibre map instance and MapContext
-  - [ ] 3.1 Create `src/components/MapLibreContainer.tsx`
-    - Initialise a `maplibregl.Map` instance inside a `useEffect` on mount; store it in a `useRef`
-    - Set `map.setMinZoom(MAP_MIN_ZOOM)` and `map.setMaxZoom(MAP_MAX_ZOOM)` inside the map `load` event handler
-    - Accept `styleUrl: string`, `initialCenter: [number, number]`, `initialZoom: number` props
-    - Set the map container div to `position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1` and the canvas `background: transparent`
-    - _Requirements: 1 AC-1, 5 AC-1, 6 AC-1, 7 AC-7_
-
-  - [ ] 3.2 Implement MapContext and register the zoom event listener
-    - Create `src/components/MapContext.ts` exporting `MapContext` with shape `{ map: maplibregl.Map | null; mapView: boolean }`
-    - In `MapLibreContainer`, register a `zoom` event listener: set `mapView = map.getZoom() >= UI_PANEL_THRESHOLD`
-    - Provide the context value via `MapContext.Provider` wrapping the component's children
-    - _Requirements: 5 AC-1, 5 AC-2, 5 AC-3, 5 AC-4, 5 AC-6_
-
-  - [ ]* 3.3 Write property-based test for zoom event listener — mapView correctness (Property 1)
+- [x] 3. MapLibre map instance and MapContext (Checkpoint 1)
+  - [x] 3.1 Create `src/components/MapLibreContainer.tsx`
+    - Create the `maplibregl.Map` in a `useEffect` on mount, store it in a `useRef`, and remove it on unmount
+    - Accept `styleUrl`, `initialCenter` and `initialZoom` props; until Phase 6, use the public OpenFreeMap Liberty style URL with globe projection set on `style.load`
+    - Call `map.setMinZoom(MAP_MIN_ZOOM)` and `map.setMaxZoom(MAP_MAX_ZOOM)` on the `load` event
+    - Position the container `fixed`, `inset: 0`, `z-index: 1`, with a transparent canvas background
+    - Use ES module named imports from `maplibre-gl` and import `maplibre-gl/dist/maplibre-gl.css`; create `src/map/maplibreSetup.ts` that calls `setWorkerUrl()` with the worker URL from `maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url`, and import it before the first map is created
+    - Wrap the `Map` constructor in `try/catch`: on `GPUInitializationError` show the WebGL2 message from design.md instead of the map; show a generic message for any other error; never leave a blank screen
+    - _Requirements: 1 AC-1, 5 AC-1, 6 AC-1, 6 AC-12, 7 AC-7_
+  - [x] 3.2 Implement MapContext and the zoom listener
+    - Create `src/components/MapContext.ts` exporting `{ map: maplibregl.Map | null; mapView: boolean }`
+    - Register a `zoom` listener that sets `mapView = map.getZoom() >= UI_PANEL_THRESHOLD`
+    - Provide the value through `MapContext.Provider`; render the container from `App.tsx`
+    - _Requirements: 5 AC-1, 5 AC-3, 5 AC-4, 5 AC-6_
+  - [x] 3.3 Write the property-based test for mapView correctness
     - **Property 1: mapView state matches zoom threshold**
-    - Use fast-check `fc.array(fc.float({ min: MAP_MIN_ZOOM, max: MAP_MAX_ZOOM }))` to generate arbitrary zoom sequences; simulate each zoom event through the listener; assert `mapView === (finalZoom >= UI_PANEL_THRESHOLD)`
+    - Generate zoom sequences in `[MAP_MIN_ZOOM, MAP_MAX_ZOOM]` with fast-check, replay them through the listener, and assert `mapView === (lastZoom >= UI_PANEL_THRESHOLD)`
     - **Validates: Requirements 5 AC-1, 5 AC-2, 5 AC-6**
     - _Requirements: 5 AC-1, 5 AC-2, 5 AC-6_
-
-  - [ ]* 3.4 Write property-based test for zoom sequences crossing the threshold (Property 2)
+  - [x] 3.4 Write the property-based test for threshold crossings
     - **Property 2: Panel transition is strictly reversible**
-    - Generate sequences that cross `UI_PANEL_THRESHOLD` multiple times; verify `mapView` after each event equals `zoom >= UI_PANEL_THRESHOLD`; no event dropped or double-processed
+    - Generate sequences that cross `UI_PANEL_THRESHOLD` several times and assert `mapView` is correct after every event, with no event dropped or processed twice
     - **Validates: Requirements 5 AC-4, 5 AC-6**
     - _Requirements: 5 AC-4, 5 AC-6_
-
-  - [ ]* 3.5 Write example test for zoom bounds after map load (Property 6)
+  - [x] 3.5 Write the example test for zoom bounds after load
     - **Property 6: Zoom bounds enforced at initialisation**
-    - Mount `MapLibreContainer` in a test environment with a mock MapLibre instance; spy on `setMinZoom` and `setMaxZoom`; assert `setMinZoom(1)` and `setMaxZoom(18)` were each called exactly once after the `load` event fires
+    - Using the shared mock, assert `setMinZoom(1)` and `setMaxZoom(18)` are each called once after `load`
+    - Also assert that when the mocked `Map` constructor throws `GPUInitializationError`, the WebGL2 message is shown and no map instance is stored
     - **Validates: Requirement 7 AC-7**
-    - _Requirements: 7 AC-7_
+    - _Requirements: 6 AC-12, 7 AC-7_
+  - [x] 3.6 Checkpoint 1 review — stop for approval
+    - Run `npm test`, `npx tsc -b` and `npm run lint`; record the results
+    - Report: what was implemented, test results, known limitations, and manual verification steps (the user runs `npm run dev` in their own terminal and checks that a rotatable globe loads and that zooming works)
+    - Propose a commit of the new files; wait for the user's approval before starting Phase 4
+    - _Requirements: all Checkpoint 1 tasks_
 
-- [ ] 4. BackgroundScene — underwater environment
-  - [ ] 4.1 Create `src/components/BackgroundScene.tsx` with CSS gradient
-    - Position: `fixed; inset: 0; z-index: 0; pointer-events: none`
-    - Apply a CSS radial/linear gradient from deep navy (`#050d1a`) to deep teal (`#0a2a3a`)
-    - Accept `reducedMotion: boolean` prop
-    - _Requirements: 3 AC-1_
-
-  - [ ] 4.2 Add Canvas2D light ray animation
-    - Overlay a `<canvas>` element (same fixed/full-viewport sizing) inside `BackgroundScene`
-    - Draw 3–6 semi-transparent green-teal beams radiating gently from above the globe; animate opacity and position in a `requestAnimationFrame` loop
-    - Cancel the RAF loop and clear the canvas when `reducedMotion` is `true`
-    - _Requirements: 3 AC-2, 8 AC-1, 8 AC-5_
-
-  - [ ] 4.3 Add Canvas2D particle system
-    - In the same Canvas2D loop, render sparse small particles (bubbles/debris) drifting slowly upward
-    - Particle count must be tunable; default ≤ 40 particles; halve count when `window.innerWidth < 768`
-    - Fully pause and clear particles when `reducedMotion` is `true`
-    - _Requirements: 3 AC-3, 8 AC-1, 9 AC-1_
-
-  - [ ] 4.4 Add fish silhouette decorative elements
-    - Render 2–4 fish silhouette images (pike and perch) as absolutely-positioned `<img>` or inline SVG elements behind the globe
-    - Set `opacity` low enough to remain atmospheric (suggested ≤ 0.15); no click/hover/tooltip/routing behaviour; `pointer-events: none`
-    - Apply `animation-play-state: paused` when `reducedMotion` is `true`
-    - _Requirements: 3 AC-4, 8 AC-1_
-
-  - [ ] 4.5 Create `src/hooks/useReducedMotion.ts`
-    - Wrap `window.matchMedia('(prefers-reduced-motion: reduce)')` in a React hook
-    - Hook must re-fire when the OS preference changes during a session (use `addEventListener('change', ...)`)
-    - Accept an optional `inAppOverride?: boolean` parameter; if set, return its value instead of the OS query result
+- [ ] 4. BackgroundScene — underwater environment (Checkpoint 2)
+  - [ ] 4.1 Create `src/hooks/useReducedMotion.ts`
+    - Wrap `window.matchMedia('(prefers-reduced-motion: reduce)')` and update when the OS setting changes during a session
+    - Accept an optional `inAppOverride?: boolean` that takes precedence when set (for the later Options feature)
     - _Requirements: 2 AC-3, 3 AC-5, 8 AC-1, 8 AC-3_
-
-  - [ ]* 4.6 Write unit test for reducedMotion = true disabling animations
-    - Mock `window.matchMedia` to return `{ matches: true }`; mount `BackgroundScene` with `reducedMotion={true}`; assert the Canvas2D animation RAF loop is not running and silhouette images have `animation-play-state: paused`
-    - _Requirements: 8 AC-1_
-
-  - [ ]* 4.7 Write property-based test for reduced-motion toggle sequences (Property 4)
+  - [ ] 4.2 Create `src/components/BackgroundScene.tsx` with the CSS gradient
+    - Position `fixed`, `inset: 0`, `z-index: 0`, `pointer-events: none`
+    - Apply a gradient from deep navy (`#050d1a`) to deep teal (`#0a2a3a`), matching `01_world_map_startmenu_globe.png`
+    - Accept a `reducedMotion: boolean` prop
+    - _Requirements: 3 AC-1_
+  - [ ] 4.3 Add the Canvas2D light rays
+    - Draw a few soft green-teal rays from above the globe, animated gently with `requestAnimationFrame`
+    - Cancel the animation loop and draw a static frame when `reducedMotion` is true
+    - _Requirements: 3 AC-2, 3 AC-5, 8 AC-1_
+  - [ ] 4.4 Add the Canvas2D particles
+    - Render sparse small bubbles or debris drifting slowly upward; make the count tunable and halve it below 768 px width
+    - Stop all particle motion when `reducedMotion` is true
+    - _Requirements: 3 AC-3, 3 AC-5, 8 AC-1_
+  - [ ] 4.5 Add the fish silhouettes
+    - Render faint pike and perch silhouettes behind the globe with low opacity and `pointer-events: none`
+    - Use simple SVG placeholders if final artwork is not yet available (open item in design.md)
+    - Pause any silhouette animation when `reducedMotion` is true
+    - _Requirements: 3 AC-4, 3 AC-5_
+  - [ ] 4.6 Write unit tests for reduced motion in BackgroundScene
+    - With `reducedMotion={true}`, assert no animation frame loop is running and silhouettes are static
+    - Test `useReducedMotion` with a mocked `matchMedia`, including a change event and `inAppOverride`
+    - _Requirements: 3 AC-5, 8 AC-1, 8 AC-3_
+  - [ ] 4.7 Write the property-based test for reduced-motion toggles
     - **Property 4: Reduced motion disables animation**
-    - Use fast-check to generate arbitrary sequences of `reducedMotion` boolean values and idle-timer-fire events; simulate them through the hook and animation state; assert that whenever the final value of `reducedMotion` is `true`, the Canvas2D animation loop is inactive
+    - Generate sequences of reduced-motion toggles; assert the Canvas2D loop is inactive whenever the final value is true
     - **Validates: Requirements 2 AC-3, 3 AC-5, 8 AC-1**
     - _Requirements: 2 AC-3, 3 AC-5, 8 AC-1_
 
-- [ ] 5. Sidebar and UI chrome
+- [ ] 5. Sidebar and UI chrome (Checkpoint 2)
   - [ ] 5.1 Create `src/components/Sidebar.tsx`
-    - Apply `transform: translateX(-100%)` when `mapView` prop is `true`; apply `transform: translateX(0)` otherwise
-    - CSS transition: `400ms ease-in-out` on `transform`; `transition: none` when `reducedMotion` prop is `true`
-    - Add `will-change: transform`
-    - _Requirements: 4 AC-1, 4 AC-2, 5 AC-3, 5 AC-4, 8 AC-1_
-
-  - [ ] 5.2 Add navigation items and disabled placeholders to Sidebar
-    - Render four navigation items in order: World Map, Fish Compendium, My Profile, Options — each Tab-reachable with an `aria-label` or visible label
-    - Render Trophies and News as visually disabled elements: `opacity ≤ 0.6`, no `onClick`, `aria-disabled="true"`, `tabIndex={-1}`
+    - Apply `translateX(-100%)` when `mapView` is true, `400ms ease-in-out`, `will-change: transform`; use `transition: none` when `reducedMotion` is true
+    - Render only on viewports 768 px or wider (mobile uses `MobileMenu` in Phase 12)
+    - _Requirements: 4 AC-1, 4 AC-2, 4 AC-3, 5 AC-3, 5 AC-4, 8 AC-1_
+  - [ ] 5.2 Add the navigation items and disabled placeholders
+    - Render World Map, Fish Compendium, My Profile and Options in that order, each focusable with an accessible name
+    - Render Trophies and News as visually disabled, non-interactive elements: reduced opacity, no handlers, `aria-disabled="true"`, not focusable
     - _Requirements: 4 AC-3, 4 AC-4, 4 AC-5, 8 AC-4_
-
-  - [ ] 5.3 Add bronze ornament and wave motif decorations
-    - Apply decorative CSS borders or inline SVG wave/ornament elements consistent with the antique Greek wave visual language
-    - Decorations must not cover or crowd navigation items
-    - `pointer-events: none` on all purely decorative elements
+  - [ ] 5.3 Add the bronze ornaments and wave motifs
+    - Use CSS or inline SVG consistent with the approved restrained antique Greek wave style; keep them clear of navigation items; `pointer-events: none`
     - _Requirements: 4 AC-1, 4 AC-2_
-
   - [ ] 5.4 Create `src/components/ContinentShortcut.tsx`
-    - Render an accessible `<select>` (or ARIA listbox) listing the seven continents from `CONTINENT_PRESETS` in the prescribed order
-    - On selection, call `map.flyTo({ center, zoom, speed: 1.2 })`
-    - Ensure it is Tab-reachable with an `aria-label`
+    - Render an accessible dropdown listing the seven presets in order, with an accessible name
+    - On selection call `map.flyTo({ center, zoom, speed: 1.2 })`
     - _Requirements: 2 AC-6, 8 AC-4, 9 AC-3_
-
-  - [ ]* 5.5 Write unit test for Sidebar mid-transition reversal
-    - Render `Sidebar` with `mapView={false}`; simulate zoom crossing `UI_PANEL_THRESHOLD` (set `mapView={true}`); then immediately set `mapView={false}` again; assert the CSS transform class matches the final `mapView` value
+  - [ ] 5.5 Write the unit test for Sidebar reversal
+    - Toggle `mapView` true then false quickly; assert the transform matches the final value
     - _Requirements: 5 AC-6_
-
-  - [ ]* 5.6 Write property-based test for Sidebar visibility (Property 2 panel variant)
+  - [ ] 5.6 Write the property-based test for Sidebar visibility
     - **Property 2 (panel variant): Sidebar visibility is strictly reversible**
-    - Generate arbitrary sequences of `mapView` boolean transitions; assert that after each update the Sidebar CSS transform matches `mapView`
+    - Generate `mapView` sequences and assert the Sidebar transform matches `mapView` after each update
     - **Validates: Requirements 5 AC-4, 5 AC-6**
     - _Requirements: 5 AC-4, 5 AC-6_
 
-- [ ] 6. Map style — OpenFreeMap Liberty customisation
-  - [ ] 6.1 Download the Liberty style JSON from OpenFreeMap and copy it to `public/map-styles/fiskekartan.json`
-    - Fetch from `https://tiles.openfreemap.org/styles/liberty` and save locally
-    - Confirm the file is valid JSON before modifying it
+- [ ] 6. Map style and label bands (Checkpoint 2)
+  - [ ] 6.1 Save the Liberty style as the base style
+    - Download `https://tiles.openfreemap.org/styles/liberty` to `public/map-styles/fiskekartan.json` and confirm it is valid JSON
     - _Requirements: 6 AC-3_
-
-  - [ ] 6.2 Customise land, water, road, and label colours in Maputnik
-    - Open `fiskekartan.json` in Maputnik (self-hosted or at [maputnik.github.io](https://maputnik.github.io))
-    - Set land/background layers to dark forest-green (`#1a2e1a` range)
-    - Set water layers to deep teal/blue (`#0a2a3a` range) — globe ocean remains transparent (see 6.3)
-    - Set road layers to muted warm grey / dark grey
-    - Set label layers to warm off-white (`#e8dfc8` range)
-    - Confirm colours against `docs/design/02_world_map_karlskrona_style.png`
+  - [ ] 6.2 Customise colours in Maputnik
+    - Land dark forest green (`#1a2e1a` range), water deep teal/blue (`#0a2a3a` range), roads muted grey, labels warm off-white (`#e8dfc8` range)
+    - Compare against `docs/design/02_world_map_karlskrona_style.png`
+    - Do not edit label zoom levels in Maputnik; those are applied in code (task 6.4)
     - _Requirements: 6 AC-3_
+  - [ ] 6.3 Add globe transparency and the projection expression to the style
+    - Make the background transparent below zoom 9 and the dark aquatic colour above zoom 11
+    - Add `"projection": { "type": ["interpolate", ["linear"], ["zoom"], 9, "vertical-perspective", 11, "mercator"] }`
+    - _Requirements: 1 AC-3, 3 AC-1, 5 AC-2, 5 AC-5_
+  - [ ] 6.4 Implement `src/map/buildMapStyle.ts` and wire it in
+    - For every base symbol layer, set `minzoom` to `max(layer.minzoom ?? 0, DETAIL_LABEL_MIN_ZOOM)`; remove `maxzoom` where it is at or below `DETAIL_LABEL_MIN_ZOOM`
+    - Add the GeoJSON source `continent-labels` built from `CONTINENT_PRESETS` (English names; `labelAnchor` or centre) and the symbol layer `continent-label` with `minzoom: CONTINENT_LABEL_MIN_ZOOM`, `maxzoom: DETAIL_LABEL_MIN_ZOOM`
+    - Style continent labels subtly per design.md: Noto Sans Regular, upper case, wide letter spacing, warm off-white at about 60% opacity, dark-teal halo, fade out between zoom 10 and 11; no interaction handlers
+    - In `MapLibreContainer`, fetch `/map-styles/fiskekartan.json`, pass it through `buildMapStyle()`, and create the map with the result
+    - _Requirements: 1 AC-2, 6 AC-7, 6 AC-8, 6 AC-9, 6 AC-10, 6 AC-11_
+  - [ ] 6.5 Write unit and property-based tests for `buildMapStyle()`
+    - Unit: using a small Liberty-like fixture (including layers with `maxzoom` 8 and 9), assert every base symbol layer has `minzoom >= 11`, low `maxzoom` values are removed, and the continent source has seven English names
+    - **Property 7: Label zoom bands**
+    - Generate random symbol layers with fast-check, run `buildMapStyle()`, sample zooms and assert: no labels below 5; only `continent-label` from 5 up to 11; no `continent-label` from 11; every base symbol layer visible at some zoom of 11 or more
+    - **Validates: Requirements 6 AC-7, 6 AC-8, 6 AC-10**
+    - _Requirements: 6 AC-7, 6 AC-8, 6 AC-10_
+  - [ ] 6.6 Visual verification of the style and label bands *(manual)*
+    - Zoom slowly from 1 to 14 and back: the globe flattens smoothly with no blank frames or tile swaps
+    - No labels below zoom 5; only subtle continent names from 5 to 10; countries, cities and roads from 11; no flicker at either boundary
+    - Tune continent label anchors, size and opacity, and country/state label density at zoom 11+, against the design references
+    - _Requirements: 1 AC-2, 5 AC-2, 5 AC-5, 6 AC-3, 6 AC-7, 6 AC-8, 6 AC-9, 6 AC-10, 6 AC-11_
+  - [ ] 6.7 Checkpoint 2 review — stop for approval
+    - Run `npm test`, `npx tsc -b` and `npm run lint`; record the results
+    - Report: what was implemented, test results, known limitations (for example placeholder fish artwork), and manual verification steps for the background, menus, globe appearance and label bands
+    - Propose a commit; wait for the user's approval before starting Phase 7
+    - _Requirements: all Checkpoint 2 tasks_
 
-  - [ ] 6.3 Set symbol layer `minzoom` and globe background transparency
-    - In `fiskekartan.json`, set `minzoom: 5` (= `UI_PANEL_THRESHOLD`) on every symbol layer so labels are invisible on the globe
-    - Set the style's `background-color` paint property to `transparent` for zoom < `PROJECTION_TRANSITION_START` (9)
-    - Set `background-color` to the dark aquatic map colour for zoom > `PROJECTION_TRANSITION_END` (11), transitioning between the two values across zoom 9–11
-    - _Requirements: 1 AC-2, 6 AC-3, 3 AC-1_
-
-  - [ ] 6.4 Embed the globe-to-Mercator projection interpolate expression
-    - Add the `projection` field to `fiskekartan.json`:
-      ```json
-      "projection": {
-        "type": ["interpolate", ["linear"], ["zoom"], 9, "vertical-perspective", 11, "mercator"]
-      }
-      ```
-    - Confirm the MapLibre canvas element has `background: transparent` applied via CSS in `MapLibreContainer`
-    - _Requirements: 5 AC-1, 5 AC-2, 5 AC-3, 5 AC-5_
-
-  - [ ] 6.5 Checkpoint — visual verification of the seamless projection transition *(manual)*
-    - Load the app with `fiskekartan.json` wired into `MapLibreContainer`
-    - Perform a slow continuous zoom from level 1 to 14: confirm globe morphs smoothly to flat map with no blank frames and no visible tile swap
-    - Perform the reverse zoom 14 → 1: equally seamless
-    - Confirm labels are absent below zoom 5 and appear at zoom 5 exactly
-    - **This step requires manual visual inspection in a browser; it cannot be automated**
-    - _Requirements: 5 AC-2, 5 AC-5, 6 AC-3_
-
-- [ ] 7. 2D map display and navigation controls
+- [ ] 7. Map display and navigation controls (Checkpoint 3)
   - [ ] 7.1 Create `src/components/MapControls.tsx`
-    - Mount MapLibre `NavigationControl` with the compass enabled and zoom buttons disabled (custom buttons are used instead)
-    - Render custom `+` and `−` zoom buttons; wire to `map.zoomIn()` / `map.zoomOut()`; respect `MAP_MIN_ZOOM` and `MAP_MAX_ZOOM` bounds
-    - Render a static search placeholder `<button>` (magnifying-glass icon) with `aria-hidden="true"` and no click handler — matches Requirement 7 AC-16
-    - Render a top-left menu icon (hamburger or equivalent) visible only in `Map_View` state; Tab-reachable with `aria-label="Open menu"`
+    - Mount MapLibre `NavigationControl` with the compass only; render custom `+` and `−` buttons wired to `zoomIn()` / `zoomOut()`
+    - Render the search icon as visible but disabled and non-interactive (no panel, tooltip or coming-soon UI)
+    - On viewports 768 px or wider, render the top-left Map_View menu icon (`aria-label="Open menu"`) opening Fish Compendium, My Profile and Options; on narrower viewports this is handled by `MobileMenu` (task 12.1)
     - _Requirements: 7 AC-7, 7 AC-15, 7 AC-16, 8 AC-4_
-
-  - [ ] 7.2 Implement Compass control behaviour
-    - When map bearing is 0°, apply a muted visual state to the compass indicator (e.g., `opacity: 0.4`)
-    - When bearing ≠ 0°, restore full opacity
-    - On compass click, call `map.easeTo({ bearing: 0 })` without altering zoom or centre
-    - Compass is Tab-reachable with `aria-label="Reset to north"`
+  - [ ] 7.2 Implement the compass behaviour
+    - Muted at bearing 0°, more prominent when rotated; click calls `map.easeTo({ bearing: 0 })` without changing zoom or centre; `aria-label="Reset to north"`
     - _Requirements: 7 AC-8, 7 AC-9, 7 AC-10, 8 AC-4_
-
-  - [ ] 7.3 Disable map tilt and wire two-finger / right-click rotation
-    - Set `pitchWithRotate: false` and `touchPitch: false` in the `maplibregl.Map` options to suppress tilt on all gestures
-    - Confirm that right-click-drag rotates the map bearing without introducing pitch (native MapLibre behaviour; verify no custom override is needed)
-    - Confirm two-finger rotation gesture on touch devices is active (native MapLibre `touchZoomRotate` default)
-    - _Requirements: 7 AC-5, 7 AC-6_
-
-  - [ ] 7.4 Preserve geographic context from globe to map (centre and zoom after Transition)
-    - After the zoom-in Transition completes (`mapView` becomes `true`), confirm the map centre equals the geographic position that was in view on the globe at the transition moment
-    - This is inherent to MapLibre's single-instance architecture (no reset on projection change); add an integration smoke test that records `map.getCenter()` just before `UI_PANEL_THRESHOLD` and asserts it is unchanged immediately after
+  - [ ] 7.3 Disable tilt and keep rotation gestures
+    - Set `pitchWithRotate: false` and `touchPitch: false`; confirm right-click-drag and two-finger rotation change bearing only
+    - _Requirements: 6 AC-1, 7 AC-5, 7 AC-6_
+  - [ ] 7.4 Preserve geographic context through the Transition
+    - Confirm the map centre and zoom are unchanged when `mapView` switches; add a mock-based test that the Transition never calls `jumpTo`, `flyTo` or `setCenter`
     - _Requirements: 6 AC-5_
-
-  - [ ] 7.5 Confirm tile-loading indicator behaviour
-    - MapLibre GL JS renders a built-in loading indicator for unloaded tile areas via the `sourcedataloading` event; verify this is active with the Liberty style JSON by throttling the network in DevTools and confirming missing tile areas show a placeholder rather than a white flash
-    - **Partial manual verification required**: confirm in-browser with throttled network
+  - [ ] 7.5 Confirm the tile loading behaviour *(partial manual)*
+    - With network throttling in DevTools, confirm unloaded areas show a loading state and the globe has no white flash
     - _Requirements: 6 AC-6_
-
-  - [ ]* 7.6 Write integration test for continent flyTo accuracy
-    - For each of the seven `CONTINENT_PRESETS`, call `map.flyTo({ center, zoom })` on a test map instance; after the animation completes, assert `Math.abs(map.getZoom() - preset.zoom) <= 0.1`
+  - [ ] 7.6 Write the continent flyTo test
+    - With the mock, assert each preset calls `flyTo` with its centre and zoom; confirm the real camera positions manually in the browser
     - _Requirements: 2 AC-6_
 
-- [ ] 8. My Location control
-  - [ ] 8.1 Create `src/components/MyLocationControl.tsx` with GeolocationState machine
-    - Define and export `GeolocationState` union type: `idle | loading | success | denied | unavailable`
-    - Render the button near the zoom controls; Tab-reachable with `aria-label="Go to my location"`
-    - Manage local state via `useState<GeolocationState>({ status: 'idle' })`
+- [ ] 8. My Location control (Checkpoint 3)
+  - [ ] 8.1 Create `src/components/MyLocationControl.tsx`
+    - Export the `GeolocationState` union (`idle`, `loading`, `success`, `denied`, `unavailable`); place the button near the zoom controls with `aria-label="Go to my location"`
     - _Requirements: 7 AC-11_
-
-  - [ ] 8.2 Implement geolocation request flow
-    - Call `navigator.geolocation.getCurrentPosition()` only inside the button's click handler — never on mount, never on Transition
-    - On success: set state to `success`, call `map.flyTo({ center: [lng, lat], zoom: 12 })`
-    - On `PERMISSION_DENIED`: set state to `denied`; display inline message "Location access was denied. Enable location permissions in your browser settings to use this feature."
-    - On `POSITION_UNAVAILABLE` or `TIMEOUT`: set state to `unavailable`; display inline message "Your current location could not be determined."; leave map position unchanged
-    - Never attempt a background retry
+  - [ ] 8.2 Implement the geolocation flow
+    - Call `navigator.geolocation.getCurrentPosition()` only from the button's click handler
+    - Success: `flyTo` the position at zoom 12. Denied: show "Location access was denied. Enable location permissions in your browser settings to use this feature." Unavailable or timeout: show "Your current location could not be determined." and leave the map unchanged
+    - No retries and no background tracking
     - _Requirements: 7 AC-11, 7 AC-12, 7 AC-13, 7 AC-14_
-
-  - [ ]* 8.3 Write example test for geolocation not called during app init (Property 5)
+  - [ ] 8.3 Write the example test that geolocation needs explicit activation
     - **Property 5: Geolocation is never called before explicit user activation**
-    - Spy on `navigator.geolocation.getCurrentPosition`; mount the app and simulate a full zoom-in Transition (zoom past `UI_PANEL_THRESHOLD`); assert the spy was **not** called; then simulate a click on the My Location button; assert the spy was called exactly once
+    - Spy on `getCurrentPosition`; mount the app and simulate a Transition; assert no call; click the button; assert exactly one call
     - **Validates: Requirements 7 AC-11, 7 AC-14**
     - _Requirements: 7 AC-11, 7 AC-14_
+  - [ ] 8.4 Write the example tests for the error states
+    - Denied: state `denied`, message shown, no `flyTo`. Unavailable: state `unavailable`, message shown, no `flyTo`
+    - _Requirements: 7 AC-12, 7 AC-13_
 
-  - [ ]* 8.4 Write example test for permission-denied state and no map movement
-    - Spy on `getCurrentPosition`; configure the spy to invoke the error callback with `PERMISSION_DENIED`; click the My Location button; assert state is `denied`, error message is rendered, and `map.flyTo` was not called
-    - _Requirements: 7 AC-12_
-
-- [ ] 9. Globe auto-rotation
-  - [ ] 9.1 Implement `scheduleRotation()` and `spinGlobe()` in `MapLibreContainer`
-    - Export the two functions (or house them in `src/hooks/useGlobeRotation.ts`) for testability
-    - `IDLE_DELAY_MS = 10_000`; `isIdleRotating` and `userInteracting` are module-scoped (or ref-scoped) booleans
-    - `spinGlobe()`: compute `degreesPerSecond = 360 / 120 = 3`; shift `center.lng -= degreesPerSecond`; call `map.easeTo({ center, duration: 1000, easing: n => n })`. Early-exit if `isIdleRotating === false` OR `userInteracting` OR `zoom >= UI_PANEL_THRESHOLD` OR `reducedMotion`
-    - `map.on('moveend', spinGlobe)` — chains next step without resetting the idle timer
+- [ ] 9. Globe auto-rotation (Checkpoint 3)
+  - [ ] 9.1 Implement `src/hooks/useGlobeRotation.ts`
+    - `IDLE_DELAY_MS = 10_000`; `scheduleRotation()` starts a fresh 10-second timer that sets `isIdleRotating = true` and calls `spinGlobe()`
+    - `spinGlobe()` exits early when not idle-rotating, while the user is interacting, at zoom `>= UI_PANEL_THRESHOLD`, or under reduced motion; otherwise it shifts `center.lng` by 3° and calls `easeTo({ center, duration: 1000, easing: n => n })`
+    - Chain with `map.on('moveend', spinGlobe)`; the chain never restarts the idle timer
     - _Requirements: 2 AC-3, 2 AC-4, 2 AC-5_
-
-  - [ ] 9.2 Wire user interaction event handlers for auto-rotation
-    - `mousedown`: set `userInteracting = true`, `isIdleRotating = false`, clear `idleTimer`, call `map.stop()`
-    - `mouseup` / `dragend` / `touchend`: set `userInteracting = false`, call `scheduleRotation()`
-    - `wheel`: set `isIdleRotating = false`, call `scheduleRotation()`
-    - Call `scheduleRotation()` once on initial map `load` to begin the first 10-second countdown
-    - Under `reducedMotion`, never call `scheduleRotation()` and return immediately from `spinGlobe()`
+  - [ ] 9.2 Wire the interaction handlers
+    - `mousedown`: stop rotation, clear the timer, `map.stop()`. `mouseup`, `dragend`, `touchend`: `scheduleRotation()`. `wheel`: stop rotation and `scheduleRotation()`. Continent `flyTo`: stop rotation and `scheduleRotation()` after it ends
+    - Call `scheduleRotation()` once after the map loads; never call it under reduced motion
     - _Requirements: 2 AC-3, 2 AC-4, 2 AC-5, 8 AC-1_
-
-  - [ ]* 9.3 Write unit test: mousedown stops rotation and prevents center advance
-    - Create a mock `map` with spies on `stop()`, `easeTo()`, and `getZoom()`; set `isIdleRotating = true`; fire `mousedown`; call `spinGlobe()`; assert `map.easeTo` was **not** called (center not advanced) and `map.stop()` was called
+  - [ ] 9.3 Write the unit test that interaction stops rotation
+    - Fire `mousedown`, then `spinGlobe()`; assert `easeTo` is not called and `stop()` is called
     - _Requirements: 2 AC-4_
-
-  - [ ]* 9.4 Write unit test: moveend after drag does not advance center until 10 s timer
-    - Fire `mousedown` (sets `isIdleRotating = false`), then `dragend`; immediately fire `moveend`; assert `map.easeTo` was not called; advance fake timers by 10 000 ms; assert `map.easeTo` is now called
+  - [ ] 9.4 Write the unit test for the 10-second idle delay
+    - With fake timers: drag, then fire `moveend`; assert no `easeTo`; advance 9 999 ms, still none; advance 1 ms, `easeTo` is called
     - _Requirements: 2 AC-3, 2 AC-5_
-
-  - [ ]* 9.5 Write property-based test for rotation disabled under reducedMotion or not idle (Property 4 rotation variant)
+  - [ ] 9.5 Write the property-based test for rotation guards
     - **Property 4 (rotation variant): Reduced motion disables auto-rotation**
-    - Use fast-check to generate arbitrary interleaved sequences of user interaction events and `reducedMotion` toggle changes; simulate them; assert `map.easeTo` (center advance) was never called when `reducedMotion === true` or `isIdleRotating === false`
+    - Generate interleaved interaction, `moveend`, timer and reduced-motion events; assert `easeTo` is never called while reduced motion is active or `isIdleRotating` is false
     - **Validates: Requirements 2 AC-3, 8 AC-1**
     - _Requirements: 2 AC-3, 8 AC-1_
 
-- [ ] 10. Globe-to-map UI panel transition
-  - [ ] 10.1 Wire panel slide animations to mapView state in `App.tsx`
-    - Pass `mapView` from `MapContext` to `<Sidebar>` and `<RightPanels>`
-    - Add `<RightPanels>` placeholder component with `transform: translateX(100%)` when `mapView` is `true`; `400ms ease-in-out` transition; `will-change: transform`
-    - Apply `transition: none` to both panels when `reducedMotion` is `true`
-    - _Requirements: 5 AC-3, 5 AC-4, 8 AC-1_
-
-  - [ ] 10.2 Verify mid-transition zoom reversal produces no stuck state *(partial manual)*
-    - Zoom in past `UI_PANEL_THRESHOLD` (panels begin sliding out) then immediately zoom back; confirm CSS transitions run from their current progress position and panels return to visible without resetting to the start of the animation
-    - This is inherent to CSS transition state driven by a live boolean prop; add a unit assertion that toggling `mapView` rapidly does not leave `transform` in an inconsistent state
+- [ ] 10. Globe-to-map UI panel transition (Checkpoint 3)
+  - [ ] 10.1 Wire the panel slide animations
+    - Pass `mapView` to `Sidebar` and a `RightPanels` component holding the Trophies and News placeholders on desktop; `RightPanels` uses `translateX(100%)` in Map_View, `400ms ease-in-out`, `will-change: transform`, and `transition: none` under reduced motion
+    - _Requirements: 4 AC-4, 4 AC-5, 5 AC-3, 5 AC-4, 8 AC-1_
+  - [ ] 10.2 Verify mid-transition reversal *(partial manual)*
+    - Add a unit assertion that rapid `mapView` toggles leave both panels consistent; confirm in the browser that reversing mid-slide continues from the current position
     - _Requirements: 5 AC-6_
-
-  - [ ] 10.3 Visual verification checkpoint — panel / projection coordination *(manual)*
-    - Zoom from 1 to beyond 11 in a browser: confirm Sidebar slides out at zoom 5 while globe is still spherical; confirm projection blends from zoom 9 to 11; confirm no overlap between panel animation and projection blend
-    - **This step requires manual visual inspection in a browser**
+  - [ ] 10.3 Visual verification of panel and projection coordination *(manual)*
+    - Zoom from 1 past 11: panels slide out at zoom 5 while the globe is still spherical, the projection blends from 9 to 11, and the two never overlap
     - _Requirements: 5 AC-2, 5 AC-3, 5 AC-5_
 
-- [ ] 11. Accessibility wiring
-  - [ ] 11.1 Wire `useReducedMotion` to all animated components and verify aria attributes
-    - Confirm `BackgroundScene`, `Sidebar`, `RightPanels`, and `MapLibreContainer` (auto-rotation) all receive the `reducedMotion` value from `useReducedMotion(inAppOverride)`
-    - Confirm all interactive controls have `aria-label` or visible label: Sidebar nav items, +/− zoom, Compass, My Location, top-left menu icon, Continent dropdown
+- [ ] 11. Accessibility (Checkpoint 3)
+  - [ ] 11.1 Wire reduced motion and accessible names everywhere
+    - Confirm `BackgroundScene`, `Sidebar`, `RightPanels`, `MobileMenu` and `useGlobeRotation` all use `useReducedMotion()`
+    - Confirm every interactive control has an accessible name: navigation items, zoom buttons, compass, My Location, menu buttons, continent dropdown
     - _Requirements: 8 AC-1, 8 AC-2, 8 AC-3, 8 AC-4_
+  - [ ] 11.2 Write the keyboard operability test
+    - With `@testing-library/user-event`, Tab through the Main_Menu controls and assert focus order and Enter/Space activation; assert Trophies and News are not focusable
+    - _Requirements: 4 AC-4, 8 AC-4_
 
-  - [ ]* 11.2 Write unit test for keyboard operability and Tab order
-    - Use `@testing-library/user-event` to Tab through all interactive controls in the `Main_Menu` state; assert each control receives focus in document order and can be activated via Enter or Space
-    - _Requirements: 8 AC-4_
-
-- [ ] 12. Responsive layout
-  - [ ] 12.1 Implement mobile Sidebar — hamburger-toggle overlay (≤767 px)
-    - On viewports ≤ 767 px, replace the always-visible sidebar with a hamburger `<button>` in the top-left of `<UIOverlay>`
-    - When toggled open, the Sidebar overlays the map (does not push it); `z-index` above the MapLibre canvas
-    - Hamburger button has `aria-expanded`, `aria-controls`, and `aria-label="Open navigation menu"` attributes
-    - _Requirements: 4 AC-3, 9 AC-1_
-
-  - [ ] 12.2 Apply responsive sizing to ContinentShortcut and all touch targets
-    - On mobile (≤767 px), ensure the Continent dropdown is visible and operable within the open mobile Sidebar
-    - Confirm all interactive controls have a minimum tap area of 44 × 44 px (use padding if icon is smaller)
+- [ ] 12. Responsive layout and mobile navigation (Checkpoint 3)
+  - [ ] 12.1 Create `src/components/MobileMenu.tsx`
+    - Below 768 px, render one top-left hamburger button, collapsed by default, with `aria-label="Open navigation menu"`, `aria-expanded`, `aria-controls` and a tap area of at least 44 × 44 px
+    - Main_Menu: the open overlay contains the four navigation items, the `ContinentShortcut` dropdown, and the disabled Trophies and News placeholders
+    - Map_View: the same button opens Fish Compendium, My Profile and Options
+    - Close on a second press or Escape and return focus to the button
+    - _Requirements: 4 AC-3, 4 AC-4, 4 AC-5, 7 AC-15, 9 AC-1, 9 AC-3, 9 AC-5, 9 AC-6, 9 AC-7_
+  - [ ] 12.2 Apply responsive sizing and touch targets
+    - Make the continent dropdown and all controls usable on mobile; every interactive control has a tap area of at least 44 × 44 px
     - _Requirements: 9 AC-3, 9 AC-4_
-
-  - [ ] 12.3 Verify no horizontal overflow at 375 px viewport
-    - Set `max-width: 100%; overflow-x: hidden` on `body` and the root app container
-    - Open DevTools at 375 px width and confirm no element causes horizontal scroll
+  - [ ] 12.3 Remove horizontal overflow at 375 px
+    - Check at 375 px width in DevTools that nothing scrolls horizontally and the globe stays dominant
     - _Requirements: 9 AC-1, 9 AC-4_
+  - [ ] 12.4 Write unit tests for MobileMenu
+    - Assert: collapsed on first render; `aria-expanded` toggles; Escape closes and returns focus; placeholders are non-interactive; Map_View shows the map menu items
+    - _Requirements: 9 AC-5, 9 AC-6, 9 AC-7_
+  - [ ] 12.5 Checkpoint 3 review — stop for approval
+    - Run `npm test`, `npx tsc -b` and `npm run lint`; record the results
+    - Report: what was implemented, test results, known limitations, and manual verification steps for controls, geolocation, rotation, panel animations, keyboard use and mobile navigation
+    - Propose a commit; wait for the user's approval before starting Phase 13
+    - _Requirements: all Checkpoint 3 tasks_
 
-- [ ] 13. Checkpoint — ensure all tests pass
-  - Run `npx vitest --run` and confirm all unit and property-based tests pass with no failures or type errors.
+- [ ] 13. Automated test pass (Checkpoint 4)
+  - [ ] 13.1 Run the full automated checks
+    - Run `npm test` with coverage, `npx tsc -b` and `npm run lint`; record results and coverage
+    - _Requirements: all_
+  - [ ] 13.2 Fix any failures
+    - Correct failing tests or code and re-run until all checks pass; report anything that cannot be fixed
+    - _Requirements: all_
 
-- [ ] 14. End-to-end visual verification *(all manual)*
-  - [ ] 14.1 Full zoom sweep and seamless projection blend
-    - Perform slow continuous zoom from level 1 to 14: globe morphs to flat map; no blank frames; tiles remain continuous; labels appear at zoom 5; no white flash on the globe
-    - Perform reverse zoom 14 → 1: equally seamless; globe reforms
-    - _Requirements: 5 AC-2, 5 AC-5, 6 AC-1, 6 AC-3_
-
-  - [ ] 14.2 Rapid mid-blend reversal at zoom 10
-    - Zoom in to ~10 (mid-projection-blend) then immediately zoom back; confirm no stuck state, no crash, and the view returns to globe correctly
+- [ ] 14. End-to-end visual verification (Checkpoint 4, manual)
+  - [ ] 14.1 Full zoom sweep in both directions
+    - Zoom slowly 1 → 14 and 14 → 1: seamless projection blend, continuous tiles, no white flash
+    - _Requirements: 5 AC-2, 5 AC-4, 5 AC-5, 6 AC-1, 6 AC-3_
+  - [ ] 14.2 Rapid reversal mid-blend
+    - Zoom to about 10, then immediately back out: no stuck state or crash; the globe reforms
     - _Requirements: 5 AC-6_
-
-  - [ ] 14.3 Labels appear exactly at zoom 5
-    - Confirm city names and place labels are completely absent at zoom 4.9 and become visible at zoom 5.0
-    - _Requirements: 1 AC-2_
-
-  - [ ] 14.4 Mobile emulation: smooth transition and correct touch gestures
-    - Open Chrome DevTools at 375 × 667 (iPhone SE profile); perform zoom-in Transition via pinch gesture; confirm transition is smooth with no frame drops; confirm single-finger pan, pinch-zoom, and two-finger rotation all work
-    - _Requirements: 7 AC-2, 7 AC-4, 7 AC-6, 9 AC-2, 9 AC-4_
-
-  - [ ] 14.5 Throttled network — loading indicator
-    - Throttle the network to Slow 3G in DevTools; zoom into a tile-rich area; confirm that unloaded tile areas show a loading indicator and no white flash appears
+  - [ ] 14.3 Label bands
+    - No labels at 4.9; subtle continent names only from 5.0 to 10.9; countries, cities and roads from 11.0 without continent names; no flicker when crossing 5 or 11 in either direction
+    - _Requirements: 1 AC-2, 6 AC-7, 6 AC-8, 6 AC-9, 6 AC-10, 6 AC-11_
+  - [ ] 14.4 Mobile emulation
+    - At 375 × 667: hamburger collapsed on load and opens/closes correctly; smooth pinch-zoom Transition; single-finger pan and two-finger rotation work
+    - _Requirements: 7 AC-2, 7 AC-4, 7 AC-6, 9 AC-2, 9 AC-4, 9 AC-5, 9 AC-6, 9 AC-7_
+  - [ ] 14.5 Slow network
+    - With Slow 3G throttling, unloaded areas show a loading state and no white flash appears
     - _Requirements: 6 AC-6_
-
-  - [ ] 14.6 Capture reference screenshots for regression baseline
-    - Using Chrome DevTools at 1280 × 800 (desktop) and 375 × 667 (mobile), capture screenshots at zoom levels 1, 3, 5, 7, 9, 10, 11, 13
-    - Save screenshots to `docs/regression/` for future style-change comparisons
-    - **This is a manual documentation task; commit the images to the feature branch**
+  - [ ] 14.6 Capture regression screenshots
+    - At 1280 × 800 and 375 × 667, capture zoom levels 1, 3, 5, 7, 9, 10, 11 and 13 into `docs/regression/`
     - _Requirements: 5 AC-2, 6 AC-3_
+  - [ ] 14.7 Checkpoint 4 final review — stop
+    - Report: final state, all test results, visual verification results, remaining limitations, and how the user can verify the result
+    - Propose a final commit; wait for the user's approval
+    - _Requirements: all_
 
 ## Notes
 
-- Tasks marked with `*` are optional and may be skipped for a faster MVP, but property-based tests (Properties 1–5) provide high-confidence coverage of core invariants and are strongly recommended.
-- **Visual verification steps** (6.5, 7.5 partial, 10.3, all of Phase 14) require manual browser inspection and cannot be replaced by automated tests.
-- Phases 1 and 2 are prerequisites for all subsequent phases.
-- Phase 3 (MapContext) must be complete before Phases 4–12 can begin.
-- Phase 6 (map style) must be complete before Phase 7 and Phase 10.
-- Phase 9 (auto-rotation) depends on Phase 3 and must be coordinated with Phase 10 so the `UI_PANEL_THRESHOLD` stop condition is wired before rotation goes live.
-- Phase 13 (all-tests checkpoint) should be run before Phase 14 (visual verification).
-- Do **not** include tasks for Fish Compendium content, authentication, Pin Creator, Favorites, or search functionality — these are out of scope per the requirements.
-- Property tests reference named correctness properties from `design.md` §"Correctness Properties".
-- Continent preset coordinates in `mapConstants.ts` are initial defaults and require a visual tuning pass once MapLibre is running (Phase 7, after Phase 6 style is live). No separate task is needed; this is an in-session adjustment during 7.6.
+- Each checkpoint ends with a review task (3.6, 6.7, 12.5, 14.7). Do not continue past one without the user's approval.
+- Tests are part of each checkpoint and are run as tasks finish, not only in Checkpoint 4.
+- Manual tasks (6.6, 7.5, 10.2, 10.3, Phase 14) need browser inspection. The user runs `npm run dev` in their own terminal; the agent does not start long-running servers.
+- Out of scope: Fish Compendium content, authentication, Pin Creator, favourites, search and water-proximity validation.
+- Property tests reference the named correctness properties in design.md.
 
 ## Task Dependency Graph
 
 ```json
 {
   "waves": [
-    { "id": 0, "tasks": ["1.1", "1.2"] },
-    { "id": 1, "tasks": ["1.3", "1.4", "1.5", "1.6"] },
-    { "id": 2, "tasks": ["2.1"] },
-    { "id": 3, "tasks": ["2.2", "2.3", "3.1"] },
-    { "id": 4, "tasks": ["3.2"] },
-    { "id": 5, "tasks": ["3.3", "3.4", "3.5", "4.1", "5.1", "6.1"] },
-    { "id": 6, "tasks": ["4.2", "4.3", "4.4", "4.5", "5.2", "5.3", "5.4", "6.2"] },
-    { "id": 7, "tasks": ["4.6", "4.7", "5.5", "5.6", "6.3"] },
-    { "id": 8, "tasks": ["6.4"] },
-    { "id": 9, "tasks": ["6.5", "7.1", "10.1"] },
-    { "id": 10, "tasks": ["7.2", "7.3", "7.4", "7.5", "9.1", "10.2"] },
-    { "id": 11, "tasks": ["7.6", "8.1", "9.2", "10.3", "11.1"] },
-    { "id": 12, "tasks": ["8.2", "9.3", "9.4", "9.5", "11.2", "12.1"] },
-    { "id": 13, "tasks": ["8.3", "8.4", "12.2", "12.3"] },
-    { "id": 14, "tasks": ["14.1", "14.2", "14.3", "14.4", "14.5", "14.6"] }
+    { "id": 0, "tasks": ["1.1"] },
+    { "id": 1, "tasks": ["1.2"] },
+    { "id": 2, "tasks": ["1.3", "1.4", "1.5"] },
+    { "id": 3, "tasks": ["1.6", "2.1"] },
+    { "id": 4, "tasks": ["2.2", "2.3", "3.1"] },
+    { "id": 5, "tasks": ["3.2"] },
+    { "id": 6, "tasks": ["3.3", "3.4", "3.5"] },
+    { "id": 7, "tasks": ["3.6"] },
+    { "id": 8, "tasks": ["4.1", "4.2", "5.1", "6.1"] },
+    { "id": 9, "tasks": ["4.3", "4.4", "4.5", "5.2", "5.3", "5.4", "6.2"] },
+    { "id": 10, "tasks": ["4.6", "4.7", "5.5", "5.6", "6.3"] },
+    { "id": 11, "tasks": ["6.4"] },
+    { "id": 12, "tasks": ["6.5"] },
+    { "id": 13, "tasks": ["6.6"] },
+    { "id": 14, "tasks": ["6.7"] },
+    { "id": 15, "tasks": ["7.1", "7.3", "8.1", "9.1", "10.1"] },
+    { "id": 16, "tasks": ["7.2", "7.4", "7.5", "8.2", "9.2", "10.2"] },
+    { "id": 17, "tasks": ["7.6", "8.3", "8.4", "9.3", "9.4", "9.5", "10.3"] },
+    { "id": 18, "tasks": ["11.1", "12.1"] },
+    { "id": 19, "tasks": ["11.2", "12.2", "12.3"] },
+    { "id": 20, "tasks": ["12.4"] },
+    { "id": 21, "tasks": ["12.5"] },
+    { "id": 22, "tasks": ["13.1"] },
+    { "id": 23, "tasks": ["13.2"] },
+    { "id": 24, "tasks": ["14.1", "14.2", "14.3", "14.4", "14.5", "14.6"] },
+    { "id": 25, "tasks": ["14.7"] }
   ]
 }
 ```

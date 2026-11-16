@@ -42,8 +42,9 @@ Read the relevant specification sections before proposing or implementing functi
 - Never commit API keys, passwords, or other secrets.
 - Keep environment secrets outside Git.
 - Enforce private data access through backend/database authorization, not merely frontend visibility.
-- All fishing spot creation and relocation must pass server-side validation requiring a verified water location within 200 meters.
-- Reject placement when water proximity cannot be verified.
+- Water proximity validation (200 m rule) is deferred from the Kiroween MVP. For MVP, pins may be placed at any valid coordinate without water-proximity checks.
+- Organize pin creation and editing so that a server-side proximity validation step can be added in a future version without redesigning the pin system.
+- When water proximity validation is implemented in a future version: enforce it server-side only, reject placement when water proximity cannot be verified, and reject API calls that attempt to bypass the check.
 - Do not expose private pins, private notes, or protected images to unauthorized users.
 - Keep the `.kiro` directory version-controlled.
 
@@ -61,4 +62,18 @@ Read the relevant specification sections before proposing or implementing functi
 - Provide instructions one step at a time.
 - Specify whether actions belong in the editor, Explorer, or terminal.
 - Ask for approval before consequential actions.
- 
+
+## Workspace file reading permissions
+
+The project owner explicitly authorizes Kiro to read and inspect ordinary project files within the current Fiskekartan workspace without requesting additional conversational approval.
+
+This includes requirements, design documents, implementation tasks, steering files, source code, tests, and other non-sensitive project documentation.
+
+- Prefer Kiro's built-in read-only file tools over shell commands when inspecting files.
+- Do not repeatedly ask for permission to read ordinary project documentation.
+- Do not interpret this authorization as permission to modify, delete, overwrite, or execute files.
+- Do not read credentials, API keys, `.env` files, or other secrets unless explicitly necessary and separately authorized.
+- Do not access files outside this workspace based on this authorization.
+- All existing implementation checkpoints and approval requirements remain unchanged.
+
+If Kiro's security system requires an explicit tool permission, respect that requirement rather than attempting to bypass it.
