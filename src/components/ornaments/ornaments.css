@@ -1,0 +1,47 @@
+.ornament {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.ornament--wave {
+  left: 8px;
+  right: 8px;
+  width: auto;
+}
+
+.ornament--wave-top {
+  top: 6px;
+}
+
+.ornament--wave-bottom {
+  bottom: 6px;
+}
+
+.ornament--corner {
+  width: 22px;
+  height: 22px;
+}
+
+.ornament--top-left {
+  top: 2px;
+  left: 2px;
+}
+
+.ornament--top-right {
+  top: 2px;
+  right: 2px;
+  transform: scaleX(-1);
+}
+
+.ornament--bottom-left {
+  bottom: 2px;
+  left: 2px;
+  transform: scaleY(-1);
+}
+
+.ornament--bottom-right {
+  bottom: 2px;
+  right: 2px;
+  transform: scale(-1, -1);
+}

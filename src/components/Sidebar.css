@@ -1,0 +1,36 @@
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 280px;
+  z-index: 2;
+  box-sizing: border-box;
+  /* Top/bottom padding keeps nav at least 8px clear of the wave bands. */
+  padding: 40px 16px;
+  background: linear-gradient(180deg, #0f2a22 0%, #0a1f2e 100%);
+  border-right: 1px solid #b08a4a;
+  transform: translateX(0);
+  transition: transform 400ms ease-in-out;
+  will-change: transform;
+}
+
+.sidebar[data-map-view='true'] {
+  transform: translateX(-100%);
+}
+
+.sidebar[data-reduced-motion='true'] {
+  transition: none;
+}
+
+.sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .sidebar {
+    display: none;
+  }
+}

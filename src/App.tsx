@@ -1,14 +1,22 @@
+import BackgroundScene from './components/BackgroundScene'
+import MainMenuOverlay from './components/MainMenuOverlay'
 import MapLibreContainer from './components/MapLibreContainer'
 
-const LIBERTY_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+const STYLE_URL = `${import.meta.env.BASE_URL}map-styles/fiskekartan.json`
 
 function App() {
   return (
-    <MapLibreContainer
-      styleUrl={LIBERTY_STYLE_URL}
-      initialCenter={[15, 30]}
-      initialZoom={1.5}
-    />
+    <>
+      {/* reducedMotion is wired to the real preference in task 11.1 */}
+      <BackgroundScene reducedMotion={false} />
+      <MapLibreContainer
+        styleUrl={STYLE_URL}
+        initialCenter={[15, 30]}
+        initialZoom={1.5}
+      >
+        <MainMenuOverlay />
+      </MapLibreContainer>
+    </>
   )
 }
 

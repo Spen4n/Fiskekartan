@@ -113,84 +113,84 @@ This plan implements the World Map Foundation in TypeScript with React, Vite and
     - Propose a commit of the new files; wait for the user's approval before starting Phase 4
     - _Requirements: all Checkpoint 1 tasks_
 
-- [ ] 4. BackgroundScene — underwater environment (Checkpoint 2)
-  - [ ] 4.1 Create `src/hooks/useReducedMotion.ts`
+- [x] 4. BackgroundScene — underwater environment (Checkpoint 2)
+  - [x] 4.1 Create `src/hooks/useReducedMotion.ts`
     - Wrap `window.matchMedia('(prefers-reduced-motion: reduce)')` and update when the OS setting changes during a session
     - Accept an optional `inAppOverride?: boolean` that takes precedence when set (for the later Options feature)
     - _Requirements: 2 AC-3, 3 AC-5, 8 AC-1, 8 AC-3_
-  - [ ] 4.2 Create `src/components/BackgroundScene.tsx` with the CSS gradient
+  - [x] 4.2 Create `src/components/BackgroundScene.tsx` with the CSS gradient
     - Position `fixed`, `inset: 0`, `z-index: 0`, `pointer-events: none`
     - Apply a gradient from deep navy (`#050d1a`) to deep teal (`#0a2a3a`), matching `01_world_map_startmenu_globe.png`
     - Accept a `reducedMotion: boolean` prop
     - _Requirements: 3 AC-1_
-  - [ ] 4.3 Add the Canvas2D light rays
+  - [x] 4.3 Add the Canvas2D light rays
     - Draw a few soft green-teal rays from above the globe, animated gently with `requestAnimationFrame`
     - Cancel the animation loop and draw a static frame when `reducedMotion` is true
     - _Requirements: 3 AC-2, 3 AC-5, 8 AC-1_
-  - [ ] 4.4 Add the Canvas2D particles
+  - [x] 4.4 Add the Canvas2D particles
     - Render sparse small bubbles or debris drifting slowly upward; make the count tunable and halve it below 768 px width
     - Stop all particle motion when `reducedMotion` is true
     - _Requirements: 3 AC-3, 3 AC-5, 8 AC-1_
-  - [ ] 4.5 Add the fish silhouettes
+  - [x] 4.5 Add the fish silhouettes
     - Render faint pike and perch silhouettes behind the globe with low opacity and `pointer-events: none`
     - Use simple SVG placeholders if final artwork is not yet available (open item in design.md)
     - Pause any silhouette animation when `reducedMotion` is true
     - _Requirements: 3 AC-4, 3 AC-5_
-  - [ ] 4.6 Write unit tests for reduced motion in BackgroundScene
+  - [x] 4.6 Write unit tests for reduced motion in BackgroundScene
     - With `reducedMotion={true}`, assert no animation frame loop is running and silhouettes are static
     - Test `useReducedMotion` with a mocked `matchMedia`, including a change event and `inAppOverride`
     - _Requirements: 3 AC-5, 8 AC-1, 8 AC-3_
-  - [ ] 4.7 Write the property-based test for reduced-motion toggles
+  - [x] 4.7 Write the property-based test for reduced-motion toggles
     - **Property 4: Reduced motion disables animation**
     - Generate sequences of reduced-motion toggles; assert the Canvas2D loop is inactive whenever the final value is true
     - **Validates: Requirements 2 AC-3, 3 AC-5, 8 AC-1**
     - _Requirements: 2 AC-3, 3 AC-5, 8 AC-1_
 
-- [ ] 5. Sidebar and UI chrome (Checkpoint 2)
-  - [ ] 5.1 Create `src/components/Sidebar.tsx`
+- [x] 5. Sidebar and UI chrome (Checkpoint 2)
+  - [x] 5.1 Create `src/components/Sidebar.tsx`
     - Apply `translateX(-100%)` when `mapView` is true, `400ms ease-in-out`, `will-change: transform`; use `transition: none` when `reducedMotion` is true
     - Render only on viewports 768 px or wider (mobile uses `MobileMenu` in Phase 12)
     - _Requirements: 4 AC-1, 4 AC-2, 4 AC-3, 5 AC-3, 5 AC-4, 8 AC-1_
-  - [ ] 5.2 Add the navigation items and disabled placeholders
+  - [x] 5.2 Add the navigation items and disabled placeholders
     - Render World Map, Fish Compendium, My Profile and Options in that order, each focusable with an accessible name
     - Render Trophies and News as visually disabled, non-interactive elements: reduced opacity, no handlers, `aria-disabled="true"`, not focusable
     - _Requirements: 4 AC-3, 4 AC-4, 4 AC-5, 8 AC-4_
-  - [ ] 5.3 Add the bronze ornaments and wave motifs
+  - [x] 5.3 Add the bronze ornaments and wave motifs
     - Use CSS or inline SVG consistent with the approved restrained antique Greek wave style; keep them clear of navigation items; `pointer-events: none`
     - _Requirements: 4 AC-1, 4 AC-2_
-  - [ ] 5.4 Create `src/components/ContinentShortcut.tsx`
+  - [x] 5.4 Create `src/components/ContinentShortcut.tsx`
     - Render an accessible dropdown listing the seven presets in order, with an accessible name
     - On selection call `map.flyTo({ center, zoom, speed: 1.2 })`
     - _Requirements: 2 AC-6, 8 AC-4, 9 AC-3_
-  - [ ] 5.5 Write the unit test for Sidebar reversal
+  - [x] 5.5 Write the unit test for Sidebar reversal
     - Toggle `mapView` true then false quickly; assert the transform matches the final value
     - _Requirements: 5 AC-6_
-  - [ ] 5.6 Write the property-based test for Sidebar visibility
+  - [x] 5.6 Write the property-based test for Sidebar visibility
     - **Property 2 (panel variant): Sidebar visibility is strictly reversible**
     - Generate `mapView` sequences and assert the Sidebar transform matches `mapView` after each update
     - **Validates: Requirements 5 AC-4, 5 AC-6**
     - _Requirements: 5 AC-4, 5 AC-6_
 
 - [ ] 6. Map style and label bands (Checkpoint 2)
-  - [ ] 6.1 Save the Liberty style as the base style
+  - [x] 6.1 Save the Liberty style as the base style
     - Download `https://tiles.openfreemap.org/styles/liberty` to `public/map-styles/fiskekartan.json` and confirm it is valid JSON
     - _Requirements: 6 AC-3_
-  - [ ] 6.2 Customise colours in Maputnik
+  - [x] 6.2 Customise colours in Maputnik
     - Land dark forest green (`#1a2e1a` range), water deep teal/blue (`#0a2a3a` range), roads muted grey, labels warm off-white (`#e8dfc8` range)
     - Compare against `docs/design/02_world_map_karlskrona_style.png`
     - Do not edit label zoom levels in Maputnik; those are applied in code (task 6.4)
     - _Requirements: 6 AC-3_
-  - [ ] 6.3 Add globe transparency and the projection expression to the style
+  - [x] 6.3 Add globe transparency and the projection expression to the style
     - Make the background transparent below zoom 9 and the dark aquatic colour above zoom 11
     - Add `"projection": { "type": ["interpolate", ["linear"], ["zoom"], 9, "vertical-perspective", 11, "mercator"] }`
     - _Requirements: 1 AC-3, 3 AC-1, 5 AC-2, 5 AC-5_
-  - [ ] 6.4 Implement `src/map/buildMapStyle.ts` and wire it in
+  - [x] 6.4 Implement `src/map/buildMapStyle.ts` and wire it in
     - For every base symbol layer, set `minzoom` to `max(layer.minzoom ?? 0, DETAIL_LABEL_MIN_ZOOM)`; remove `maxzoom` where it is at or below `DETAIL_LABEL_MIN_ZOOM`
     - Add the GeoJSON source `continent-labels` built from `CONTINENT_PRESETS` (English names; `labelAnchor` or centre) and the symbol layer `continent-label` with `minzoom: CONTINENT_LABEL_MIN_ZOOM`, `maxzoom: DETAIL_LABEL_MIN_ZOOM`
     - Style continent labels subtly per design.md: Noto Sans Regular, upper case, wide letter spacing, warm off-white at about 60% opacity, dark-teal halo, fade out between zoom 10 and 11; no interaction handlers
     - In `MapLibreContainer`, fetch `/map-styles/fiskekartan.json`, pass it through `buildMapStyle()`, and create the map with the result
     - _Requirements: 1 AC-2, 6 AC-7, 6 AC-8, 6 AC-9, 6 AC-10, 6 AC-11_
-  - [ ] 6.5 Write unit and property-based tests for `buildMapStyle()`
+  - [x] 6.5 Write unit and property-based tests for `buildMapStyle()`
     - Unit: using a small Liberty-like fixture (including layers with `maxzoom` 8 and 9), assert every base symbol layer has `minzoom >= 11`, low `maxzoom` values are removed, and the continent source has seven English names
     - **Property 7: Label zoom bands**
     - Generate random symbol layers with fast-check, run `buildMapStyle()`, sample zooms and assert: no labels below 5; only `continent-label` from 5 up to 11; no `continent-label` from 11; every base symbol layer visible at some zoom of 11 or more

@@ -1,0 +1,38 @@
+.menu-placeholders {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 10;
+}
+
+.menu-placeholder {
+  position: relative;
+  min-height: 120px;
+  padding: 28px 16px 12px;
+  color: #e8dfc8;
+  background: rgba(20, 14, 8, 0.75);
+  border: 1px solid #b08a4a;
+  border-radius: 4px;
+}
+
+.menu-placeholder--disabled {
+  opacity: 0.5;
+  pointer-events: none;
+  user-select: none;
+}
+
+.menu-placeholder__title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: normal;
+}
+
+@media (max-width: 767px) {
+  .menu-placeholders {
+    display: none;
+  }
+}

@@ -11,6 +11,10 @@
     "3.4 Write the property-based test for threshold crossings": {
       "status": "passed",
       "lastRunTimestamp": 1794867471692
+    },
+    "4.7 Write the property-based test for reduced-motion toggles": {
+      "status": "passed",
+      "lastRunTimestamp": 1794869792694
     }
   },
   "executionHistory": {
@@ -213,6 +217,226 @@
         "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1794868793025
+      }
+    ],
+    "4.1 Create `src/hooks/useReducedMotion.ts`": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869019997
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869135622
+      }
+    ],
+    "4.2 Create `src/components/BackgroundScene.tsx` with the CSS gradient": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869020189
+      }
+    ],
+    "5.1 Create `src/components/Sidebar.tsx`": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869020364
+      }
+    ],
+    "6.1 Save the Liberty style as the base style": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869020518
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869136119
+      }
+    ],
+    "4.3 Add the Canvas2D light rays": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869152959
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869337733
+      }
+    ],
+    "5.2 Add the navigation items and disabled placeholders": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869153346
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869338067
+      }
+    ],
+    "5.4 Create `src/components/ContinentShortcut.tsx`": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869153518
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869338271
+      }
+    ],
+    "6.2 Customise colours in Maputnik": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869153806
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869339082
+      }
+    ],
+    "4.4 Add the Canvas2D particles": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869348158
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869514419
+      }
+    ],
+    "5.3 Add the bronze ornaments and wave motifs": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869348421
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869515217
+      }
+    ],
+    "4.5 Add the fish silhouettes": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869520293
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869640184
+      }
+    ],
+    "4.6 Write unit tests for reduced motion in BackgroundScene": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869647776
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870141896
+      }
+    ],
+    "4.7 Write the property-based test for reduced-motion toggles": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869648625
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870142194
+      }
+    ],
+    "5.5 Write the unit test for Sidebar reversal": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869649445
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870142579
+      }
+    ],
+    "5.6 Write the property-based test for Sidebar visibility": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869650648
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870142831
+      }
+    ],
+    "6.3 Add globe transparency and the projection expression to the style": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794869651673
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870143174
+      }
+    ],
+    "4. BackgroundScene — underwater environment (Checkpoint 2)": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870142353
+      }
+    ],
+    "5. Sidebar and UI chrome (Checkpoint 2)": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870142988
+      }
+    ],
+    "6.4 Implement `src/map/buildMapStyle.ts` and wire it in": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870149618
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870296979
+      }
+    ],
+    "6.5 Write unit and property-based tests for `buildMapStyle()`": [
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870302035
+      },
+      {
+        "executionId": "0ecf476f-fe79-4197-9c26-03f6e0409dd7",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1794870475927
       }
     ]
   }

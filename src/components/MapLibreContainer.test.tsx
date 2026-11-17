@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MockMap, failNextMapConstruction, resetMaplibreMock } from '../test/maplibreMock'
 import { MAP_MAX_ZOOM, MAP_MIN_ZOOM } from '../config/mapConstants'
@@ -9,6 +9,18 @@ import { useMapContext, type MapContextValue } from './MapContext'
 vi.mock('maplibre-gl', async () => (await import('../test/maplibreMock')).createMaplibreMock())
 vi.mock('../map/maplibreSetup', () => ({}))
 vi.mock('maplibre-gl/dist/maplibre-gl.css', () => ({}))
+
+const BASE_STYLE = {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'bg', type: 'background' }],
+}
+
+function stubFetchOk() {
+  const fetchMock = vi.fn(async () => ({ ok: true, json: async () => structuredClone(BASE_STYLE) }))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
 
 const seen: { value: MapContextValue } = { value: { map: null, mapView: false } }
 
@@ -20,25 +32,30 @@ function Consumer() {
   return null
 }
 
-function renderContainer() {
-  return render(
+async function renderContainer() {
+  const result = render(
     <MapLibreContainer styleUrl="x" initialCenter={[0, 0]} initialZoom={1}>
       <Consumer />
     </MapLibreContainer>,
   )
+  await waitFor(() => expect(MockMap.instances).toHaveLength(1))
+  return result
 }
 
 describe('MapLibreContainer map context', () => {
-  beforeEach(() => resetMaplibreMock())
+  beforeEach(() => {
+    resetMaplibreMock()
+    stubFetchOk()
+  })
 
-  it('provides the map instance to children', () => {
-    renderContainer()
-    expect(seen.value.map).toBe(MockMap.instances[0])
+  it('provides the map instance to children', async () => {
+    await renderContainer()
+    await waitFor(() => expect(seen.value.map).toBe(MockMap.instances[0]))
     expect(seen.value.mapView).toBe(false)
   })
 
-  it('tracks mapView across the zoom threshold', () => {
-    renderContainer()
+  it('tracks mapView across the zoom threshold', async () => {
+    await renderContainer()
     const map = MockMap.instances[0]
     act(() => map.emit('load'))
     act(() => map.emitZoom(4.9))
@@ -49,8 +66,8 @@ describe('MapLibreContainer map context', () => {
     expect(seen.value.mapView).toBe(false)
   })
 
-  it('removes the zoom listener on unmount', () => {
-    const { unmount } = renderContainer()
+  it('removes the zoom listener on unmount', async () => {
+    const { unmount } = await renderContainer()
     const map = MockMap.instances[0]
     const handler = map.on.mock.calls.find(([type]) => type === 'zoom')![1]
     unmount()
@@ -60,16 +77,20 @@ describe('MapLibreContainer map context', () => {
 })
 
 describe('MapLibreContainer zoom bounds and construction errors', () => {
-  beforeEach(() => resetMaplibreMock())
+  beforeEach(() => {
+    resetMaplibreMock()
+    stubFetchOk()
+  })
   afterEach(() => {
     resetMaplibreMock()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   // Feature: world-map-foundation, Property 6: Zoom bounds enforced at initialisation
   // Validates: Requirement 7 AC-7
-  it('sets min and max zoom exactly once, only after load', () => {
-    renderContainer()
+  it('sets min and max zoom exactly once, only after load', async () => {
+    await renderContainer()
     const map = MockMap.instances[0]
     expect(map.setMinZoom).not.toHaveBeenCalled()
     expect(map.setMaxZoom).not.toHaveBeenCalled()
@@ -81,7 +102,7 @@ describe('MapLibreContainer zoom bounds and construction errors', () => {
   })
 
   // Validates: Requirement 6 AC-12
-  it('shows the WebGL2 message and stores no map when WebGL2 is unavailable', () => {
+  it('shows the WebGL2 message and stores no map when WebGL2 is unavailable', async () => {
     seen.value = { map: null, mapView: false }
     const onMapReady = vi.fn()
     failNextMapConstruction()
@@ -90,19 +111,50 @@ describe('MapLibreContainer zoom bounds and construction errors', () => {
         <Consumer />
       </MapLibreContainer>,
     )
-    expect(screen.getByRole('alert').textContent).toContain(WEBGL2_ERROR_MESSAGE)
+    expect((await screen.findByRole('alert')).textContent).toContain(WEBGL2_ERROR_MESSAGE)
     expect(seen.value.map).toBeNull()
     expect(MockMap.instances).toHaveLength(0)
     expect(onMapReady).not.toHaveBeenCalled()
   })
 
-  it('shows the generic message and logs other construction errors', () => {
+  it('shows the generic message and logs other construction errors', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const error = new Error('boom')
     failNextMapConstruction(error)
-    renderContainer()
-    expect(screen.getByRole('alert').textContent).toContain(GENERIC_ERROR_MESSAGE)
+    render(<MapLibreContainer styleUrl="x" initialCenter={[0, 0]} initialZoom={1} />)
+    expect((await screen.findByRole('alert')).textContent).toContain(GENERIC_ERROR_MESSAGE)
     expect(consoleError).toHaveBeenCalledWith(error)
+    expect(MockMap.instances).toHaveLength(0)
+  })
+})
+
+describe('MapLibreContainer style loading', () => {
+  beforeEach(() => {
+    resetMaplibreMock()
+    stubFetchOk()
+  })
+  afterEach(() => {
+    resetMaplibreMock()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  // Validates: Requirements 1 AC-2, 6 AC-7
+  it('constructs the map with the built style and leaves the projection to the style', async () => {
+    await renderContainer()
+    const map = MockMap.instances[0]
+    const style = (map.options as { style: { layers: { id: string }[] } }).style
+    expect(style.layers.some((layer) => layer.id === 'continent-label')).toBe(true)
+    act(() => map.emit('style.load'))
+    act(() => map.emit('load'))
+    expect(map.setProjection).not.toHaveBeenCalled()
+  })
+
+  it('shows the generic message when the style request fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network') }))
+    render(<MapLibreContainer styleUrl="x" initialCenter={[0, 0]} initialZoom={1} />)
+    expect((await screen.findByRole('alert')).textContent).toContain(GENERIC_ERROR_MESSAGE)
     expect(MockMap.instances).toHaveLength(0)
   })
 })

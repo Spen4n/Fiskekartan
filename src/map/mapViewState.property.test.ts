@@ -1,7 +1,7 @@
 import { createElement, useEffect } from 'react'
-import { act, cleanup, render } from '@testing-library/react'
+import { act, cleanup, render, waitFor } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAP_MAX_ZOOM, MAP_MIN_ZOOM, UI_PANEL_THRESHOLD } from '../config/mapConstants'
 import { MockMap, resetMaplibreMock } from '../test/maplibreMock'
 import MapLibreContainer from '../components/MapLibreContainer'
@@ -17,7 +17,15 @@ const zoomArb = fc.double({ min: MAP_MIN_ZOOM, max: MAP_MAX_ZOOM, noNaN: true })
 // Feature: world-map-foundation, Property 1: mapView state matches zoom threshold
 // Validates: Requirements 5 AC-1, 5 AC-2, 5 AC-6
 describe('Property 1: mapView state matches zoom threshold', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ version: 8, sources: {}, layers: [] }) })),
+    )
+  })
+
   afterEach(() => {
+    vi.unstubAllGlobals()
     cleanup()
     resetMaplibreMock()
   })
@@ -32,9 +40,9 @@ describe('Property 1: mapView state matches zoom threshold', () => {
     )
   })
 
-  it('MapLibreContainer context mapView matches the last emitted zoom', () => {
-    fc.assert(
-      fc.property(fc.array(zoomArb, { minLength: 1, maxLength: 30 }), (zooms) => {
+  it('MapLibreContainer context mapView matches the last emitted zoom', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(zoomArb, { minLength: 1, maxLength: 30 }), async (zooms) => {
         resetMaplibreMock()
         let mapView: boolean | undefined
         function Consumer() {
@@ -51,6 +59,7 @@ describe('Property 1: mapView state matches zoom threshold', () => {
             createElement(Consumer),
           ),
         )
+        await waitFor(() => expect(MockMap.instances).toHaveLength(1))
         const map = MockMap.instances[0]
         act(() => map.emit('load'))
         for (const zoom of zooms) act(() => map.emitZoom(zoom))

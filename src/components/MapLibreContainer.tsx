@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import '../map/maplibreSetup'
 import { GPUInitializationError, Map as MapLibreMap } from 'maplibre-gl'
+import type { StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MAP_MAX_ZOOM, MAP_MIN_ZOOM } from '../config/mapConstants'
+import { buildMapStyle } from '../map/buildMapStyle'
 import { isMapView, nextMapView } from '../map/mapViewState'
 import { MapContext } from './MapContext'
 
@@ -11,7 +13,7 @@ export const WEBGL2_ERROR_MESSAGE =
 export const GENERIC_ERROR_MESSAGE = "The map couldn't be loaded. Please reload the page."
 
 export interface MapLibreContainerProps {
-  /** Style JSON URL. Until Phase 6 this is the public OpenFreeMap Liberty style. */
+  /** Base style JSON URL. Fetched, then passed through buildMapStyle. */
   styleUrl: string
   /** [lng, lat] */
   initialCenter: [number, number]
@@ -66,49 +68,72 @@ function MapLibreContainer({
     const container = containerRef.current
     if (!container) return
 
-    let map: MapLibreMap
-    try {
-      map = new MapLibreMap({
-        container,
-        style: styleUrl,
-        center: initialCenter,
-        zoom: initialZoom,
-      })
-    } catch (error) {
-      if (error instanceof GPUInitializationError) {
-        setErrorMessage(WEBGL2_ERROR_MESSAGE)
-      } else {
+    const abort = new AbortController()
+    let map: MapLibreMap | null = null
+    let handleZoom: (() => void) | null = null
+
+    const start = async () => {
+      let builtStyle
+      try {
+        const res = await fetch(styleUrl, { signal: abort.signal })
+        if (!res.ok) throw new Error(`Style request failed with status ${res.status}`)
+        builtStyle = buildMapStyle((await res.json()) as StyleSpecification)
+      } catch (error) {
+        if (abort.signal.aborted) return
         console.error(error)
         setErrorMessage(GENERIC_ERROR_MESSAGE)
+        return
       }
-      return
+      if (abort.signal.aborted) return
+
+      let created: MapLibreMap
+      try {
+        created = new MapLibreMap({
+          container,
+          style: builtStyle,
+          center: initialCenter,
+          zoom: initialZoom,
+        })
+      } catch (error) {
+        if (error instanceof GPUInitializationError) {
+          setErrorMessage(WEBGL2_ERROR_MESSAGE)
+        } else {
+          console.error(error)
+          setErrorMessage(GENERIC_ERROR_MESSAGE)
+        }
+        return
+      }
+
+      map = created
+      mapRef.current = created
+      setErrorMessage(null)
+      setMapInstance(created)
+
+      const onZoom = () => {
+        const zoom = created.getZoom()
+        setMapView((current) => nextMapView(current, zoom))
+      }
+      handleZoom = onZoom
+
+      // Projection comes from the style (globe-to-mercator blend); not set here.
+      created.on('load', () => {
+        created.setMinZoom(MAP_MIN_ZOOM)
+        created.setMaxZoom(MAP_MAX_ZOOM)
+        setMapView(isMapView(created.getZoom()))
+      })
+      created.on('zoom', onZoom)
+      onMapReadyRef.current?.(created)
     }
-
-    mapRef.current = map
-    setErrorMessage(null)
-    setMapInstance(map)
-
-    const handleZoom = () => {
-      const zoom = map.getZoom()
-      setMapView((current) => nextMapView(current, zoom))
-    }
-
-    map.on('style.load', () => {
-      map.setProjection({ type: 'globe' })
-    })
-    map.on('load', () => {
-      map.setMinZoom(MAP_MIN_ZOOM)
-      map.setMaxZoom(MAP_MAX_ZOOM)
-      setMapView(isMapView(map.getZoom()))
-    })
-    map.on('zoom', handleZoom)
-    onMapReadyRef.current?.(map)
+    void start()
 
     return () => {
-      map.off('zoom', handleZoom)
-      map.remove()
+      abort.abort()
+      if (map) {
+        if (handleZoom) map.off('zoom', handleZoom)
+        map.remove()
+        if (mapRef.current === map) mapRef.current = null
+      }
       setMapInstance(null)
-      if (mapRef.current === map) mapRef.current = null
     }
     // The map is created once; props are initial values only.
     // eslint-disable-next-line react-hooks/exhaustive-deps

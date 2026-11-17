@@ -1,0 +1,60 @@
+.fish-silhouette {
+  position: absolute;
+  height: auto;
+  opacity: 0.16;
+  fill: #02080e;
+  pointer-events: none;
+  animation: fish-drift 60s ease-in-out infinite alternate;
+}
+
+.fish-silhouette--pike {
+  left: -4vw;
+  bottom: 8vh;
+  width: 46vw;
+  transform: rotate(-4deg);
+}
+
+.fish-silhouette--perch {
+  right: -3vw;
+  top: 10vh;
+  width: 30vw;
+  transform: scaleX(-1) rotate(5deg);
+  animation-duration: 75s;
+  animation-direction: alternate-reverse;
+}
+
+.fish-silhouette--small {
+  right: 12vw;
+  bottom: 14vh;
+  width: 16vw;
+  opacity: 0.12;
+  animation-duration: 90s;
+}
+
+.fish-silhouette--paused {
+  animation-play-state: paused;
+  animation: none;
+}
+
+@keyframes fish-drift {
+  from {
+    translate: -1.5vw 0;
+  }
+  to {
+    translate: 1.5vw -1vh;
+  }
+}
+
+@media (max-width: 767px) {
+  .fish-silhouette--small {
+    display: none;
+  }
+
+  .fish-silhouette--pike {
+    width: 70vw;
+  }
+
+  .fish-silhouette--perch {
+    width: 44vw;
+  }
+}

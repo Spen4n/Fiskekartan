@@ -1,0 +1,31 @@
+.continent-shortcut {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.continent-shortcut__label {
+  color: #e8dfc8;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+
+.continent-shortcut__select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  background-color: #0a2a3a;
+  color: #e8dfc8;
+  border: 1px solid #b08a4a;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.continent-shortcut__select:focus-visible {
+  outline: 2px solid #b08a4a;
+  outline-offset: 2px;
+}
