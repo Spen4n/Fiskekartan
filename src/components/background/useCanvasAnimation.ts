@@ -17,12 +17,16 @@ const MAX_DPR = 2
 /**
  * Owns the single animation loop for a canvas. Draw functions are read from a ref,
  * so callers can pass a fresh array each render without restarting the loop.
+ *
+ * `active = false` stops the loop and keeps the last drawn frame (used while the
+ * scene is faded out behind the detailed map). Reduced motion draws one static frame.
  */
 export function useCanvasAnimation(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   draws: DrawFn[],
   reducedMotion: boolean,
   onResize?: ResizeFn,
+  active = true,
 ): void {
   const drawsRef = useRef(draws)
   const resizeRef = useRef(onResize)
@@ -54,8 +58,12 @@ export function useCanvasAnimation(
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR)
       const width = canvas.clientWidth || window.innerWidth
       const height = canvas.clientHeight || window.innerHeight
-      canvas.width = Math.round(width * dpr)
-      canvas.height = Math.round(height * dpr)
+      const pxWidth = Math.round(width * dpr)
+      const pxHeight = Math.round(height * dpr)
+      // Assigning width/height clears the canvas, so only do it when the size changed.
+      // This keeps the last frame visible while the scene fades out.
+      if (canvas.width !== pxWidth) canvas.width = pxWidth
+      if (canvas.height !== pxHeight) canvas.height = pxHeight
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       size = { width, height }
       resizeRef.current?.(size)
@@ -64,7 +72,7 @@ export function useCanvasAnimation(
     }
 
     resize()
-    if (!reducedMotion) rafId = window.requestAnimationFrame(loop)
+    if (!reducedMotion && active) rafId = window.requestAnimationFrame(loop)
 
     let observer: ResizeObserver | null = null
     if (typeof ResizeObserver !== 'undefined') {
@@ -79,5 +87,5 @@ export function useCanvasAnimation(
       observer?.disconnect()
       window.removeEventListener('resize', resize)
     }
-  }, [canvasRef, reducedMotion])
+  }, [canvasRef, reducedMotion, active])
 }

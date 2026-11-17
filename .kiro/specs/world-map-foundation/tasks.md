@@ -181,7 +181,7 @@ This plan implements the World Map Foundation in TypeScript with React, Vite and
     - Do not edit label zoom levels in Maputnik; those are applied in code (task 6.4)
     - _Requirements: 6 AC-3_
   - [x] 6.3 Add globe transparency and the projection expression to the style
-    - Make the background transparent below zoom 9 and the dark aquatic colour above zoom 11
+    - Make the land background and water opaque at every zoom so the globe is solid (revised in the Checkpoint 2 redesign, P1; originally transparent below zoom 9)
     - Add `"projection": { "type": ["interpolate", ["linear"], ["zoom"], 9, "vertical-perspective", 11, "mercator"] }`
     - _Requirements: 1 AC-3, 3 AC-1, 5 AC-2, 5 AC-5_
   - [x] 6.4 Implement `src/map/buildMapStyle.ts` and wire it in

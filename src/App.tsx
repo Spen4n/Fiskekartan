@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import BackgroundScene from './components/BackgroundScene'
 import MainMenuOverlay from './components/MainMenuOverlay'
 import MapLibreContainer from './components/MapLibreContainer'
@@ -5,14 +6,17 @@ import MapLibreContainer from './components/MapLibreContainer'
 const STYLE_URL = `${import.meta.env.BASE_URL}map-styles/fiskekartan.json`
 
 function App() {
+  // The underwater scene belongs to the globe/main menu; it hides in Map_View.
+  const [mapView, setMapView] = useState(false)
   return (
     <>
       {/* reducedMotion is wired to the real preference in task 11.1 */}
-      <BackgroundScene reducedMotion={false} />
+      <BackgroundScene reducedMotion={false} hidden={mapView} />
       <MapLibreContainer
         styleUrl={STYLE_URL}
         initialCenter={[15, 30]}
         initialZoom={1.5}
+        onMapViewChange={setMapView}
       >
         <MainMenuOverlay />
       </MapLibreContainer>

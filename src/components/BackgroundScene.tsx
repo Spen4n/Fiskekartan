@@ -10,7 +10,16 @@ import type { DrawFn } from './background/useCanvasAnimation'
 
 export interface BackgroundSceneProps {
   reducedMotion: boolean
+  /**
+   * True in Map_View. The underwater scene belongs to the globe/main menu only:
+   * it fades out and its animation loop stops, so the detailed map has no moving
+   * light rays or particles behind it.
+   */
+  hidden?: boolean
 }
+
+/** Fade duration when the scene hides or returns (skipped under reduced motion). */
+export const SCENE_FADE_MS = 600
 
 const NAVY = '#050d1a'
 const TEAL = '#0a2a3a'
@@ -45,7 +54,7 @@ const canvasStyle: CSSProperties = {
   pointerEvents: 'none',
 }
 
-function BackgroundScene({ reducedMotion }: BackgroundSceneProps) {
+function BackgroundScene({ reducedMotion, hidden = false }: BackgroundSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const raysRef = useRef<Ray[]>([])
   const drawLightRays = useCallback<DrawFn>((ctx, timeMs) => drawRays(ctx, raysRef.current, timeMs), [])
@@ -59,18 +68,26 @@ function BackgroundScene({ reducedMotion }: BackgroundSceneProps) {
     raysRef.current = createRays(size.width, size.height)
     particlesRef.current = createParticles(size.width, size.height, particleCountForWidth(size.width))
   }, [])
-  useCanvasAnimation(canvasRef, draws, reducedMotion, onResize)
+  // The loop runs only while the scene is visible.
+  useCanvasAnimation(canvasRef, draws, reducedMotion, onResize, !hidden)
+
+  const style: CSSProperties = {
+    ...rootStyle,
+    opacity: hidden ? 0 : 1,
+    transition: reducedMotion ? 'none' : `opacity ${SCENE_FADE_MS}ms ease-in-out`,
+  }
 
   return (
     <div
       aria-hidden="true"
       data-testid="background-scene"
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
-      style={rootStyle}
+      data-hidden={hidden ? 'true' : 'false'}
+      style={style}
     >
       <div data-testid="background-scene-layers" style={layerStyle}>
         {/* Fish sit between the gradient and the canvas so rays and bubbles draw over them. */}
-        <FishSilhouettes reducedMotion={reducedMotion} />
+        <FishSilhouettes reducedMotion={reducedMotion} paused={hidden} />
         <canvas ref={canvasRef} aria-hidden="true" data-testid="background-canvas" style={canvasStyle} />
       </div>
     </div>

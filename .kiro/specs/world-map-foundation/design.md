@@ -24,7 +24,7 @@ graph TD
     D --> D4[RightPanels<br/>slides right on Map_View]
 ```
 
-`<BackgroundScene>` and `<MapLibreContainer>` are `position: fixed; inset: 0` siblings. The MapLibre canvas uses a **transparent CSS background** so that the underwater gradient is visible through ocean areas while the globe is displayed. The MapLibre style's `background-color` paint property is set to `transparent` for zoom levels below `PROJECTION_TRANSITION_START`, so land polygons render over the underwater gradient while ocean areas remain see-through. At zoom levels above `PROJECTION_TRANSITION_END` the background colour transitions to the dark aquatic map colour so the 2D map has a solid ground.
+`<BackgroundScene>` and `<MapLibreContainer>` are `position: fixed; inset: 0` siblings. The MapLibre canvas uses a **transparent CSS background**, so the underwater scene is visible **around** the globe (outside the sphere). The globe itself is fully opaque: the style's land `background` layer and the `water` fills are opaque at every zoom, so the scene never shows through land or oceans. In Map_View (zoom >= `UI_PANEL_THRESHOLD`) the scene fades out and its animation loop stops (see Underwater background, globe only).
 
 **Style loading:** `MapLibreContainer` fetches the self-hosted base style (`/map-styles/fiskekartan.json`), passes it through the pure function `buildMapStyle()` (see Label zoom rules), and creates the map with the resulting style object.
 
@@ -387,11 +387,14 @@ Shifting to 9-11 starts the visual flattening one zoom level earlier, completing
 
 MapLibre GL JS globe renders a directional light creating a subtly lit hemisphere consistent with the approved design reference `01_world_map_startmenu_globe.png`. The even, readable illumination across all landmasses required by Requirement 1 AC-3 is satisfied by MapLibre's built-in globe shader. No custom sun-angle simulation is needed.
 
-### Underwater background transparency
+### Underwater background, globe only
 
-The MapLibre canvas element receives `background: transparent` via CSS. The Liberty style JSON's `background-color` layer paint value is set to `transparent` for zoom levels below `PROJECTION_TRANSITION_START` (9). This ensures the `<BackgroundScene>` gradient is visible through ocean areas of the globe. At zoom levels above `PROJECTION_TRANSITION_END` (11) the background colour is the dark aquatic map colour so the 2D map has a solid ground.
+*Revised in the Checkpoint 2 visual redesign (P1). The earlier version made the land background transparent below zoom 9; that let the light rays and particles show through continents on the globe and during zoom 5–10.*
 
-Land polygons render on top of the transparent ocean, so the underwater gradient is visible only through ocean areas — exactly as the approved design reference shows.
+- **Opaque globe.** The style's `background` layer (the land colour) and the `water` fills are opaque at every zoom (`scripts/applyProjection.mjs`). The globe is a solid sphere. The MapLibre canvas has a transparent CSS background and the style has no `sky`, so the area outside the sphere is transparent and the `<BackgroundScene>` shows only around the globe.
+- **Main menu only.** `MapLibreContainer` reports Map_View changes through `onMapViewChange`; `App` passes `hidden={mapView}` to `<BackgroundScene>`. When hidden, the scene fades to opacity 0 over `SCENE_FADE_MS` (600 ms), its Canvas2D loop stops (the last frame is kept for the fade, so nothing animates behind the detailed map), and the fish drift animation pauses. Zooming back below `UI_PANEL_THRESHOLD` fades it in and restarts the loop.
+- **Reduced motion.** The scene switches without a fade and never animates.
+- **Menus.** The scene sits below the map (z-index 0) and the menus (z-index 2 and above), so it never covers menus, labels or controls.
 
 ### Label zoom rules
 
@@ -590,7 +593,7 @@ Both Dark and Fiord are available at `https://tiles.openfreemap.org/styles/dark`
 | Labels (city names) | Warm off-white (`#e8dfc8` range) |
 | National parks / forests | Darker green, subtle |
 | Buildings | Very dark, near-invisible |
-| Background (globe ocean) | Transparent (see Globe section above) |
+| Background (land) | Opaque at every zoom (see Underwater background, globe only) |
 | Label zoom bands | Applied in code by `buildMapStyle()`, not edited in Maputnik (see Label zoom rules) |
 | Continent labels | Warm off-white/bronze, about 60% opacity, dark-teal halo (see Label zoom rules) |
 

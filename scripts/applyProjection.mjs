@@ -1,5 +1,9 @@
-// Adds the globe-to-Mercator projection expression and the zoom-dependent
-// background transparency to public/map-styles/fiskekartan.json.
+// Adds the globe-to-Mercator projection expression and an opaque land
+// background to public/map-styles/fiskekartan.json.
+//
+// The background layer is the land colour in this style. It is opaque at every
+// zoom so the globe is a solid sphere: the underwater CSS scene shows only
+// around the globe, never through land or oceans (Checkpoint 2 redesign, P1).
 // Idempotent: sets absolute values, so repeated runs give the same result.
 // Run after scripts/recolorStyle.mjs (it reads the land colour from the
 // background layer only when that colour is still a plain string).
@@ -14,7 +18,6 @@ const PROJECTION_TRANSITION_START = 9
 const PROJECTION_TRANSITION_END = 11
 
 // Land colour; must match C.land in scripts/recolorStyle.mjs.
-const LAND_RGB = [26, 46, 26] // #1a2e1a
 const LAND_HEX = '#1a2e1a'
 
 const file = resolve(dirname(fileURLToPath(import.meta.url)), '../public/map-styles/fiskekartan.json')
@@ -34,19 +37,7 @@ style.projection = {
 
 const bg = style.layers.find((l) => l.id === 'background' && l.type === 'background')
 if (!bg) throw new Error('background layer not found')
-// Same RGB at alpha 0 avoids a dark fringe while interpolating.
-bg.paint = {
-  ...bg.paint,
-  'background-color': [
-    'interpolate',
-    ['linear'],
-    ['zoom'],
-    PROJECTION_TRANSITION_START,
-    `rgba(${LAND_RGB.join(', ')}, 0)`,
-    PROJECTION_TRANSITION_END,
-    LAND_HEX,
-  ],
-}
+bg.paint = { ...bg.paint, 'background-color': LAND_HEX }
 delete bg.paint['background-opacity']
 
 // No root "sky" is added on purpose: when absent, MapLibre uses a fully
@@ -55,4 +46,4 @@ delete bg.paint['background-opacity']
 // defaults (sky-color #88C6FC, atmosphere-blend 0.8) for omitted keys.
 
 writeFileSync(file, JSON.stringify(style, null, 2) + '\n', 'utf8')
-console.log('projection and background transparency applied')
+console.log('projection and opaque land background applied')

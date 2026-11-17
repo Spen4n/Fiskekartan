@@ -66,6 +66,25 @@ describe('MapLibreContainer map context', () => {
     expect(seen.value.mapView).toBe(false)
   })
 
+  it('reports Map_View changes through onMapViewChange', async () => {
+    const onMapViewChange = vi.fn()
+    render(
+      <MapLibreContainer styleUrl="x" initialCenter={[0, 0]} initialZoom={1} onMapViewChange={onMapViewChange}>
+        <Consumer />
+      </MapLibreContainer>,
+    )
+    await waitFor(() => expect(MockMap.instances).toHaveLength(1))
+    expect(onMapViewChange).toHaveBeenLastCalledWith(false)
+    const map = MockMap.instances[0]
+    act(() => map.emit('load'))
+    act(() => map.emitZoom(5))
+    expect(onMapViewChange).toHaveBeenLastCalledWith(true)
+    const calls = onMapViewChange.mock.calls.length
+    act(() => map.emitZoom(6))
+    expect(onMapViewChange.mock.calls.length).toBe(calls)
+    act(() => map.emitZoom(4))
+    expect(onMapViewChange).toHaveBeenLastCalledWith(false)
+  })
   it('removes the zoom listener on unmount', async () => {
     const { unmount } = await renderContainer()
     const map = MockMap.instances[0]

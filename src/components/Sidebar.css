@@ -10,6 +10,8 @@
   padding: 40px 16px;
   background: linear-gradient(180deg, #0f2a22 0%, #0a1f2e 100%);
   border-right: 1px solid #b08a4a;
+  /* Keeps ornaments inside the panel so no sliver stays visible after it slides away. */
+  overflow: hidden;
   transform: translateX(0);
   transition: transform 400ms ease-in-out;
   will-change: transform;

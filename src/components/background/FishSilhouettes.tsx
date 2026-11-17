@@ -2,6 +2,8 @@ import './FishSilhouettes.css'
 
 export interface FishSilhouettesProps {
   reducedMotion: boolean
+  /** Pauses the drift animation (scene hidden) without implying a reduced-motion preference. */
+  paused?: boolean
 }
 
 // placeholder artwork — replace with final illustration
@@ -21,10 +23,11 @@ interface FishProps {
   viewBox: string
   path: string
   reducedMotion: boolean
+  paused: boolean
 }
 
-function Fish({ kind, className, viewBox, path, reducedMotion }: FishProps) {
-  const classes = ['fish-silhouette', className, reducedMotion ? 'fish-silhouette--paused' : '']
+function Fish({ kind, className, viewBox, path, reducedMotion, paused }: FishProps) {
+  const classes = ['fish-silhouette', className, reducedMotion || paused ? 'fish-silhouette--paused' : '']
     .filter(Boolean)
     .join(' ')
   return (
@@ -42,7 +45,7 @@ function Fish({ kind, className, viewBox, path, reducedMotion }: FishProps) {
   )
 }
 
-function FishSilhouettes({ reducedMotion }: FishSilhouettesProps) {
+function FishSilhouettes({ reducedMotion, paused = false }: FishSilhouettesProps) {
   return (
     <div
       aria-hidden="true"
@@ -55,6 +58,7 @@ function FishSilhouettes({ reducedMotion }: FishSilhouettesProps) {
         viewBox="0 0 414 80"
         path={PIKE_PATH}
         reducedMotion={reducedMotion}
+        paused={paused}
       />
       <Fish
         kind="perch"
@@ -62,6 +66,7 @@ function FishSilhouettes({ reducedMotion }: FishSilhouettesProps) {
         viewBox="0 0 290 120"
         path={PERCH_PATH}
         reducedMotion={reducedMotion}
+        paused={paused}
       />
       <Fish
         kind="perch"
@@ -69,6 +74,7 @@ function FishSilhouettes({ reducedMotion }: FishSilhouettesProps) {
         viewBox="0 0 290 120"
         path={PERCH_PATH}
         reducedMotion={reducedMotion}
+        paused={paused}
       />
     </div>
   )

@@ -20,6 +20,8 @@ export interface MapLibreContainerProps {
   initialZoom: number
   /** Called once the map instance exists (seam for MapContext in task 3.2). */
   onMapReady?: (map: MapLibreMap) => void
+  /** Called with the current Map_View state on mount and whenever it changes. */
+  onMapViewChange?: (mapView: boolean) => void
   /** Rendered above the map canvas inside the container. */
   children?: ReactNode
 }
@@ -51,6 +53,7 @@ function MapLibreContainer({
   initialCenter,
   initialZoom,
   onMapReady,
+  onMapViewChange,
   children,
 }: MapLibreContainerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -60,9 +63,16 @@ function MapLibreContainer({
   const [mapInstance, setMapInstance] = useState<MapLibreMap | null>(null)
   const [mapView, setMapView] = useState(false)
 
+  const onMapViewChangeRef = useRef(onMapViewChange)
+
   useEffect(() => {
     onMapReadyRef.current = onMapReady
+    onMapViewChangeRef.current = onMapViewChange
   })
+
+  useEffect(() => {
+    onMapViewChangeRef.current?.(mapView)
+  }, [mapView])
 
   useEffect(() => {
     const container = containerRef.current
