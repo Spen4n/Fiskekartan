@@ -1,7 +1,8 @@
 .fish-silhouette {
   position: absolute;
   height: auto;
-  opacity: 0.16;
+  /* Barely visible until final artwork exists (redesign feedback). */
+  opacity: 0.04;
   fill: #02080e;
   pointer-events: none;
   animation: fish-drift 60s ease-in-out infinite alternate;
@@ -27,7 +28,7 @@
   right: 12vw;
   bottom: 14vh;
   width: 16vw;
-  opacity: 0.12;
+  opacity: 0.03;
   animation-duration: 90s;
 }
 

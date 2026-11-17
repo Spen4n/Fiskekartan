@@ -4,7 +4,7 @@
 
 The World Map Foundation is the visual and interactive core of Fiskekartan. It delivers an interactive 3D globe main menu set against an underwater environment, a seamless zoom-driven transition to a 2D fishing map, and the foundational navigation controls on which all future features will be built.
 
-The entire rendering surface is a single **MapLibre GL JS 6.x** (6.18.0) instance. MapLibre's native globe projection eliminates any need for a separate Three.js canvas; the same WebGL context renders both the globe and the flat 2D map. The underwater background scene (gradient, light rays, particles, fish silhouettes) lives in a separate DOM layer behind the MapLibre canvas using CSS and Canvas2D — it never touches MapLibre's WebGL context.
+The entire rendering surface is a single **MapLibre GL JS 6.x** (6.18.0) instance. MapLibre's native globe projection eliminates any need for a separate Three.js canvas; the same WebGL context renders both the globe and the flat 2D map. The underwater background scene (a lake backdrop photo with natural sunlight, sparse Canvas2D particles and very faint fish silhouettes) lives in a separate DOM layer behind the MapLibre canvas — it never touches MapLibre's WebGL context.
 
 Seven zoom constants govern every transition and label band in the system and are defined in one place (`src/config/mapConstants.ts`) so they can be tuned during visual testing without editing component code.
 
@@ -15,8 +15,8 @@ graph TD
     A[App] --> B[BackgroundScene<br/>z-index 0 · fixed · full-viewport]
     A --> C[MapLibreContainer<br/>z-index 1 · fixed · full-viewport]
     A --> D[UIOverlay<br/>z-index 2]
-    B --> B1[CSS gradient<br/>deep navy to teal]
-    B --> B2[Canvas2D<br/>particles · light rays · fish silhouettes]
+    B --> B1[Lake backdrop photo<br/>natural sunlight from above]
+    B --> B2[Canvas2D particles<br/>+ very faint fish silhouettes]
     C --> C1[MapLibre GL JS 6.x<br/>globe to Mercator via zoom interpolation]
     D --> D1[Sidebar<br/>slides left on Map_View]
     D --> D2[MapControls<br/>compass · zoom buttons · my-location]
@@ -122,9 +122,9 @@ interface BackgroundSceneProps {
 ```
 
 **Responsibilities:**
-- Render CSS radial/linear gradient (deep navy `#050d1a` to deep teal `#0a2a3a`).
-- Drive the Canvas2D animation loop for light rays and particles.
-- Render absolutely-positioned fish silhouette images.
+- Render the lake backdrop photo (`src/assets/lake-backdrop.webp`, `background-size: cover`) with a light side vignette. Its natural sunlight replaces the earlier animated Canvas2D light rays, which were removed in the Checkpoint 2 redesign because they read as sweeping stage spotlights.
+- Drive the Canvas2D animation loop for sparse drifting particles only.
+- Render the placeholder fish silhouettes at very low opacity (0.03–0.04) until final artwork exists.
 - Cancel all animation loops when `reducedMotion` is `true`.
 
 ### Component: Sidebar
@@ -385,7 +385,7 @@ Shifting to 9-11 starts the visual flattening one zoom level earlier, completing
 
 ### Globe lighting
 
-MapLibre GL JS globe renders a directional light creating a subtly lit hemisphere consistent with the approved design reference `01_world_map_startmenu_globe.png`. The even, readable illumination across all landmasses required by Requirement 1 AC-3 is satisfied by MapLibre's built-in globe shader. No custom sun-angle simulation is needed.
+MapLibre GL JS globe renders a directional light creating a subtly lit hemisphere consistent with the approved design reference `01_world_map_startmenu_globe.png`. Natural colours on the globe come from the Natural Earth relief raster at 0.6 opacity, and a subtle teal atmosphere rim (style `sky`) adds depth without placing a filter over the globe (see Colour palette). The even, readable illumination across all landmasses required by Requirement 1 AC-3 is satisfied by MapLibre's built-in globe shader. No custom sun-angle simulation is needed.
 
 ### Underwater background, globe only
 
@@ -537,7 +537,7 @@ The following clarifies which controls and behaviours are active in this range:
 | Globe drag rotation | Still active — the user can drag-rotate the globe as before |
 | Pinch / scroll zoom | Active |
 | Map bearing reset (compass click) | Active |
-| Background scene (particles, rays, silhouettes) | Remains visible until `PROJECTION_TRANSITION_START`; may be faded out as a future refinement |
+| Background scene (backdrop, particles, silhouettes) | Fades out at `UI_PANEL_THRESHOLD` and its animation loop stops (see Underwater background, globe only) |
 
 This intermediate state is a deliberate part of the visual design: the user sees a full-screen spherical globe with no menu chrome, can still pan and zoom it, and then watches it gradually flatten as they zoom further in. No special mode switch is needed; `Map_View` state correctly covers zoom 5 through street level.
 
@@ -581,23 +581,31 @@ Liberty is the actively maintained flagship style of OpenFreeMap with full featu
 
 Both Dark and Fiord are available at `https://tiles.openfreemap.org/styles/dark` and `.../fiord` but are not listed on the OpenFreeMap Quick Start guide because they are unmodified forks and may have label quality issues.
 
-### Colour direction for the green/blue palette
+### Colour palette (provisional)
 
-| Map element | Target override |
-|-------------|----------------|
-| Land / background | Dark forest green (`#1a2e1a` range) |
-| Water (ocean, lakes) | Deep teal/blue (`#0a2a3a` range) — transparent on globe |
-| Water (rivers) | Slightly lighter teal |
-| Roads (motorway) | Muted warm grey |
-| Roads (secondary) | Dark grey, low contrast |
-| Labels (city names) | Warm off-white (`#e8dfc8` range) |
-| National parks / forests | Darker green, subtle |
-| Buildings | Very dark, near-invisible |
-| Background (land) | Opaque at every zoom (see Underwater background, globe only) |
+*Revised in the Checkpoint 2 redesign: the earlier dark palette (land `#1a2e1a`, water `#0a2a3a`) made the map unreadable. The detailed map's visual style is still **provisional**; a further redesign of the detailed map is planned.*
+
+Colours are applied by `scripts/recolorStyle.mjs` (re-runnable), and the land colour, projection and atmosphere by `scripts/applyProjection.mjs`.
+
+| Map element | Current value |
+|-------------|---------------|
+| Land / background | Meadow green `#6e9b57`, opaque at every zoom (see Underwater background, globe only) |
+| Forest / grass / parks | `#3f7a3b` at 0.55, `#86ad66` at 0.45, `#5f9450` at 0.6 |
+| Wetlands | Solid muted grey-green `#7fa48a` at 0.55. Replaces Liberty's sprite pattern `wetland_bg_11` (pale beige tile with grass tufts) |
+| Pedestrian areas | Solid `#d9cfb4`. Replaces the sprite pattern `pedestrian_polygon` |
+| Water (ocean, lakes) | Blue-teal `#23668a` |
+| Rivers / streams | `#2f7aa0` / `#3a82a6` |
+| Residential / town areas | `#a9b08a` at zoom 9 to `#cbbf9c` at 12 |
+| Buildings | Beige `#cdbf9e`, outline `#a99a78` |
+| Roads | Motorway gold `#f0c463`, trunk/primary `#ecd28c`, secondary `#efe2b8`, minor `#f4ecd6`; dark casing `#4a3d26` |
+| Boundaries | `#c9b98d` |
+| Labels | Text `#fff8e6` with halo `#1d3324`; water labels `#e3f4fa` with halo `#174a63` |
+| Natural Earth relief (globe) | Raster opacity 0.6 from zoom 0 to 4, fading to 0 at zoom 7. Chosen from a browser comparison of 0.35, 0.6 and 0.85: 0.35 looked flat, 0.85 washed out deserts |
+| Globe atmosphere | Style `sky` with every colour set (teal `#1b5e57`, horizon `#8fe0cf`); `atmosphere-blend` 0.85 at zoom 0, 0.6 at 4, 0 at 6. Gives a soft rim and gentle shading; with pitch 0 the sky itself is never visible |
 | Label zoom bands | Applied in code by `buildMapStyle()`, not edited in Maputnik (see Label zoom rules) |
 | Continent labels | Warm off-white/bronze, about 60% opacity, dark-teal halo (see Label zoom rules) |
 
-Exact hex values must be confirmed against `02_world_map_karlskrona_style.png` during the Maputnik session.
+**Known visual issue (postponed to the detailed-map redesign):** at exactly zoom 12, town areas appear green. Liberty's `landuse_residential` layer has `maxzoom: 12` and the `building` layer starts at zoom 13, so neither draws at 12.
 
 ## Responsive Layout
 
@@ -615,7 +623,6 @@ The MapLibre canvas is `position: fixed; inset: 0; width: 100%; height: 100%` �
 |-----------|------------------------------|
 | Globe auto-rotation | `isIdleRotating` set to `false`; `spinGlobe()` exits early; `map.stop()` cancels in-progress step |
 | Particles | Canvas2D loop cancelled; canvas cleared |
-| Light rays | Canvas2D loop cancelled |
 | Fish silhouettes | CSS `animation-play-state: paused` |
 | Panel slide transitions | `transition: none` applied |
 
@@ -703,7 +710,7 @@ The projection transition between zoom 9 and zoom 11 must be verified visually d
 ## Performance Considerations
 
 - Canvas2D background runs on the main thread. Particle count must be tunable; halve it when `window.innerWidth < 768`. Test on a physical low-end Android device early.
-- If Canvas2D animation causes frame drops, light rays can fall back to CSS `@keyframes` opacity animation.
+- The Canvas2D loop draws only particles and stops entirely while the scene is hidden in Map_View.
 - `will-change: transform` on `<Sidebar>` and `<RightPanels>` promotes them to compositor layers, keeping slide animations off the main thread.
 - MapLibre GL JS handles all tile-fetching asynchronously on a worker thread; no additional optimisation needed at this phase.
 - Globe auto-rotation uses 1-second `easeTo` steps chained via `moveend`. Each step is a short, bounded animation; there is no persistent RAF loop on the main thread. CPU impact is negligible during the idle spin.
@@ -826,12 +833,16 @@ every base symbol layer is visible at some zoom >= DETAIL_LABEL_MIN_ZOOM
 
 ## Open Items Before Implementation
 
-The following items require a decision before implementation begins:
+The following items are open:
 
-1. **Fish silhouette artwork** — pike and perch SVG silhouettes are on the critical path for the background scene (Requirement 3 AC-4). Confirm whether assets exist or whether a CSS-shape placeholder is acceptable for the initial build.
+1. **Fish silhouette artwork** — the pike and perch silhouettes are simple placeholders, shown at very low opacity until final artwork exists (Requirement 3 AC-4).
 
-2. **Continent preset coordinates and label anchors** — the initial lat/lon/zoom values in `CONTINENT_PRESETS` and the continent label anchors need a visual tuning pass once MapLibre is running (Checkpoint 2). No decision needed now.
+2. **Continent preset coordinates and label anchors** — the lat/lon/zoom values in `CONTINENT_PRESETS` and the continent label anchors still need a visual tuning pass. For example, the EUROPE label currently sits on the Polish coast.
 
-3. **Final hex colour palette** — confirm land/water/road/label colour values against `02_world_map_karlskrona_style.png` before the Maputnik session.
+3. **Earlier continent labels (requested, not yet implemented)** — the user wants continent names to appear earlier, at about zoom 3, while the Earth is still clearly a globe, instead of first appearing at zoom 5. They must stay subtle and uncluttered, and disappear at or before the handoff to detailed labels (zoom 11). This changes Requirement 1 AC-2, Requirement 6 AC-7/AC-8, `CONTINENT_LABEL_MIN_ZOOM` (to be decoupled from `UI_PANEL_THRESHOLD`) and Property 7, so it needs a requirements update before implementation.
+
+4. **Detailed map visual style** — provisional; a further redesign is planned. The zoom-12 town-area issue is recorded under Colour palette.
+
+5. **Brand emblem** — the Sidebar brand header currently shows the template `favicon.svg` (a purple lightning bolt), not a Fiskekartan emblem.
 
 The mobile navigation pattern (hamburger menu, collapsed by default) is approved and no longer an open item.

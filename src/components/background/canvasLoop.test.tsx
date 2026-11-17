@@ -1,7 +1,6 @@
 import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BackgroundScene from '../BackgroundScene'
-import { createRays, drawRays } from './lightRays'
 
 function fakeContext() {
   const gradient = { addColorStop: vi.fn() }
@@ -23,27 +22,7 @@ function fakeContext() {
   }
 }
 
-describe('createRays', () => {
-  it('returns a few rays positioned within the canvas width', () => {
-    const rays = createRays(1200, 800)
-    expect(rays.length).toBeGreaterThan(0)
-    for (const ray of rays) {
-      expect(ray.x).toBeGreaterThanOrEqual(0)
-      expect(ray.x).toBeLessThanOrEqual(1200)
-    }
-  })
-})
-
-describe('drawRays', () => {
-  it('draws one gradient fill per ray', () => {
-    const ctx = fakeContext()
-    const rays = createRays(1000, 600)
-    drawRays(ctx as unknown as CanvasRenderingContext2D, rays, 1234)
-    expect(ctx.fill).toHaveBeenCalledTimes(rays.length)
-  })
-})
-
-describe('BackgroundScene light-ray animation', () => {
+describe('BackgroundScene canvas animation loop', () => {
   let ctx: ReturnType<typeof fakeContext>
   let rafSpy: ReturnType<typeof vi.spyOn>
   let cancelSpy: ReturnType<typeof vi.spyOn>

@@ -2,8 +2,6 @@ import { useCallback, useMemo, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import lakeBackdrop from '../assets/lake-backdrop.webp'
 import FishSilhouettes from './background/FishSilhouettes'
-import { createRays, drawRays } from './background/lightRays'
-import type { Ray } from './background/lightRays'
 import { createParticles, drawParticles, particleCountForWidth } from './background/particles'
 import type { Particle } from './background/particles'
 import { useCanvasAnimation } from './background/useCanvasAnimation'
@@ -49,16 +47,14 @@ const canvasStyle: CSSProperties = {
 
 function BackgroundScene({ reducedMotion, hidden = false }: BackgroundSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const raysRef = useRef<Ray[]>([])
-  const drawLightRays = useCallback<DrawFn>((ctx, timeMs) => drawRays(ctx, raysRef.current, timeMs), [])
   const particlesRef = useRef<Particle[]>([])
   const drawBubbles = useCallback<DrawFn>(
     (ctx, timeMs, size) => drawParticles(ctx, particlesRef.current, timeMs, size.width, size.height),
     [],
   )
-  const draws = useMemo(() => [drawLightRays, drawBubbles], [drawLightRays, drawBubbles])
+  // Sunlight comes from the lake backdrop photo; the canvas only adds sparse drifting particles.
+  const draws = useMemo(() => [drawBubbles], [drawBubbles])
   const onResize = useCallback((size: { width: number; height: number }) => {
-    raysRef.current = createRays(size.width, size.height)
     particlesRef.current = createParticles(size.width, size.height, particleCountForWidth(size.width))
   }, [])
   // The loop runs only while the scene is visible.
@@ -79,7 +75,7 @@ function BackgroundScene({ reducedMotion, hidden = false }: BackgroundSceneProps
       style={style}
     >
       <div data-testid="background-scene-layers" style={layerStyle}>
-        {/* Fish sit between the lake backdrop and the canvas so rays and bubbles draw over them. */}
+        {/* Fish sit between the lake backdrop and the canvas so bubbles draw over them. */}
         <FishSilhouettes reducedMotion={reducedMotion} paused={hidden} />
         <canvas ref={canvasRef} aria-hidden="true" data-testid="background-canvas" style={canvasStyle} />
       </div>
