@@ -14,6 +14,7 @@ function App() {
       <BackgroundScene reducedMotion={false} hidden={mapView} />
       <MapLibreContainer
         styleUrl={STYLE_URL}
+        initialTheme="archipelago"
         initialCenter={[15, 30]}
         initialZoom={1.5}
         onMapViewChange={setMapView}

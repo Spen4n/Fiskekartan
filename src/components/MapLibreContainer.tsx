@@ -4,6 +4,7 @@ import { GPUInitializationError, Map as MapLibreMap } from 'maplibre-gl'
 import type { StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MAP_MAX_ZOOM, MAP_MIN_ZOOM } from '../config/mapConstants'
+import { applyMapTheme, type MapTheme } from '../map/mapTheme'
 import { buildMapStyle } from '../map/buildMapStyle'
 import { isMapView, nextMapView } from '../map/mapViewState'
 import { MapContext } from './MapContext'
@@ -16,6 +17,7 @@ export interface MapLibreContainerProps {
   /** Base style JSON URL. Fetched, then passed through buildMapStyle. */
   styleUrl: string
   /** [lng, lat] */
+  initialTheme?: MapTheme
   initialCenter: [number, number]
   initialZoom: number
   /** Called once the map instance exists (seam for MapContext in task 3.2). */
@@ -50,6 +52,7 @@ const errorStyle = {
 
 function MapLibreContainer({
   styleUrl,
+  initialTheme = 'base',
   initialCenter,
   initialZoom,
   onMapReady,
@@ -87,7 +90,9 @@ function MapLibreContainer({
       try {
         const res = await fetch(styleUrl, { signal: abort.signal })
         if (!res.ok) throw new Error(`Style request failed with status ${res.status}`)
-        builtStyle = buildMapStyle((await res.json()) as StyleSpecification)
+        const base = buildMapStyle((await res.json()) as StyleSpecification)
+        const atlasUrl = new URL('relief/materials', res.url || new URL(styleUrl, document.baseURI)).href
+        builtStyle = applyMapTheme(base, initialTheme, atlasUrl)
       } catch (error) {
         if (abort.signal.aborted) return
         console.error(error)

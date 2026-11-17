@@ -1,0 +1,100 @@
+{
+  "grove": {
+    "x": 0,
+    "y": 0,
+    "width": 1024,
+    "height": 1024,
+    "pixelRatio": 2
+  },
+  "crowns": {
+    "x": 1024,
+    "y": 0,
+    "width": 1024,
+    "height": 1024,
+    "pixelRatio": 2
+  },
+  "meadow": {
+    "x": 0,
+    "y": 1024,
+    "width": 256,
+    "height": 256,
+    "pixelRatio": 2
+  },
+  "water": {
+    "x": 256,
+    "y": 1024,
+    "width": 256,
+    "height": 256,
+    "pixelRatio": 2
+  },
+  "stone": {
+    "x": 512,
+    "y": 1024,
+    "width": 256,
+    "height": 256,
+    "pixelRatio": 2
+  },
+  "field-ochre": {
+    "x": 0,
+    "y": 1280,
+    "width": 512,
+    "height": 512,
+    "pixelRatio": 2
+  },
+  "field-green": {
+    "x": 512,
+    "y": 1280,
+    "width": 512,
+    "height": 512,
+    "pixelRatio": 2
+  },
+  "grassland": {
+    "x": 1024,
+    "y": 1280,
+    "width": 512,
+    "height": 512,
+    "pixelRatio": 2
+  },
+  "scrubland": {
+    "x": 1536,
+    "y": 1280,
+    "width": 512,
+    "height": 512,
+    "pixelRatio": 2
+  },
+  "bare-rock": {
+    "x": 0,
+    "y": 1792,
+    "width": 512,
+    "height": 512,
+    "pixelRatio": 2
+  },
+  "scree": {
+    "x": 512,
+    "y": 1792,
+    "width": 512,
+    "height": 512,
+    "pixelRatio": 2
+  },
+  "sandland": {
+    "x": 1024,
+    "y": 1792,
+    "width": 512,
+    "height": 512,
+    "pixelRatio": 2
+  },
+  "heathland": {
+    "x": 1536,
+    "y": 1792,
+    "width": 512,
+    "height": 512,
+    "pixelRatio": 2
+  },
+  "neutral-ground": {
+    "x": 768,
+    "y": 1024,
+    "width": 256,
+    "height": 256,
+    "pixelRatio": 2
+  }
+}
