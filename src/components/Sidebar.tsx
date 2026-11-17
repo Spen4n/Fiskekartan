@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import WaveBorder from './ornaments/WaveBorder'
-import CornerFlourish from './ornaments/CornerFlourish'
 import './Sidebar.css'
 
 export interface SidebarProps {
@@ -18,15 +17,14 @@ export default function Sidebar({ mapView, reducedMotion, children }: SidebarPro
       aria-hidden={mapView ? true : undefined}
       inert={mapView}
     >
-      <WaveBorder className="ornament--wave-top" />
-      <CornerFlourish corner="top-left" />
-      <CornerFlourish corner="top-right" />
+      <div className="sidebar__brand">
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="64" height="64" alt="" />
+        <span>Fiskekartan</span>
+        <WaveBorder className="sidebar__brand-wave" />
+      </div>
       <nav aria-label="Main menu" className="sidebar__nav">
         {children}
       </nav>
-      <CornerFlourish corner="bottom-left" />
-      <CornerFlourish corner="bottom-right" />
-      <WaveBorder className="ornament--wave-bottom" />
     </aside>
   )
 }

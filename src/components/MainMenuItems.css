@@ -2,29 +2,35 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  gap: clamp(6px, 1.3vh, 15px);
 }
 
 .main-menu-items__button {
+  position: relative;
   width: 100%;
-  padding: 12px 16px;
-  text-align: left;
-  font: inherit;
-  font-size: 1.1rem;
-  color: #e8dfc8;
-  background: rgba(20, 14, 8, 0.75);
-  border: 1px solid #b08a4a;
-  border-radius: 4px;
+  min-height: 44px;
+  padding: clamp(9px, 1.45vh, 18px) 12px;
+  font: 500 clamp(17px, 1.55vw, 26px) / 1.12 Georgia, serif;
+  letter-spacing: .015em;
+  color: #ead5a5;
+  text-shadow: 0 2px 4px #00120e;
+  background: linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5);
+  border: 1px solid #a58a53;
+  border-radius: 11px 4px;
+  box-shadow: inset 0 0 0 3px #071e19, inset 0 0 0 4px #9d85464a, 0 3px 9px #00130f70;
   cursor: pointer;
 }
 
-.main-menu-items__button:hover {
-  background: rgba(60, 42, 20, 0.85);
+.main-menu-items__button[aria-current='page'] {
+  border-color: #f0ce85;
+  color: #fff0bd;
+  background: radial-gradient(ellipse at top, #3f6847, transparent 70%), #123b2c;
+  box-shadow: inset 0 0 0 3px #173827, inset 0 0 0 4px #dcb96988, 0 0 14px #c6ac563b;
 }
 
-.main-menu-items__button:focus-visible {
-  outline: 3px solid #e8c36a;
-  outline-offset: 2px;
+.main-menu-items__button:hover { border-color: #ffe5aa; color: white; }
+.main-menu-items__button:focus-visible, .continent-shortcut__select:focus-visible {
+  outline: 3px solid #ffe4a1;
+  outline-offset: 3px;
 }

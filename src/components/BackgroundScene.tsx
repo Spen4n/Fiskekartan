@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react'
 import type { CSSProperties } from 'react'
+import lakeBackdrop from '../assets/lake-backdrop.webp'
 import FishSilhouettes from './background/FishSilhouettes'
 import { createRays, drawRays } from './background/lightRays'
 import type { Ray } from './background/lightRays'
@@ -21,24 +22,16 @@ export interface BackgroundSceneProps {
 /** Fade duration when the scene hides or returns (skipped under reduced motion). */
 export const SCENE_FADE_MS = 600
 
-const NAVY = '#050d1a'
-const TEAL = '#0a2a3a'
-
 const rootStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
   zIndex: 0,
   pointerEvents: 'none',
   overflow: 'hidden',
-  backgroundColor: NAVY,
-  backgroundImage: [
-    // Edge vignette
-    'radial-gradient(ellipse at 50% 50%, rgba(5, 13, 26, 0) 55%, rgba(5, 13, 26, 0.65) 100%)',
-    // Light from above, top centre
-    'radial-gradient(ellipse at 50% 0%, rgba(16, 72, 74, 0.55) 0%, rgba(10, 42, 58, 0) 60%)',
-    // Vertical base
-    `linear-gradient(to bottom, ${NAVY} 0%, ${TEAL} 100%)`,
-  ].join(', '),
+  backgroundColor: '#082b28',
+  backgroundImage: `linear-gradient(90deg, #02191755, transparent 42%, transparent 74%, #02191755), url("${lakeBackdrop}")`,
+  backgroundSize: 'cover',
+  backgroundPosition: 'center',
 }
 
 const layerStyle: CSSProperties = {
@@ -86,7 +79,7 @@ function BackgroundScene({ reducedMotion, hidden = false }: BackgroundSceneProps
       style={style}
     >
       <div data-testid="background-scene-layers" style={layerStyle}>
-        {/* Fish sit between the gradient and the canvas so rays and bubbles draw over them. */}
+        {/* Fish sit between the lake backdrop and the canvas so rays and bubbles draw over them. */}
         <FishSilhouettes reducedMotion={reducedMotion} paused={hidden} />
         <canvas ref={canvasRef} aria-hidden="true" data-testid="background-canvas" style={canvasStyle} />
       </div>

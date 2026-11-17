@@ -1,20 +1,17 @@
 .sidebar {
   position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 280px;
-  z-index: 2;
+  inset: 0 auto 0 0;
+  width: clamp(194px, 25vw, 380px);
   box-sizing: border-box;
-  /* Top/bottom padding keeps nav at least 8px clear of the wave bands. */
-  padding: 40px 16px;
-  background: linear-gradient(180deg, #0f2a22 0%, #0a1f2e 100%);
-  border-right: 1px solid #b08a4a;
-  /* Keeps ornaments inside the panel so no sliver stays visible after it slides away. */
-  overflow: hidden;
+  padding: 18px 0 18px clamp(18px, 3.2vw, 64px);
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: clamp(14px, 3vh, 36px);
+  z-index: 2;
+  pointer-events: none;
   transform: translateX(0);
   transition: transform 400ms ease-in-out;
-  will-change: transform;
 }
 
 .sidebar[data-map-view='true'] {
@@ -25,14 +22,48 @@
   transition: none;
 }
 
+.sidebar__brand {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: #ffe2a2;
+  font: 500 clamp(29px, 3.3vw, 55px) / 1.1 Georgia, serif;
+  letter-spacing: -.04em;
+  text-shadow: 0 2px 6px #00130e, 0 2px 18px #00130e;
+}
+
+.sidebar__brand img {
+  width: clamp(44px, 7vh, 76px);
+  height: auto;
+  filter: drop-shadow(0 3px 6px #00130e);
+}
+
+.sidebar__brand .sidebar__brand-wave {
+  position: static;
+  width: 44%;
+  height: 12px;
+  mask-image: linear-gradient(90deg, transparent, black 25% 75%, transparent);
+}
+
 .sidebar__nav {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  gap: clamp(10px, 2vh, 24px);
+}
+
+.sidebar button, .sidebar select, .sidebar label {
+  pointer-events: auto;
+}
+
+@media (max-height: 480px) {
+  .sidebar { gap: 8px; padding-block: 6px; }
+  .sidebar__brand img, .sidebar__brand .sidebar__brand-wave { display: none; }
+  .sidebar__nav { gap: 6px; }
+}
+
+@media (max-height: 354px) and (min-width: 768px) {
+  .sidebar { overflow-y: auto; pointer-events: auto; }
 }
 
 @media (max-width: 767px) {
-  .sidebar {
-    display: none;
-  }
+  .sidebar { display: none; }
 }
