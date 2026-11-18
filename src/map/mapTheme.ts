@@ -1,15 +1,15 @@
 import type {
   ExpressionSpecification, FillLayerSpecification, LayerSpecification, StyleSpecification,
 } from 'maplibre-gl'
-import { DETAIL_LABEL_MIN_ZOOM as DETAIL } from '../config/mapConstants'
+import { MAP_COLOR_TRANSITION_START as COLOR, TERRAIN_TEXTURE_MIN_ZOOM as TEXTURE } from '../config/mapConstants'
 
 import { OPEN_TERRAIN_FILTER, OPEN_TERRAIN_PATTERN } from './terrainMaterials'
 
 export type MapTheme = 'base' | 'archipelago'
 
-// Ease the palette in after the globe has finished flattening.
+// Ease the detail palette in over one zoom level from MAP_COLOR_TRANSITION_START.
 function detailColor(base: string, detail: string): ExpressionSpecification {
-  return ['interpolate', ['linear'], ['zoom'], DETAIL, base, DETAIL + 1, detail]
+  return ['interpolate', ['linear'], ['zoom'], COLOR, base, COLOR + 1, detail]
 }
 
 const roadColors: Record<string, string> = {
@@ -24,10 +24,10 @@ function materialLayer(
 ): FillLayerSpecification {
   return {
     id, type: 'fill', source: template.source, 'source-layer': template['source-layer'],
-    minzoom: Math.max(DETAIL, template.minzoom ?? 0), filter,
+    minzoom: Math.max(TEXTURE, template.minzoom ?? 0), filter,
     paint: {
       'fill-pattern': pattern,
-      'fill-opacity': ['interpolate', ['linear'], ['zoom'], DETAIL, 0, 12, opacity * 0.58, 14, opacity],
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], TEXTURE, 0, TEXTURE + 1, opacity * 0.58, 14, opacity],
     },
   }
 }
@@ -37,10 +37,10 @@ function themedLayers(layer: LayerSpecification): LayerSpecification[] {
     const color = layer.paint?.['background-color']
     if (typeof color === 'string') {
       return [{ ...layer, paint: { ...layer.paint, 'background-color': detailColor(color, '#a7a27c') } }, {
-        id: 'relief-neutral-ground', type: 'background', minzoom: DETAIL,
+        id: 'relief-neutral-ground', type: 'background', minzoom: TEXTURE,
         paint: {
           'background-pattern': 'relief:neutral-ground',
-          'background-opacity': ['interpolate', ['linear'], ['zoom'], DETAIL, 0, 13, 0.75],
+          'background-opacity': ['interpolate', ['linear'], ['zoom'], TEXTURE, 0, 13, 0.75],
         },
       }]
     }
@@ -49,7 +49,7 @@ function themedLayers(layer: LayerSpecification): LayerSpecification[] {
     switch (layer.id) {
       case 'park':
         return [{ ...layer, paint: { ...layer.paint,
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], DETAIL, 0.6, 12, 0.22],
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], COLOR, 0.6, COLOR + 1, 0.22],
         } }]
       case 'landcover_wood':
         return [layer, materialLayer(layer, 'relief-forest',
@@ -87,7 +87,7 @@ function themedLayers(layer: LayerSpecification): LayerSpecification[] {
     }
     // The base motorway has an existing zoom ramp ending at 6. Extend it rather than nesting zoom expressions.
     if (target && layer.id === 'road_motorway' && Array.isArray(color) && color[0] === 'interpolate') {
-      const ramp = [...color, DETAIL, color[color.length - 1], DETAIL + 1, target] as ExpressionSpecification
+      const ramp = [...color, COLOR, color[color.length - 1], COLOR + 1, target] as ExpressionSpecification
       return [{ ...layer, paint: { ...layer.paint, 'line-color': ramp } }]
     }
   }

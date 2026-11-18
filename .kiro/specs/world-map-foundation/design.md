@@ -6,7 +6,20 @@ The World Map Foundation is the visual and interactive core of Fiskekartan. It d
 
 The entire rendering surface is a single **MapLibre GL JS 6.x** (6.18.0) instance. MapLibre's native globe projection eliminates any need for a separate Three.js canvas; the same WebGL context renders both the globe and the flat 2D map. The underwater background scene (a lake backdrop photo with natural sunlight, sparse Canvas2D particles and very faint fish silhouettes) lives in a separate DOM layer behind the MapLibre canvas — it never touches MapLibre's WebGL context.
 
-Seven zoom constants govern every transition and label band in the system and are defined in one place (`src/config/mapConstants.ts`) so they can be tuned during visual testing without editing component code.
+The zoom constants govern every transition and label band in the system and are defined in one place (`src/config/mapConstants.ts`) so they can be tuned during visual testing without editing component code.
+
+### Revision: Checkpoint 3 map review (owner-approved)
+
+After comparing projection transitions at zoom 9–11, 7–9, 6–8 and 5–7 and several label layouts in the browser, the owner approved these changes, all already implemented:
+
+- `UI_PANEL_THRESHOLD` moved from 5 to 3. Panels slide out and the underwater background gives way to the dark map background at zoom 3.
+- The projection transition moved from zoom 9–11 to 5–7 (`PROJECTION_TRANSITION_START = 5`, `PROJECTION_TRANSITION_END = 7`). Measured results: no performance difference (about 16.8 ms mean frame time, roughly 60 FPS for both ranges); MapLibre draws one blended projection, so nothing is rendered twice; globe rendering stops exactly at the transition end.
+- A new label hierarchy replaces the old "no labels below 5 / continents 5–11 / detail from 11" rule (see Label zoom rules). `DETAIL_LABEL_MIN_ZOOM` is now 7.
+- Continent names fade out near the visible edge of the globe (`src/map/continentLabelLimbFade.ts`), and the continent label anchors moved toward geographic centres.
+- Map colours (zoom 10 to 11) and terrain textures (zoom 11) are now controlled by their own constants, separate from labels.
+- Continent shortcuts still fly to zoom 3, which equals the threshold and opens Map_View directly.
+
+A later technical and visual review of how the globe-to-flat transition is implemented is planned (owner decision D-32 in the accounts-and-pins spec); it is not part of this revision.
 
 ## Architecture
 
@@ -32,8 +45,8 @@ graph TD
 
 | State | Active when | Globe projection | UI panels |
 |-------|-------------|-----------------|-----------|
-| `Main_Menu` | App load; zoom < `UI_PANEL_THRESHOLD` | Globe / vertical-perspective | Sidebar and right panels visible |
-| `Map_View` | zoom >= `UI_PANEL_THRESHOLD` | Blending toward Mercator | Sidebar and right panels hidden |
+| `Main_Menu` | App load; zoom < `UI_PANEL_THRESHOLD` (3) | Globe / vertical-perspective | Sidebar and right panels visible |
+| `Map_View` | zoom >= `UI_PANEL_THRESHOLD` (3) | Globe until zoom 5, blending to Mercator from 5 to 7, flat from 7 | Sidebar and right panels hidden |
 
 Transitions are reversible at any point. Zooming back below `UI_PANEL_THRESHOLD` returns to `Main_Menu` with panels sliding back in.
 
@@ -50,38 +63,62 @@ export const MAP_MIN_ZOOM = 1;
 // Maximum zoom: street-level detail.
 export const MAP_MAX_ZOOM = 18;
 
-// UI panel transition: Sidebar and right panels animate out when zoom
-// crosses this value. Chosen so panels disappear while the globe still
-// looks clearly spherical — well before the projection blend begins.
-export const UI_PANEL_THRESHOLD = 5;
+// UI panel transition: the Sidebar and right panels slide out and the
+// underwater scene gives way to the dark map background when zoom reaches
+// this value, while the globe is still fully spherical. Moved from 5 to 3 so
+// country names (from zoom 3) are not covered by the panels.
+export const UI_PANEL_THRESHOLD = 3;
 
 // Projection transition: the zoom range over which MapLibre blends
-// vertical-perspective (globe) -> mercator (flat map).
-//
-// MapLibre's default is zoom 10-12. We shift to 9-11 so the visual
-// flattening completes before street-level tiles (zoom 12+) dominate.
-// Staying near the default avoids the label collision artefacts that
-// appear at extreme custom ranges such as 1-3 or 4-6.
-// (Ref: github.com/maplibre/maplibre-gl-js/issues/6542)
-//
-// IMPORTANT: MAP_MIN_ZOOM does not need to equal PROJECTION_TRANSITION_START.
-// These are independent concerns.
-export const PROJECTION_TRANSITION_START = 9;
-export const PROJECTION_TRANSITION_END   = 11;
+// vertical-perspective (globe) -> mercator (flat map). The style JSON
+// (public/map-styles/fiskekartan.json) must use the same two stops.
+// Approved after visual comparison of 9-11, 7-9, 6-8 and 5-7.
+export const PROJECTION_TRANSITION_START = 5;
+export const PROJECTION_TRANSITION_END   = 7;
 
-// Label zoom bands (Requirement 6 AC-7 to AC-11).
-// Continent names only from CONTINENT_LABEL_MIN_ZOOM up to (not including)
-// DETAIL_LABEL_MIN_ZOOM; regular detailed labels from DETAIL_LABEL_MIN_ZOOM.
-export const CONTINENT_LABEL_MIN_ZOOM = UI_PANEL_THRESHOLD;        // 5
-export const DETAIL_LABEL_MIN_ZOOM    = PROJECTION_TRANSITION_END; // 11
+// Label hierarchy (approved after the label experiments):
+//   1-3   continent names
+//   3-5   continent names fade out, English country names fade in
+//   5-6   country names, capitals and the most important cities
+//   6-7   country names and more large cities
+//   7-7.5 the base style's detailed labels fade in
+//   7.5+  the base style's detailed labels
+export const CONTINENT_LABEL_MIN_ZOOM  = MAP_MIN_ZOOM;              // 1
+export const COUNTRY_LABEL_FADE_START  = 3;
+export const COUNTRY_LABEL_FADE_END    = PROJECTION_TRANSITION_START; // 5
+export const CONTINENT_LABEL_MAX_ZOOM  = COUNTRY_LABEL_FADE_END;      // 5
+
+// Country label layers of the base style and the zoom each one starts at.
+export const COUNTRY_LABEL_MIN_ZOOM = {
+  label_country_1: 3, label_country_2: 4, label_country_3: 5,
+};
+
+// City tiers between the globe and the detailed map (rank 1 = most important).
+export const CITY_MAJOR_MIN_ZOOM = 5;  // capitals and cities of rank <= 3
+export const CITY_MAJOR_MAX_RANK = 3;
+export const CITY_LARGE_MIN_ZOOM = 6;  // cities of rank <= 6
+export const CITY_LARGE_MAX_RANK = 6;
+
+// Detailed labels start when the map is fully flat and fade in over 0.5 zoom.
+export const DETAIL_LABEL_MIN_ZOOM = PROJECTION_TRANSITION_END; // 7
+export const LABEL_FADE_SPAN       = 0.5;
+
+// Colours and textures are separate from labels.
+export const MAP_COLOR_TRANSITION_START = 10; // detail palette blends 10 -> 11
+export const TERRAIN_TEXTURE_MIN_ZOOM   = 11;
+
+// Continent names fade out near the globe edge (degrees from view centre).
+export const CONTINENT_LABEL_LIMB_FADE_START = 50;
+export const CONTINENT_LABEL_LIMB_FADE_END   = 70;
 ```
 
 **Why these values?**
 
-- `MAP_MIN_ZOOM = 1` lets the full globe sit comfortably in the viewport. Continent presets use zoom 3, well above this floor and well below `UI_PANEL_THRESHOLD`.
-- `UI_PANEL_THRESHOLD = 5` triggers the panel slide-out at a zoom level where the globe is still clearly spherical. The user sees panels disappear, then continues zooming in through several more levels before the projection begins to change.
-- `PROJECTION_TRANSITION_START = 9` / `PROJECTION_TRANSITION_END = 11`: one zoom level earlier than MapLibre's 10-12 default. This completes the visual flattening before street-level tiles dominate while keeping the range close enough to the default to avoid significant label collision artefacts. The range must be verified visually (see Testing Strategy).
-- The gap between `UI_PANEL_THRESHOLD` (5) and `PROJECTION_TRANSITION_START` (9) is intentional: the user spends four zoom levels in a state where panels are gone and the globe is still clearly spherical, giving a natural "flying in" sensation before the map flattens.
+- `MAP_MIN_ZOOM = 1` lets the full globe sit comfortably in the viewport. It is also the first zoom at which continent names appear. Continent presets use zoom 3.
+- `UI_PANEL_THRESHOLD = 3` (revised from 5) triggers the panel slide-out while the globe is fully spherical and before the country names that start at zoom 3 could be covered by the panels. A continent preset at zoom 3 therefore opens Map_View directly (owner-approved), so the preset zoom bound is "at most the threshold".
+- `PROJECTION_TRANSITION_START = 5` / `PROJECTION_TRANSITION_END = 7` (revised from 9 / 11) is the owner's visual preference after comparing 9-11, 7-9, 6-8 and 5-7. It was measured to have no performance cost (about 16.8 ms mean frame time, roughly 60 FPS for both ranges). MapLibre draws one blended projection, so nothing is rendered twice, and globe rendering stops exactly at the transition end.
+- The earlier concern about label collision artefacts at custom ranges far from MapLibre's 10-12 default (maplibre-gl-js issue #6542) is addressed by the label hierarchy: no detailed labels exist during the transition. They start at zoom 7, when the map is flat. Only country names and the city tiers are visible while the projection blends.
+- The gap between `UI_PANEL_THRESHOLD` (3) and `PROJECTION_TRANSITION_START` (5) is intentional: two zoom levels with panels gone and the globe still fully spherical, before the map starts to flatten.
 
 ## Components and Interfaces
 
@@ -177,7 +214,8 @@ interface MapControlsProps {
 interface ContinentPreset {
   label: string;
   center: [number, number];  // [lng, lat]
-  zoom: number;              // must be >= MAP_MIN_ZOOM and < UI_PANEL_THRESHOLD
+  zoom: number;              // must be >= MAP_MIN_ZOOM and <= UI_PANEL_THRESHOLD
+  labelAnchor?: [number, number]; // optional continent label position, defaults to center
 }
 interface ContinentShortcutProps {
   map: maplibregl.Map | null;
@@ -226,24 +264,25 @@ interface MobileMenuProps {
 ### ContinentPreset
 
 ```typescript
-// Stored in mapConstants.ts — values to be verified against actual globe view
+// Stored in mapConstants.ts. labelAnchor places the continent name near the
+// continent's geographic centre; Europe's anchor is over the Baltic Sea.
 export const CONTINENT_PRESETS: ContinentPreset[] = [
-  { label: 'Europe',        center: [ 15,   54], zoom: 3 },
-  { label: 'Asia',          center: [ 90,   40], zoom: 3 },
-  { label: 'Africa',        center: [ 20,    5], zoom: 3 },
-  { label: 'North America', center: [-100,  45], zoom: 3 },
-  { label: 'South America', center: [-60,  -15], zoom: 3 },
-  { label: 'Oceania',       center: [140,  -25], zoom: 3 },
-  { label: 'Antarctica',    center: [  0,  -80], zoom: 3 },
+  { label: 'Europe',        center: [ 15,   54], zoom: 3, labelAnchor: [ 19,  56] },
+  { label: 'Asia',          center: [ 90,   40], zoom: 3, labelAnchor: [ 95,  45] },
+  { label: 'Africa',        center: [ 20,    5], zoom: 3, labelAnchor: [ 20,   3] },
+  { label: 'North America', center: [-100,  45], zoom: 3, labelAnchor: [-100, 42] },
+  { label: 'South America', center: [-60,  -15], zoom: 3, labelAnchor: [-60, -12] },
+  { label: 'Oceania',       center: [140,  -25], zoom: 3, labelAnchor: [135, -25] },
+  { label: 'Antarctica',    center: [  0,  -80], zoom: 3, labelAnchor: [  0, -82] },
 ];
 ```
 
 **Validation rules:**
 - `center[0]` (longitude) must be in range -180 to 180.
 - `center[1]` (latitude) must be in range -90 to 90.
-- `zoom` must be >= `MAP_MIN_ZOOM` and < `UI_PANEL_THRESHOLD`.
+- `zoom` must be >= `MAP_MIN_ZOOM` and <= `UI_PANEL_THRESHOLD`.
 
-All seven presets use zoom 3, which is above `MAP_MIN_ZOOM = 1` and below `UI_PANEL_THRESHOLD = 5`. Navigating to a continent therefore always keeps the view in `Main_Menu` state. Preset coordinates are initial defaults and must be verified visually once MapLibre is running.
+All seven presets use zoom 3, which is above `MAP_MIN_ZOOM = 1` and equal to `UI_PANEL_THRESHOLD = 3`. At the threshold, navigating to a continent opens Map_View directly and the panels slide away (owner-approved); the globe is still fully spherical at zoom 3. Preset coordinates and label anchors have been tuned visually.
 
 ### GeolocationState
 
@@ -268,16 +307,16 @@ sequenceDiagram
     participant Sidebar
     U->>ML: scroll wheel / pinch zoom in
     ML->>RC: 'zoom' event fires continuously
-    RC->>RC: getZoom() >= UI_PANEL_THRESHOLD (5)
+    RC->>RC: getZoom() >= UI_PANEL_THRESHOLD (3)
     RC->>Sidebar: mapView=true, translateX(-100%)
-    Note over ML: globe still clearly spherical at zoom 5-8
-    ML->>ML: zoom reaches PROJECTION_TRANSITION_START (9)
+    Note over ML: globe still fully spherical at zoom 3-5
+    ML->>ML: zoom reaches PROJECTION_TRANSITION_START (5)
     Note over ML: shader begins blending globe to Mercator
-    ML->>ML: zoom reaches PROJECTION_TRANSITION_END (11)
+    ML->>ML: zoom reaches PROJECTION_TRANSITION_END (7)
     Note over ML: fully Mercator, same tiles, no blank frames
 ```
 
-The UI panels are fully hidden well before the projection blend begins. The user sees: panels disappear — globe zooms in — globe gradually flattens — 2D map fills screen. Each step is visually distinct and seamless.
+The UI panels are hidden two zoom levels before the projection blend begins. The user sees: panels disappear — globe zooms in — globe gradually flattens — 2D map fills screen. Each step is visually distinct and seamless.
 
 ### Auto-rotation lifecycle
 
@@ -371,17 +410,17 @@ MapLibre GL JS (globe projection since 5.0; this project uses 6.18.0) accepts a 
 "projection": {
   "type": [
     "interpolate", ["linear"], ["zoom"],
-    9, "vertical-perspective",
-    11, "mercator"
+    5, "vertical-perspective",
+    7, "mercator"
   ]
 }
 ```
 
-This expression is embedded in the self-hosted style JSON (`public/map-styles/fiskekartan.json`). At zoom 9 the view is fully globe; at zoom 11 it is fully Mercator; between those values MapLibre's internal `globeness` shader parameter blends them continuously. The same vector tile data drives both projections, so tiles are never swapped or reloaded during the transition — no blank frames are produced.
+This expression is embedded in the self-hosted style JSON (`public/map-styles/fiskekartan.json`) and uses the same two stops as `PROJECTION_TRANSITION_START` and `PROJECTION_TRANSITION_END`. At zoom 5 the view is fully globe; at zoom 7 it is fully Mercator; between those values MapLibre's internal `globeness` shader parameter blends them continuously. The same vector tile data drives both projections, so tiles are never swapped or reloaded during the transition — no blank frames are produced.
 
-**Why zoom 9-11 and not the MapLibre default of 10-12?**
+**Why zoom 5-7 and not the MapLibre default of 10-12?** (revised after the Checkpoint 3 map review)
 
-Shifting to 9-11 starts the visual flattening one zoom level earlier, completing it before street-level tiles (zoom 12+) dominate the view. The MapLibre issue tracker documents that label collision artefacts become severe at extreme custom ranges (1-3, 4-6) and are negligible at values near the default. Zoom 9-11 stays close enough to 10-12 that artefacts are not expected to be visible. The range must be verified during development (see Testing Strategy).
+The owner compared 9-11, 7-9, 6-8 and 5-7 in the browser and approved 5-7. Measured: about 16.8 ms mean frame time (roughly 60 FPS) for both ranges, so there is no performance reason to prefer the later range. MapLibre draws one blended projection, so nothing is rendered twice, and globe rendering stops exactly at zoom 7. The original reason for staying near the default (label collision artefacts at custom ranges, MapLibre issue #6542) no longer applies: no detailed labels are shown during the transition because they start at zoom 7, when the map is flat. The range is still verified visually (see Testing Strategy).
 
 ### Globe lighting
 
@@ -398,41 +437,54 @@ MapLibre GL JS globe renders a directional light creating a subtly lit hemispher
 
 ### Label zoom rules
 
+*Revised after the Checkpoint 3 map review (owner-approved). This hierarchy replaces the earlier rule "no labels below 5, continents 5–11, detailed labels from 11".*
+
 | Zoom | Labels shown |
 |---|---|
-| Below 5 (`CONTINENT_LABEL_MIN_ZOOM`) | None |
-| 5 up to (not including) 11 | Continent names only |
-| 11 (`DETAIL_LABEL_MIN_ZOOM`) and above | Regular detailed labels (countries, states, cities, towns, roads, water, points of interest as styled); no continent names |
+| Below 1 (`CONTINENT_LABEL_MIN_ZOOM`, equal to `MAP_MIN_ZOOM`) | None |
+| 1 to 3 | Continent names (opacity 0.6) |
+| 3 to 5 | Continent names fade out; English country names fade in (rank 1 countries from zoom 3, rank 2 from 4, rank 3 and above from 5) |
+| 5 to 6 | Country names, capitals and cities of rank 3 or better |
+| 6 to 7 | Additionally cities of rank 4 to 6 |
+| 7 (`DETAIL_LABEL_MIN_ZOOM`) to 7.5 | All other detailed labels of the base style fade in over `LABEL_FADE_SPAN` (0.5): remaining cities (rank above 6), towns, water names, local and multilingual names; text and icon opacity both fade |
+| 7.5 and above | The base style's detailed labels |
+
+Base layers whose own `minzoom` is above 7 keep it and fade in from there. Each city tier fades in over 0.5 zoom levels from its start zoom. No continent labels remain from zoom 5 on, and no detailed labels exist while the projection blends (5 to 7).
 
 **Why the existing Liberty label layers cannot simply be enabled**
 
-1. Continent features in the OpenMapTiles `place` layer (`class = continent`) are only written to tiles at zoom 0–3. OpenFreeMap generates its tiles with Planetiler's OpenMapTiles profile, whose `Place` layer sets `setZoomRange(0, 3)` for continent points. Tiles at zoom 5–10 contain no continent features, so a style layer filtering on `class = continent` would render nothing in the required band. Liberty also has no dedicated continent label layer.
-2. Liberty's country label layers (`label_country_1`, `label_country_2`, `label_country_3`) have `maxzoom: 9`, and `label_state` has `minzoom: 5` and `maxzoom: 8`. Raising only their `minzoom` to 11 would hide them permanently. Country and state points have no maximum tile zoom (Planetiler sets only a minimum zoom for them), so lifting the style `maxzoom` is safe.
-3. Liberty contains 25 symbol layers (place, road, water, POI, house number and others) with minimum zooms from 0 upward. All of them must be held back until zoom 11.
+1. Continent features in the OpenMapTiles `place` layer (`class = continent`) are only written to tiles at zoom 0–3. OpenFreeMap generates its tiles with Planetiler's OpenMapTiles profile, whose `Place` layer sets `setZoomRange(0, 3)` for continent points. A style layer filtering on `class = continent` would therefore render nothing above zoom 3. Liberty also has no dedicated continent label layer.
+2. Liberty's country label layers (`label_country_1`, `label_country_2`, `label_country_3`) have `maxzoom: 9`, and `label_state` has `minzoom: 5` and `maxzoom: 8`. Country and state points have no maximum tile zoom (Planetiler sets only a minimum zoom for them), so lifting the style `maxzoom` is safe.
+3. Liberty contains 25 symbol layers (place, road, water, POI, house number and others) with minimum zooms from 0 upward. All of them except the country and city layers must be held back until zoom 7.
 
 **Approach: `buildMapStyle()` applied at load time**
 
-`src/map/buildMapStyle.ts` is a pure function. It takes the base style JSON (customised Liberty) and returns the style passed to MapLibre:
+`src/map/buildMapStyle.ts` is a pure function. It takes the base style JSON (customised Liberty) and returns the style passed to MapLibre (the input is not mutated):
 
-- For every symbol layer from the base style, set `minzoom` to `max(layer.minzoom ?? 0, DETAIL_LABEL_MIN_ZOOM)`. If the layer's `maxzoom` is at or below `DETAIL_LABEL_MIN_ZOOM`, remove the `maxzoom` so the layer is not permanently hidden. The density and size of country and state labels at zoom 11+ are tuned visually in Checkpoint 2.
-- Add a GeoJSON source `continent-labels` with seven point features generated in code from `CONTINENT_PRESETS`, using each preset's English `label`. The anchor is the preset centre unless an optional `labelAnchor: [lng, lat]` is added to the preset. No external data or extra network request is involved.
-- Add one symbol layer `continent-label` with `minzoom: CONTINENT_LABEL_MIN_ZOOM` and `maxzoom: DETAIL_LABEL_MIN_ZOOM`. MapLibre hides a layer at zooms greater than or equal to its `maxzoom`, so the continent band and the detailed band never overlap.
+- **Country layers.** `label_country_1`, `label_country_2` and `label_country_3` get `minzoom` 3, 4 and 5 (`COUNTRY_LABEL_MIN_ZOOM`) and their `maxzoom` is removed. Their `text-field` becomes `['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']]`, so each country shows one English name. They use `symbol-sort-key` from `rank`, and `text-opacity` interpolates from 0 at zoom 3 to 1 at zoom 5 (`COUNTRY_LABEL_FADE_START` to `COUNTRY_LABEL_FADE_END`). MapLibre resolves collisions.
+- **City tiers.** `label_city_capital` becomes a band starting at `CITY_MAJOR_MIN_ZOOM` (5). `label_city` is split into three layers sharing its style: `label_city_major` (rank <= 3, from zoom 5), `label_city_large` (rank 4 to 6, from zoom 6) and `label_city` (rank above 6, from `DETAIL_LABEL_MIN_ZOOM`). A missing rank counts as 99. Each tier sorts by rank and fades text and icon opacity in over `LABEL_FADE_SPAN` from its start zoom.
+- **All other symbol layers.** `minzoom` becomes `max(layer.minzoom ?? 0, DETAIL_LABEL_MIN_ZOOM)`, with a fade-in over `LABEL_FADE_SPAN` for text and icon opacity. If the layer's `maxzoom` is at or below the new `minzoom`, the `maxzoom` is removed so the layer is not permanently hidden.
+- **Continent source and layer.** A GeoJSON source `continent-labels` holds seven point features generated in code from `CONTINENT_PRESETS` (English `label`, anchored at `labelAnchor` or the preset centre) with a `vis` property (default 1). One symbol layer `continent-label` has `minzoom: CONTINENT_LABEL_MIN_ZOOM` (1) and `maxzoom: CONTINENT_LABEL_MAX_ZOOM` (5). No external data or extra network request is involved.
 
-Keeping these rules in code, instead of hand-editing 25 layers in Maputnik, means the thresholds come from `mapConstants.ts`, survive later Maputnik colour edits, and can be unit- and property-tested without WebGL.
+Keeping these rules in code, instead of hand-editing layers in Maputnik, means the thresholds come from `mapConstants.ts`, survive later Maputnik colour edits, and can be unit- and property-tested without WebGL.
 
 **Continent label styling.** The labels are subtle and match `01_world_map_startmenu_globe.png`:
 
 - Font `Noto Sans Regular`, served by OpenFreeMap's glyph endpoint and already used by Liberty, so no extra font hosting is needed.
-- Upper case with wide letter spacing (`text-letter-spacing` about 0.3) and a modest `text-size` of roughly 12–16 px that grows slightly with zoom.
-- Warm off-white or bronze text (`#e8dfc8` range) at about 60% opacity, with a soft dark-teal halo (`#0a2a3a`).
-- `text-opacity` interpolates from its normal value at zoom 10 to 0 at zoom 11, so continent names fade out just before detailed labels appear. Detailed labels fade in with MapLibre's default symbol fade (`fadeDuration`, 300 ms).
+- Upper case with `text-letter-spacing` 0.3 and a `text-size` that grows from 11 px at zoom 1 to 15 px at zoom 5.
+- Warm off-white text (`#e8dfc8`) with a dark-teal halo (`#0a2a3a`), at 0.6 opacity multiplied by `vis` until zoom 3, then fading to 0 at zoom 5 while country names fade in.
 - No click or hover handlers are attached to the layer.
 
-Exact values are tuned visually in Checkpoint 2.
+**Continent label edge fade (`src/map/continentLabelLimbFade.ts`).** Names on the far side or edge of the globe would look wrong, so each name fades as its anchor nears the visible edge:
 
-**Seamless transition.** The switch to detailed labels happens at zoom 11, which equals `PROJECTION_TRANSITION_END`, when the map has finished flattening. Detailed labels therefore never appear during the globe-to-Mercator blend. Only seven sparse continent labels exist during the zoom 9–11 blend. The collision-box misalignment described in MapLibre issue #6542 is not expected to be visible with so few labels; this is checked in the visual verification checklist.
+- `angularDistance(a, b)` is the great-circle distance in degrees between two `[lng, lat]` points.
+- `limbVisibility(center, anchor)` returns 1 within `CONTINENT_LABEL_LIMB_FADE_START` (50) degrees of the view centre, 0 at `CONTINENT_LABEL_LIMB_FADE_END` (70) degrees or beyond, and a linear value in between.
+- `continentVisibility(center)` returns the value for every preset.
+- `attachContinentLabelLimbFade(map)` listens to `move` and `styledata`, and schedules at most one `requestAnimationFrame` update per frame. Each update calls `setData` on the `continent-labels` source with the new `vis` values, and the layer's `text-opacity` multiplies by `vis`. It returns a function that removes the listeners and cancels a pending frame.
 
-**Globe overview (zoom below 5).** No labels are shown, as required by Requirement 1 AC-2.
+**Seamless transition.** The projection blends from zoom 5 to 7 and detailed labels start at zoom 7, which equals `PROJECTION_TRANSITION_END`, when the map has finished flattening. Detailed labels therefore never appear during the globe-to-Mercator blend. Only continent names (until 5), country names and the two top city tiers exist while it runs, so the collision-box misalignment described in MapLibre issue #6542 is not expected to be visible; this is checked in the visual verification checklist.
+
+**Globe overview (below zoom 3).** Only continent names are shown; Requirement 1 AC-2 allows nothing else.
 
 ### Auto-rotation
 
@@ -470,11 +522,12 @@ function spinGlobe() {
   // Degrees to advance in one second (2–5 deg/s per Requirement 2 AC-3)
   let degreesPerSecond = 360 / SECONDS_PER_REVOLUTION;  // = 3 deg/s
 
-  // Slow down gradually above zoom 3
-  if (zoom > 3) {
-    const factor = (MAX_SPIN_ZOOM - zoom) / (MAX_SPIN_ZOOM - 3);
-    degreesPerSecond *= factor;
-  }
+  // Slow down gradually as zoom approaches the panel threshold (3).
+  // The spin range is now MAP_MIN_ZOOM (1) to MAX_SPIN_ZOOM (3).
+  const factor = (MAX_SPIN_ZOOM - zoom) / (MAX_SPIN_ZOOM - MAP_MIN_ZOOM);
+  // The 0.25 floor avoids stopping the spin at the threshold. It is a preliminary
+  // technical value (owner-approved principle), to be verified when task 9 is built.
+  degreesPerSecond *= Math.max(0.25, Math.min(1, factor));
 
   const center = map.getCenter();
   center.lng -= degreesPerSecond;  // shift westward
@@ -510,28 +563,28 @@ Auto-rotation is fully disabled when `prefers-reduced-motion` is active or the i
 
 ## UI Transition Architecture
 
-The zoom-in action drives two distinct transitions that are **decoupled by design** and separated by four zoom levels:
+The zoom-in action drives two distinct transitions that are **decoupled by design** and separated by two zoom levels:
 
 | Transition | Trigger zoom | What happens |
 |---|---|---|
-| **UI panel transition** | `UI_PANEL_THRESHOLD = 5` | Sidebar slides left; right panels slide right |
-| **Projection transition** | Zoom 9-11 | MapLibre shader blends globe to Mercator |
+| **UI panel transition** | `UI_PANEL_THRESHOLD = 3` | Sidebar slides left; right panels slide right; the underwater background fades out |
+| **Projection transition** | Zoom 5-7 | MapLibre shader blends globe to Mercator |
 
-The gap between zoom 5 and zoom 9 is intentional: the user spends several zoom levels with panels gone and the globe still clearly spherical, giving a natural sensation of flying in before the map flattens. The two transitions never overlap, simplifying debugging and visual verification.
+The gap between zoom 3 and zoom 5 is intentional: the user spends two zoom levels with panels gone and the globe still fully spherical, giving a sensation of flying in before the map flattens. The two transitions never overlap, simplifying debugging and visual verification.
 
-### Intermediate state: zoom 5–9 (panels gone, globe still spherical)
+### Intermediate state: zoom 3–5 (panels gone, globe still spherical)
 
-When zoom crosses `UI_PANEL_THRESHOLD = 5`, the UI enters `Map_View` state and the panels animate out. However, the globe projection does not begin flattening until `PROJECTION_TRANSITION_START = 9`. Between those two values the application is in `Map_View` state but the visual is still a spherical globe.
+When zoom crosses `UI_PANEL_THRESHOLD = 3`, the UI enters `Map_View` state and the panels animate out. However, the globe projection does not begin flattening until `PROJECTION_TRANSITION_START = 5`. Between those two values the application is in `Map_View` state but the visual is still a spherical globe.
 
 The following clarifies which controls and behaviours are active in this range:
 
-| Concern | Behaviour in zoom 5–9 |
+| Concern | Behaviour in zoom 3–5 |
 |---|---|
 | Sidebar / right panels | Hidden (translated off-screen). The map is full-screen. |
 | Top-left menu icon | Visible — provides access to Compendium, Profile, Options |
 | Compass, +/− zoom, My Location | Visible and fully interactive |
 | Search placeholder icon | Visible (non-interactive) |
-| Map labels | Continent names only; detailed labels appear from zoom 11 |
+| Map labels | Continent names fade out and English country names fade in (3 to 5); detailed labels appear from zoom 7 |
 | Auto-rotation | Stopped — `spinGlobe()` exits early when `zoom >= UI_PANEL_THRESHOLD` |
 | Continent shortcuts | Remain in the hidden Sidebar; not reachable in this state |
 | Globe drag rotation | Still active — the user can drag-rotate the globe as before |
@@ -539,7 +592,7 @@ The following clarifies which controls and behaviours are active in this range:
 | Map bearing reset (compass click) | Active |
 | Background scene (backdrop, particles, silhouettes) | Fades out at `UI_PANEL_THRESHOLD` and its animation loop stops (see Underwater background, globe only) |
 
-This intermediate state is a deliberate part of the visual design: the user sees a full-screen spherical globe with no menu chrome, can still pan and zoom it, and then watches it gradually flatten as they zoom further in. No special mode switch is needed; `Map_View` state correctly covers zoom 5 through street level.
+This intermediate state is a deliberate part of the visual design: the user sees a full-screen spherical globe with no menu chrome, can still pan and zoom it, and then watches it gradually flatten as they zoom further in. No special mode switch is needed; `Map_View` state correctly covers zoom 3 through street level.
 
 ### Zoom event listener
 
@@ -604,6 +657,19 @@ Colours are applied by `scripts/recolorStyle.mjs` (re-runnable), and the land co
 | Globe atmosphere | Style `sky` with every colour set (teal `#1b5e57`, horizon `#8fe0cf`); `atmosphere-blend` 0.85 at zoom 0, 0.6 at 4, 0 at 6. Gives a soft rim and gentle shading; with pitch 0 the sky itself is never visible |
 | Label zoom bands | Applied in code by `buildMapStyle()`, not edited in Maputnik (see Label zoom rules) |
 | Continent labels | Warm off-white/bronze, about 60% opacity, dark-teal halo (see Label zoom rules) |
+| Detail palette (archipelago theme) | `applyMapTheme()` in `src/map/mapTheme.ts` blends land, water, roads, waterways and buildings from the base palette to the detail palette between `MAP_COLOR_TRANSITION_START` (10) and 11 (see Map theme) |
+
+### Map theme: colours, textures and labels are separate
+
+*Revised after the Checkpoint 3 map review.* Previously the colour change, the terrain textures and the detailed labels were all tied to `DETAIL_LABEL_MIN_ZOOM`. Moving the labels to zoom 7 would have moved the colours and textures too, so they now have their own constants in `mapConstants.ts`:
+
+| Concern | Constant | Value | Behaviour |
+|---|---|---|---|
+| Detail colour palette | `MAP_COLOR_TRANSITION_START` | 10 | Colours blend from the base palette at zoom 10 to the detail palette at zoom 11 (`detailColor()` in `mapTheme.ts`) |
+| Terrain textures | `TERRAIN_TEXTURE_MIN_ZOOM` | 11 | Texture layers (forest, open ground, sand, water surface, neutral ground) start at zoom 11 and fade in over one zoom level |
+| Detailed labels | `DETAIL_LABEL_MIN_ZOOM` | 7 | See Label zoom rules |
+
+`applyMapTheme(style, theme, atlasUrl)` changes only the basemap. The caller owns the camera and all application overlays.
 
 **Known visual issue (postponed to the detailed-map redesign):** at exactly zoom 12, town areas appear green. Liberty's `landuse_residential` layer has `maxzoom: 12` and the `building` layer starts at zoom 13, so neither draws at 12.
 
@@ -661,12 +727,14 @@ Keyboard navigation: MapLibre supports arrow-key pan and +/- zoom on the map can
 ### Unit testing
 
 - Zoom event listener correctly sets `mapView` state at `UI_PANEL_THRESHOLD`.
-- `ContinentPreset` coordinate validation: longitude in [-180, 180], latitude in [-90, 90], zoom in [MAP_MIN_ZOOM, UI_PANEL_THRESHOLD).
+- `ContinentPreset` coordinate validation: longitude in [-180, 180], latitude in [-90, 90], zoom in [MAP_MIN_ZOOM, UI_PANEL_THRESHOLD].
 - Idle timer resets correctly on `mousedown`, `touchstart`, and `wheel` events.
 - `useReducedMotion` hook returns correct value and re-fires on media query change.
 - Geolocation state machine: all three outcomes (success, denied, unavailable).
 - Auto-rotation: `map.stop()` is called on user interaction; `startRotation()` is not called when reduced motion is active.
-- `buildMapStyle()`: every base symbol layer ends with `minzoom >= DETAIL_LABEL_MIN_ZOOM`; layers with a base `maxzoom` at or below 11 have it removed; the `continent-label` layer and `continent-labels` source exist with seven English names.
+- `buildMapStyle()`: country layers start at zoom 3, 4 and 5 with `maxzoom` removed and an English `text-field`; `label_city` is split into the three rank tiers starting at 5, 6 and `DETAIL_LABEL_MIN_ZOOM`; every other base symbol layer ends with `minzoom >= DETAIL_LABEL_MIN_ZOOM` and a fade-in; layers with a base `maxzoom` at or below their new `minzoom` have it removed; the `continent-label` layer (zoom 1 to 5) and `continent-labels` source exist with seven English names; the input style is not mutated.
+- `continentLabelLimbFade`: `angularDistance` and `limbVisibility` return 1 within 50 degrees, 0 from 70 degrees and a linear value between; `attachContinentLabelLimbFade` updates at most once per frame and removes its listeners.
+- `mapTheme`: colours blend from `MAP_COLOR_TRANSITION_START` (10) and texture layers start at `TERRAIN_TEXTURE_MIN_ZOOM` (11).
 - `MobileMenu`: collapsed on first render; `aria-expanded` toggles; Escape closes it and returns focus; Trophies and News inside it are non-interactive.
 - `MapLibreContainer`: when the mocked `Map` constructor throws `GPUInitializationError`, the WebGL2 message is rendered and no map instance is stored.
 
@@ -676,13 +744,13 @@ Keyboard navigation: MapLibre supports arrow-key pan and +/- zoom on the map can
 
 - For any zoom value z in `[MAP_MIN_ZOOM, MAP_MAX_ZOOM]`, `mapView === (z >= UI_PANEL_THRESHOLD)`.
 - For any sequence of zoom events that crosses `UI_PANEL_THRESHOLD` k times, the final `mapView` state matches the final zoom comparison — no event is dropped or double-processed.
-- For any `ContinentPreset` in the array, `zoom >= MAP_MIN_ZOOM` and `zoom < UI_PANEL_THRESHOLD`.
+- For any `ContinentPreset` in the array, `zoom >= MAP_MIN_ZOOM` and `zoom <= UI_PANEL_THRESHOLD`.
 - For any sequence of idle-timer-fire and user-interaction events interleaved with reduced-motion toggles, whenever `reducedMotion` is `true` at the end of the sequence, `startRotation()` has not been called after the last reduced-motion activation.
-- For any generated set of base symbol layers with arbitrary `minzoom` and `maxzoom` values, and any zoom z in `[MAP_MIN_ZOOM, MAP_MAX_ZOOM]`, the layers visible at z after `buildMapStyle()` follow the three label bands (Property 7).
+- For any generated set of base symbol layers with arbitrary `minzoom` and `maxzoom` values, and any zoom z in `[MAP_MIN_ZOOM, MAP_MAX_ZOOM]`, the layers visible at z after `buildMapStyle()` follow the label hierarchy bands (Property 7).
 
 ### Visual verification
 
-The projection transition between zoom 9 and zoom 11 must be verified visually during development. These checks cannot be replaced by unit tests; they confirm the seamless transition required by Requirement 5 AC-2.
+The projection transition between zoom 5 and zoom 7 must be verified visually during development. The owner's Checkpoint 3 review of the 5-7 range is recorded in the Revision note. These checks cannot be replaced by unit tests; they confirm the seamless transition required by Requirement 5 AC-2.
 
 **Checklist for the projection transition:**
 
@@ -690,15 +758,18 @@ The projection transition between zoom 9 and zoom 11 must be verified visually d
 |---|---|
 | Slow continuous zoom from 1 to 14 | Globe morphs smoothly to flat map; no blank frames, no tile swap visible |
 | Slow continuous zoom-out from 14 to 1 | Flat map morphs back to globe; equally seamless in reverse |
-| Rapid zoom in past 11 then immediately back | No stuck state; transition reverses cleanly |
-| Zoom to exactly 10 (mid-blend) and hold | Globe visibly flattening; only continent names visible; no crash |
-| Panel animation (zoom past 5) | Sidebar slides out; globe still visible and spherical behind it |
-| Zoom from 4.9 to 5.0 | No labels below zoom 5; subtle continent names appear from zoom 5 |
-| Zoom from 10.9 to 11.0 and back | Continent names fade out; country, city and road labels appear from zoom 11; no flicker or blank frames in either direction |
+| Rapid zoom in past 7 then immediately back | No stuck state; transition reverses cleanly |
+| Zoom to exactly 6 (mid-blend) and hold | Globe visibly flattening; only country names and the two top city tiers visible; no detailed labels; no crash |
+| Panel animation (zoom past 3) | Sidebar slides out and the underwater background fades; globe still visible and spherical |
+| Zoom from 2.9 to 3.0 | Continent names begin to fade out and rank 1 country names fade in; panels slide away |
+| Zoom from 4.9 to 5.0 and 5.9 to 6.0 | Capitals and rank 1 to 3 cities appear at 5; rank 4 to 6 cities appear at 6; no flicker |
+| Zoom from 6.9 to 7.5 and back | Detailed labels fade in over 0.5 zoom; no flicker or blank frames in either direction |
+| Rotate the globe at zoom 2 | Continent names fade out near the globe edge and fade back in toward the centre |
+| Zoom from 9.9 to 11.1 | Colours blend from the base to the detail palette between 10 and 11; textures appear from 11 |
 | Mobile device (physical or emulated 375px) | No frame drops during transition; touch gestures control zoom smoothly |
 | Slow tile connection (throttled in DevTools) | Loading indicator appears in unloaded areas; no white flash on the globe |
 
-**Regression approach:** once the transition is confirmed visually, capture reference screenshots at zoom levels 1, 3, 5, 7, 9, 10, 11, 13 for a 1280x800 desktop viewport and a 375x667 mobile viewport. These serve as regression baselines for future style changes.
+**Regression approach:** once the transition is confirmed visually, capture reference screenshots at zoom levels 1, 3, 5, 6, 7, 10, 11, 13 for a 1280x800 desktop viewport and a 375x667 mobile viewport. These serve as regression baselines for future style changes.
 
 ### Integration testing
 
@@ -761,10 +832,10 @@ The transition state never gets stuck on a value inconsistent with the current z
 ```
 forall preset in CONTINENT_PRESETS:
   preset.zoom >= MAP_MIN_ZOOM
-  AND preset.zoom < UI_PANEL_THRESHOLD
+  AND preset.zoom <= UI_PANEL_THRESHOLD
 ```
 
-This ensures that flying to a continent never reaches `UI_PANEL_THRESHOLD`, which would unintentionally trigger the Map_View transition.
+This keeps every preset between the minimum zoom and the threshold. A preset exactly at `UI_PANEL_THRESHOLD` opens Map_View directly, which is the owner-approved behaviour; no preset may exceed the threshold, so a shortcut never lands inside the projection transition.
 
 *fast-check*: enumerate all seven presets and assert the zoom bound property for each.
 
@@ -802,20 +873,33 @@ map.getMaxZoom() === MAP_MAX_ZOOM    // = 18
 
 *Example test*: initialise the map with the production config and assert both bounds immediately after the `load` event fires.
 
-### Property 7: Label zoom bands (universal)
+### Property 7: Label hierarchy zoom bands (universal)
 
-**Validates: Requirements 6 AC-7, 6 AC-8, 6 AC-10**
+**Validates: Requirements 6 AC-7, 6 AC-8, 6 AC-10, 6 AC-13**
 
-For any base style and any zoom `z` in `[MAP_MIN_ZOOM, MAP_MAX_ZOOM]`, let the visible symbol layers be those in the output of `buildMapStyle()` with `minzoom <= z < maxzoom` (missing `minzoom` = 0, missing `maxzoom` = infinity):
+*Revised after the Checkpoint 3 map review.* For any base style and any zoom `z` in `[MAP_MIN_ZOOM, MAP_MAX_ZOOM]`, let the visible symbol layers be those in the output of `buildMapStyle()` with `minzoom <= z < maxzoom` (missing `minzoom` = 0, missing `maxzoom` = infinity). Let the country layers be `label_country_1/2/3` and the city-tier layers be `label_city_capital`, `label_city_major`, `label_city_large`:
 
 ```
-z < CONTINENT_LABEL_MIN_ZOOM                         -> no visible symbol layers
-CONTINENT_LABEL_MIN_ZOOM <= z < DETAIL_LABEL_MIN_ZOOM -> only 'continent-label' visible
-z >= DETAIL_LABEL_MIN_ZOOM                            -> 'continent-label' not visible
-every base symbol layer is visible at some zoom >= DETAIL_LABEL_MIN_ZOOM
+z < CONTINENT_LABEL_MIN_ZOOM (1)   -> no visible symbol layers
+1 <= z < 3                          -> only 'continent-label' visible
+3 <= z < 5                          -> 'continent-label' plus the country layers whose
+                                       COUNTRY_LABEL_MIN_ZOOM <= z; no other symbol layer
+5 <= z < DETAIL_LABEL_MIN_ZOOM (7)  -> 'continent-label' not visible; only country layers,
+                                       label_city_capital, label_city_major (z >= 5) and
+                                       label_city_large (z >= 6) are visible
+z >= DETAIL_LABEL_MIN_ZOOM          -> 'continent-label' not visible
+every other base symbol layer has minzoom >= DETAIL_LABEL_MIN_ZOOM and is visible at some zoom >= DETAIL_LABEL_MIN_ZOOM
 ```
 
-*fast-check*: generate arrays of symbol layers with random `minzoom` and `maxzoom` values (including Liberty-like `maxzoom` 8 and 9), run `buildMapStyle()`, sample zoom values, and assert the four rules.
+*fast-check*: generate arrays of symbol layers with random `minzoom` and `maxzoom` values (including Liberty-like `maxzoom` 8 and 9, and the country and city layer ids), run `buildMapStyle()`, sample zoom values, and assert the rules above.
+
+### Property 8: Continent edge fade is bounded and monotonic (universal)
+
+**Validates: Requirements 6 AC-14**
+
+For any view centre and any anchor, `limbVisibility(center, anchor)` is in `[0, 1]`, equals 1 when `angularDistance(center, anchor) <= CONTINENT_LABEL_LIMB_FADE_START`, equals 0 when it is `>= CONTINENT_LABEL_LIMB_FADE_END`, and never increases as the distance grows.
+
+*fast-check*: generate pairs of `[lng, lat]` points, compute the visibility, and assert the bounds and monotonicity (compare two anchors at different distances along the same meridian).
 
 ## Dependencies
 
@@ -837,12 +921,14 @@ The following items are open:
 
 1. **Fish silhouette artwork** — the pike and perch silhouettes are simple placeholders, shown at very low opacity until final artwork exists (Requirement 3 AC-4).
 
-2. **Continent preset coordinates and label anchors** — the lat/lon/zoom values in `CONTINENT_PRESETS` and the continent label anchors still need a visual tuning pass. For example, the EUROPE label currently sits on the Polish coast.
+2. **Continent preset coordinates** — the lat/lon values in `CONTINENT_PRESETS` may still get a visual tuning pass. The continent label anchors were moved toward geographic centres in the Checkpoint 3 map review (Europe's anchor is over the Baltic Sea).
 
-3. **Earlier continent labels (requested, not yet implemented)** — the user wants continent names to appear earlier, at about zoom 3, while the Earth is still clearly a globe, instead of first appearing at zoom 5. They must stay subtle and uncluttered, and disappear at or before the handoff to detailed labels (zoom 11). This changes Requirement 1 AC-2, Requirement 6 AC-7/AC-8, `CONTINENT_LABEL_MIN_ZOOM` (to be decoupled from `UI_PANEL_THRESHOLD`) and Property 7, so it needs a requirements update before implementation.
+3. **Earlier continent labels (done)** — implemented in the Checkpoint 3 map review: continent names now appear from zoom 1 and hand over to country names between zoom 3 and 5 (see Label zoom rules).
 
-4. **Detailed map visual style** — provisional; a further redesign is planned. The zoom-12 town-area issue is recorded under Colour palette.
+4. **Globe-to-flat transition review (future)** — a later technical and visual review of how the globe-to-flat transition is implemented is planned (owner decision D-32 in the accounts-and-pins spec). It is not part of this spec's current tasks.
 
-5. **Brand emblem** — the Sidebar brand header currently shows the template `favicon.svg` (a purple lightning bolt), not a Fiskekartan emblem.
+5. **Detailed map visual style** — provisional; a further redesign is planned. The zoom-12 town-area issue is recorded under Colour palette.
+
+6. **Brand emblem** — the Sidebar brand header currently shows the template `favicon.svg` (a purple lightning bolt), not a Fiskekartan emblem.
 
 The mobile navigation pattern (hamburger menu, collapsed by default) is approved and no longer an open item.

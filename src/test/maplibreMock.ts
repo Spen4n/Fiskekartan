@@ -77,6 +77,9 @@ export class MockMap {
   remove = vi.fn()
   setProjection = vi.fn()
   addControl = vi.fn()
+  /** Sources by id; tests may add entries. */
+  sources = new Map<string, unknown>()
+  getSource = vi.fn((id: string) => this.sources.get(id))
 
   /** Test helper: fire an event to all registered listeners. */
   emit(type: string, event: unknown = { type }): void {

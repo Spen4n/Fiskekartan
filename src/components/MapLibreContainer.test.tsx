@@ -58,11 +58,11 @@ describe('MapLibreContainer map context', () => {
     await renderContainer()
     const map = MockMap.instances[0]
     act(() => map.emit('load'))
-    act(() => map.emitZoom(4.9))
+    act(() => map.emitZoom(2.9))
     expect(seen.value.mapView).toBe(false)
-    act(() => map.emitZoom(5))
+    act(() => map.emitZoom(3))
     expect(seen.value.mapView).toBe(true)
-    act(() => map.emitZoom(4))
+    act(() => map.emitZoom(2))
     expect(seen.value.mapView).toBe(false)
   })
 
@@ -77,12 +77,12 @@ describe('MapLibreContainer map context', () => {
     expect(onMapViewChange).toHaveBeenLastCalledWith(false)
     const map = MockMap.instances[0]
     act(() => map.emit('load'))
-    act(() => map.emitZoom(5))
+    act(() => map.emitZoom(3))
     expect(onMapViewChange).toHaveBeenLastCalledWith(true)
     const calls = onMapViewChange.mock.calls.length
-    act(() => map.emitZoom(6))
-    expect(onMapViewChange.mock.calls.length).toBe(calls)
     act(() => map.emitZoom(4))
+    expect(onMapViewChange.mock.calls.length).toBe(calls)
+    act(() => map.emitZoom(2))
     expect(onMapViewChange).toHaveBeenLastCalledWith(false)
   })
   it('removes the zoom listener on unmount', async () => {

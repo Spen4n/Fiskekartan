@@ -32,6 +32,16 @@ describe('archipelago detail map', () => {
       expect(layer.minzoom).toBeGreaterThanOrEqual(11)
     }
   })
+  it('blends the detail palette from zoom 10 to 11 and keeps terrain textures from zoom 11', () => {
+    const paint = (id: string, key: string) =>
+      (result.layers.find(l => l.id === id) as { paint?: Record<string, unknown> } | undefined)?.paint?.[key] as unknown[]
+    for (const [id, key] of [['background', 'background-color'], ['water', 'fill-color'], ['road_minor', 'line-color']]) {
+      const expr = paint(id, key)
+      expect(expr.slice(0, 3)).toEqual(['interpolate', ['linear'], ['zoom']])
+      expect([expr[expr.length - 4], expr[expr.length - 2]]).toEqual([10, 11])
+    }
+    expect(result.layers.filter(l => l.id.startsWith('relief-')).map(l => l.minzoom ?? 0).sort((a, b) => a - b)[0]).toBe(11)
+  })
   it('preserves default icons and has complete equivalent sprite indices at both resolutions', () => {
     expect(result.sprite).toEqual([{id:'default',url:base.sprite},{id:'relief',url:atlas}])
     for (const name of ['materials','materials@2x']) {

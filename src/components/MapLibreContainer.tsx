@@ -6,6 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { MAP_MAX_ZOOM, MAP_MIN_ZOOM } from '../config/mapConstants'
 import { applyMapTheme, type MapTheme } from '../map/mapTheme'
 import { buildMapStyle } from '../map/buildMapStyle'
+import { attachContinentLabelLimbFade } from '../map/continentLabelLimbFade'
 import { isMapView, nextMapView } from '../map/mapViewState'
 import { MapContext } from './MapContext'
 
@@ -84,6 +85,7 @@ function MapLibreContainer({
     const abort = new AbortController()
     let map: MapLibreMap | null = null
     let handleZoom: (() => void) | null = null
+    let detachLimbFade: (() => void) | null = null
 
     const start = async () => {
       let builtStyle
@@ -120,6 +122,7 @@ function MapLibreContainer({
       }
 
       map = created
+      detachLimbFade = attachContinentLabelLimbFade(created)
       mapRef.current = created
       setErrorMessage(null)
       setMapInstance(created)
@@ -145,6 +148,7 @@ function MapLibreContainer({
       abort.abort()
       if (map) {
         if (handleZoom) map.off('zoom', handleZoom)
+        detachLimbFade?.()
         map.remove()
         if (mapRef.current === map) mapRef.current = null
       }

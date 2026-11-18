@@ -8,6 +8,8 @@ The World Map Foundation defines the entry point and primary navigation surface 
 
 **In scope:** 3D globe main menu, underwater visual environment, left sidebar navigation, visual placeholders for Trophies and News, globe rotation and continent shortcuts, globe-to-2D-map transition, basic 2D map navigation controls, responsive layout, reduced-motion accessibility.
 
+**Revision:** Zoom_Threshold, the projection transition range, the label hierarchy (Requirement 6 AC-7 to AC-14) and the continent shortcut zoom rule (Requirement 2 AC-6) were revised after the Checkpoint 3 map review (owner-approved). The owner compared projection transitions at zoom 9–11, 7–9, 6–8 and 5–7 and several label layouts in the browser.
+
 **Explicitly out of scope:** User accounts and authentication, Fish Compendium content, pin creation/editing/clustering/deletion, Pin Creator, Favorites, Search functionality (Places and Fish Species search), water-proximity validation, Trophies and News functionality.
 
 ## Glossary
@@ -22,8 +24,12 @@ The World Map Foundation defines the entry point and primary navigation surface 
 - **Compass**: The directional indicator control visible in Map_View.
 - **Continent_Shortcut**: A dropdown UI control that moves the camera to a preset region of the globe, labelled with English continent names.
 - **Transition**: The animated change between Main_Menu state and Map_View state triggered by zooming past a defined threshold.
-- **Zoom_Threshold**: The zoom level at which the Transition begins. The approved design sets it to zoom 5; it must remain configurable so it can be adjusted during development.
-- **Detail_Label_Zoom**: The zoom level from which regular detailed map labels appear and continent labels disappear. The approved design sets it to zoom 11; it must remain configurable.
+- **Zoom_Threshold**: The zoom level at which the Transition begins: the Sidebar and right panels slide out and the underwater background gives way to the dark map background. The approved design sets it to zoom 3 (revised from 5 after the Checkpoint 3 map review); it must remain configurable so it can be adjusted during development.
+- **Projection_Transition**: The zoom range over which the projection blends from globe to flat map. The approved design sets it to zoom 5 to 7 (revised from 9 to 11); it must remain configurable.
+- **Continent_Label_Zoom**: The lowest zoom at which continent names appear. The approved design sets it to zoom 1 (the minimum map zoom).
+- **Detail_Label_Zoom**: The zoom level from which the base style's regular detailed map labels begin to fade in. It equals the end of the Projection_Transition, zoom 7 in the approved design (revised from 11); it must remain configurable.
+- **Label_Hierarchy**: The ordered zoom bands of geographic labels: continent names, English country names, capitals and large cities by rank, then the base style's detailed labels (Requirement 6 AC-7 to AC-14).
+- **City_Rank**: The importance rank (1 = most important) that the map tile data assigns to a city.
 - **Mobile_Menu**: The navigation overlay opened by the hamburger menu button on viewports narrower than 768 px.
 
 ## Requirements
@@ -35,7 +41,7 @@ The World Map Foundation defines the entry point and primary navigation surface 
 #### Acceptance Criteria
 
 1. THE Application SHALL render the Globe as the central, dominant visual element of the Main_Menu.
-2. WHILE the zoom level is below the Zoom_Threshold, THE Globe SHALL be presented in a clean state: no fishing pins, cluster indicators, or geographic text labels of any kind, including continent names, SHALL be rendered on the Globe surface.
+2. WHILE the zoom level is below the Zoom_Threshold, THE Globe SHALL be presented in a clean state: no fishing pins, cluster indicators, or geographic text labels other than the continent names defined in Requirement 6 AC-8 SHALL be rendered on the Globe surface.
 3. WHEN the Globe is rendered, THE Globe_Scene SHALL apply even, consistent illumination across the Globe surface such that all landmasses remain clearly readable. The lighting SHALL convey a sense of natural light from above consistent with the approved design reference `01_world_map_startmenu_globe.png`. No hemisphere shall render so dark that landmasses become indistinguishable.
 4. THE Globe SHALL convey subtle three-dimensional depth through gentle shading and a soft specular highlight on the lit side, without producing a strongly contrasting dark hemisphere that would obscure landmass readability.
 
@@ -50,7 +56,7 @@ The World Map Foundation defines the entry point and primary navigation surface 
 3. WHEN no pointer, touch, or scroll interaction with the Globe has occurred for 10 seconds, THE Globe_Scene SHALL begin slow, gentle automatic rotation about the Globe's vertical axis at a speed between 2 and 5 degrees per second, suitable for a calm underwater atmosphere. WHEN the user's `prefers-reduced-motion` media query is active or the in-app Reduced Motion setting is enabled, automatic rotation SHALL be disabled.
 4. WHEN a user begins a pointer, touch, or scroll interaction with the Globe while automatic rotation is active, THE Globe_Scene SHALL stop automatic rotation promptly and smoothly, without perceptible delay.
 5. WHEN 10 seconds have elapsed since the last pointer, touch, or scroll interaction with the Globe, and reduced motion is not active, THE Globe_Scene SHALL resume automatic rotation at the same slow, gentle speed.
-6. WHEN a user opens the Continent_Shortcut dropdown and selects a continent, THE Globe_Scene SHALL animate the camera smoothly to the preset centre position and zoom level for the selected continent. The dropdown SHALL list the following options in order: Europe, Asia, Africa, North America, South America, Oceania, Antarctica.
+6. WHEN a user opens the Continent_Shortcut dropdown and selects a continent, THE Globe_Scene SHALL animate the camera smoothly to the preset centre position and zoom level for the selected continent. Each preset zoom level SHALL be at least the minimum map zoom and at most the Zoom_Threshold; at the Zoom_Threshold the selection opens Map_View directly and the panels slide away (owner-approved). The dropdown SHALL list the following options in order: Europe, Asia, Africa, North America, South America, Oceania, Antarctica.
 7. THE Globe_Scene SHALL NOT require landmasses on the Globe surface to be directly clickable as navigation targets in the initial version.
 
 ### Requirement 3: Visual Environment — Background
@@ -102,12 +108,14 @@ The World Map Foundation defines the entry point and primary navigation surface 
 4. WHEN the Main_Menu panels complete their hide animation after a Transition, THE Map SHALL fill the full application viewport with no visible gap or uncovered area.
 5. WHEN the Map is first displayed after a Transition from the Globe, THE Map SHALL centre on the geographic location and zoom level that was in view on the Globe at the moment the Transition was triggered, preserving the user's navigation context.
 6. WHILE map tile data is being fetched, THE Map SHALL display a loading indicator in place of any unloaded tile area.
-7. WHILE the zoom level is below the Zoom_Threshold, THE Map SHALL NOT display any geographic text labels.
-8. WHILE the zoom level is at or above the Zoom_Threshold and below the Detail_Label_Zoom, THE Map SHALL display continent names as the only geographic text labels and SHALL NOT display country, state, city, town, road, water-body, point-of-interest, or other geographic labels.
+7. WHILE the zoom level is below the Continent_Label_Zoom, THE Map SHALL NOT display any geographic text labels.
+8. WHILE the zoom level is at or above the Continent_Label_Zoom and below the Zoom_Threshold, THE Map SHALL display continent names as the only geographic text labels and SHALL NOT display country, state, city, town, road, water-body, point-of-interest, or other geographic labels.
 9. THE continent labels SHALL use the English names Europe, Asia, Africa, North America, South America, Oceania, and Antarctica, SHALL be styled subtly and consistently with the approved design reference `01_world_map_startmenu_globe.png` so that they do not compete with the map for attention, and SHALL have no click, hover, or navigation behaviour.
-10. WHILE the zoom level is at or above the Detail_Label_Zoom, THE Map SHALL display regular detailed labels, including country, city, town, and road labels and other relevant geographic labels, and SHALL NOT display continent labels.
-11. WHEN the zoom level crosses the Zoom_Threshold or the Detail_Label_Zoom in either direction, THE label changes SHALL NOT introduce blank frames, flicker, or any interruption of the seamless Transition required by Requirement 5.
+10. WHILE the zoom level is at or above the Detail_Label_Zoom, THE Map SHALL display the base style's regular detailed labels, including all remaining city, town, road, water-body, and local or multilingual name labels, and SHALL NOT display continent labels. THE detailed labels SHALL fade in over 0.5 zoom levels starting at the Detail_Label_Zoom; a detailed label layer whose own minimum zoom is higher SHALL keep that minimum zoom and fade in from there.
+11. WHEN the zoom level crosses the Continent_Label_Zoom, the Zoom_Threshold, the Detail_Label_Zoom, or any other Label_Hierarchy boundary in either direction, THE label changes SHALL NOT introduce blank frames, flicker, or any interruption of the seamless Transition required by Requirement 5. THE Map SHALL show no detailed labels during the Projection_Transition, because the detailed labels start only when the map is flat.
 12. IF the browser or device cannot initialise WebGL2, THEN THE Application SHALL display a clear English message, in place of the map, explaining that the map cannot be displayed and suggesting an up-to-date browser or turning on hardware acceleration, and SHALL NOT show a blank or frozen screen.
+13. WHILE the zoom level is at or above the Zoom_Threshold and below the Detail_Label_Zoom, THE Map SHALL display the Label_Hierarchy bands in this order: from the Zoom_Threshold to zoom 5, continent names fade out while English country names fade in, with one English name per country and larger countries (rank 1) starting at zoom 3, rank 2 at zoom 4 and rank 3 and above at zoom 5; from zoom 5 to 6, country names, capitals, and cities of City_Rank 3 or better; from zoom 6 to the Detail_Label_Zoom, additionally cities of City_Rank 4 to 6. Each city tier SHALL fade in over 0.5 zoom levels from its start zoom, and labels SHALL be ordered by rank with collisions resolved by the map renderer.
+14. WHILE a continent name is shown, THE Map SHALL fade that name out as its anchor approaches the visible edge of the Globe: fully visible within 50 degrees of great-circle distance from the view centre and invisible at 70 degrees. THE Map SHALL update this fade at most once per animation frame while the view moves. THE continent label anchors SHALL sit near the geographic centre of each continent, with the Europe anchor over the Baltic Sea so that the name does not cover the country name Poland.
 
 ### Requirement 7: 2D Map Navigation Controls
 
@@ -166,10 +174,10 @@ The following notes record verified findings from pre-design research. They info
 MapLibre GL JS 5.0 (released January 2025) introduced a native globe projection, which MapLibre GL JS 6.x keeps. The project uses 6.18.0. Key verified properties:
 
 - Renders the same vector tile data as the Mercator map — no separate Three.js scene or second canvas is required.
-- The projection transitions automatically and smoothly from globe to Mercator around zoom level 12 via a shader-driven `globeness` parameter. This transition is designed to be imperceptible and matches the seamless requirement in Requirement 5.
+- The projection transitions smoothly from globe to Mercator via a shader-driven `globeness` parameter. The default range is around zoom 10 to 12; the approved design overrides it with an `interpolate` expression over zoom 5 to 7 (revised after the Checkpoint 3 map review). This transition is designed to be imperceptible and matches the seamless requirement in Requirement 5.
 - Globe rotation, panning, and zoom gestures are natively supported and behave intuitively.
 - Custom background layers (underwater environment, particles, fish silhouettes) must be added as custom MapLibre layers or as separate DOM/canvas elements composited behind the MapLibre canvas.
-- The automatic globe-to-Mercator transition zoom level (~12) is an internal default; the design phase must confirm whether it can be adjusted and how to coordinate it with the Sidebar panel animations in Requirement 5.
+- The default globe-to-Mercator transition zoom level (~10 to 12) can be adjusted through the style's projection expression; the design coordinates it with the Sidebar panel animations in Requirement 5 (panels at zoom 3, projection blend at zoom 5 to 7).
 
 **Implication for OQ-04:** The preferred architecture is a single MapLibre GL JS instance using globe projection, eliminating the need to composite separate Three.js and MapLibre canvases. A separate Three.js globe remains a fallback only if concrete limitations are identified during the design phase.
 
@@ -188,7 +196,7 @@ Verified directly against [openfreemap.org](https://openfreemap.org) and its [Te
 
 ## Open Questions
 
-These three technical questions were resolved in the approved technical design (design.md): OQ-04 uses a single MapLibre GL JS instance with native globe projection; OQ-05 uses OpenFreeMap tiles with a customised Liberty style; OQ-08 sets the Zoom_Threshold to zoom 5 and the projection transition to zoom 9–11. The table is kept for traceability.
+These three technical questions were resolved in the approved technical design (design.md): OQ-04 uses a single MapLibre GL JS instance with native globe projection; OQ-05 uses OpenFreeMap tiles with a customised Liberty style; OQ-08 originally set the Zoom_Threshold to zoom 5 and the projection transition to zoom 9–11; after the Checkpoint 3 map review (owner-approved) these are zoom 3 and zoom 5–7. The table is kept for traceability.
 
 | ID | Question | Affects | Owner |
 |----|----------|---------|-------|
