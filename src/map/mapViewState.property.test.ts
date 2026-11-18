@@ -69,5 +69,6 @@ describe('Property 1: mapView state matches zoom threshold', () => {
       }),
       { numRuns: 50 },
     )
-  })
+    // 50 React mounts can exceed the 5 s default when the whole suite runs in parallel.
+  }, 30_000)
 })

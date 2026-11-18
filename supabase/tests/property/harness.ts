@@ -29,8 +29,8 @@ export async function withRollback<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return result as T
 }
 
-export async function createUser(tx: Tx, email: string, confirmed = true): Promise<string> {
-  const [row] = await tx`select tests.create_user(${email}, ${confirmed}) as id`
+export async function createUser(tx: Tx, email: string, confirmed = true, username: string | null = null): Promise<string> {
+  const [row] = await tx`select tests.create_user(${email}, ${confirmed}, ${username}) as id`
   return row.id as string
 }
 

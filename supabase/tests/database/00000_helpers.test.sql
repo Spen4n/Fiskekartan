@@ -6,7 +6,10 @@ create schema if not exists tests;
 grant usage on schema tests to anon, authenticated;
 
 -- Creates an auth user. Confirmed by default; pass false for an unverified account.
-create or replace function tests.create_user(p_email text, p_confirmed boolean default true, p_meta jsonb default '{}')
+drop function if exists tests.create_user(text, boolean, jsonb);
+-- Creates an auth user; the sign-up trigger creates the profile. A username is
+-- generated unless p_username is given.
+create or replace function tests.create_user(p_email text, p_confirmed boolean default true, p_username text default null)
 returns uuid
 language plpgsql
 security definer
@@ -14,13 +17,14 @@ set search_path = ''
 as $$
 declare
   v_id uuid := gen_random_uuid();
+  v_name text := coalesce(p_username, 'u_' || substr(md5(p_email || clock_timestamp()::text), 1, 16));
 begin
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
                           raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', p_email,
           extensions.crypt('test-password', extensions.gen_salt('bf')),
           case when p_confirmed then now() end,
-          '{"provider":"email","providers":["email"]}', p_meta, now(), now());
+          '{"provider":"email","providers":["email"]}', jsonb_build_object('username', v_name), now(), now());
   return v_id;
 end
 $$;

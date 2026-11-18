@@ -89,57 +89,57 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 1.x, 2.x, 3.9, 3.11, 3.12_
 
-- [ ] 4. Step B: accounts, profiles, design validation and permissions
-  - [ ] 4.1 Create the pin design TypeScript module
+- [x] 4. Step B: accounts, profiles, design validation and permissions
+  - [x] 4.1 Create the pin design TypeScript module
     - Create `src/pin-design/` with `types.ts`, `validatePinDesign(value: unknown)`, `palettes/v1.ts` (48 colours in Baseline 3.15 order), `defaults.ts` ("Flötet": cone M colour 0 rotX 180; sphere M colour 9; cylinder S colour 15; every `gapAbove` 0)
     - Create shared fixtures `src/pin-design/fixtures/valid/*.json` and `invalid/*.json` covering every rule (unknown key, `rotZ`, position field, 0 and 4 shapes, bad shape, colour, size, rotation, gap, version)
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.8, 8.3_
-  - [ ] 4.2 Write the property test for design validation
+  - [x] 4.2 Write the property test for design validation
     - **Property 1: Pin design validation accepts exactly valid designs**
     - fast-check generates valid designs and single invalid mutations
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4**
-  - [ ] 4.3 Write the property test for the TypeScript round trip
+  - [x] 4.3 Write the property test for the TypeScript round trip
     - **Property 3: Pin design round trip (serialise and parse)**
     - **Validates: Requirements 6.11**
-  - [ ] 4.4 Write the palette and default unit tests
+  - [x] 4.4 Write the palette and default unit tests
     - Snapshot or checksum test that fails when palette v1 content or order changes
     - Unit test that "Flötet" validates and has `gapAbove` 0 on all three shapes
     - _Requirements: 6.8, 6.9, 6.10, 8.3_
-  - [ ] 4.5 Write the accounts migration
+  - [x] 4.5 Write the accounts migration
     - Create `profiles` (no `avatar_path`, unique index on `lower(username)`), `user_settings` (`default_pin_visibility`, `map_style` original/classic, `background_theme` lake/deep_sea), `user_pin_designs`, `pin_design_defaults` (one active row)
     - Create `public.is_valid_pin_design(jsonb)` as an immutable SQL function with the exact key-set rules; add CHECK constraints on both design tables
     - Seed default version 1 "Flötet" with `is_active = true`
     - Enable RLS: own-row `SELECT`/`UPDATE` for `authenticated` only; no table privileges for `anon` or other users on the three tables
     - _Requirements: 3.2, 3.3, 3.4, 4.11, 5.1, 5.2, 5.4, 5.8, 6.5, 6.7, 8.2, 8.3, 8.12_
-  - [ ] 4.6 Implement the sign-up trigger and Auth behaviour
+  - [x] 4.6 Implement the sign-up trigger and Auth behaviour
     - Create `private.handle_new_user` (SECURITY DEFINER): read the username from `raw_user_meta_data`, insert `profiles` and `user_settings`, copy the active default design into `user_pin_designs` in one transaction; an invalid or duplicate username aborts the registration
     - Confirm email verification and password reset are enabled in config; add an example test of the config
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.10, 8.1_
-  - [ ] 4.7 Write the TypeScript and SQL agreement test
+  - [x] 4.7 Write the TypeScript and SQL agreement test
     - **Property 2: TypeScript and SQL validators agree**
     - Run the shared fixtures through `validatePinDesign` and `is_valid_pin_design` (pgTAP and Vitest); fast-check compares both on generated and arbitrary JSON; rejected values cannot be written to `user_pin_designs` or `pin_design_defaults`
     - **Validates: Requirements 6.5, 6.6, 6.7**
-  - [ ] 4.8 Write the database round-trip property test
+  - [x] 4.8 Write the database round-trip property test
     - **Property 3: Pin design round trip (store and read back)**
     - **Validates: Requirements 6.11**
-  - [ ] 4.9 Implement `change_username` with tests
+  - [x] 4.9 Implement `change_username` with tests
     - RPC with the 30-day rule, validation and `username_changed_at`; error codes `username_taken`, `username_change_too_soon`, `invalid_username`; grant to `authenticated` only
     - **Property 5: Username validation and case-insensitive uniqueness** (registration and change)
     - **Property 6: Username change limit**
     - **Validates: Requirements 3.2, 3.3, 4.4, 4.5, 4.6**
     - _Requirements: 3.2, 3.3, 4.4, 4.5, 4.6_
-  - [ ] 4.10 Implement `get_public_profile`
+  - [x] 4.10 Implement `get_public_profile`
     - Exact, case-insensitive username key; returns only `username` and `design_data`; only for confirmed accounts without `deletion_requested_at`; works for users without public pins; identical empty result for unknown, unconfirmed, deletion-requested and malformed names; granted to `anon` and `authenticated`
     - No view, no pattern, prefix or paging over accounts (D-34)
     - _Requirements: 4.7, 4.9, 4.10, 4.12, 8.9, 8.10, 8.11_
-  - [ ] 4.11 Write the profile privacy and enumeration tests
+  - [x] 4.11 Write the profile privacy and enumeration tests
     - **Property 35: Profile read exposes only permitted fields and no account list** (the `get_public_profile` part; the pin-based functions are added in task 6.9)
     - As `anon` and as another user, direct `select` on `profiles`, `user_settings`, `user_pin_designs` fails; a user without public pins returns exactly username and design; no email, settings or private data is reachable; a catalogue test asserts no allow-listed function lists accounts
     - **Validates: Requirements 4.7, 4.9, 4.10, 8.9, 8.10, 8.11, 8.12, 29.18, 29.19**
-  - [ ] 4.12 Write the authentication flow tests
+  - [x] 4.12 Write the authentication flow tests
     - An unverified account is treated like a Guest (no session, and `assert_user` second layer); no function changes the registered email; email is never exposed publicly
     - _Requirements: 3.6, 3.8, 3.9, 29.7_
-  - [ ] 4.13 Write the privilege and RLS matrix tests for step B tables
+  - [x] 4.13 Write the privilege and RLS matrix tests for step B tables
     - pgTAP matrix for `anon`, owner, other user, Admin `aal1`, Admin `aal2` on `profiles`, `user_settings`, `user_pin_designs`, `pin_design_defaults`, `admin_users`; extend the meta-test allow-list with the step B functions
     - _Requirements: 2.8, 2.9, 2.10, 2.11, 2.12, 2.17, 5.8, 29.7, 29.8_
 
@@ -499,7 +499,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
 
 - [ ] 26. Step H: frontend
   - [ ] 26.1 Create the Supabase client and the authentication UI
-    - `src/supabase/` typed client (mockable); `src/auth/` registration (email, password, username), login, verification notice, password reset, re-authentication dialog; no email-change UI
+    - `src/supabase/` typed client (mockable); `src/auth/` registration (email, password, username sent as `options.data.username` in `supabase.auth.signUp`, required by the sign-up trigger; see `supabase/docs/local-testing.md`), login, verification notice, password reset, re-authentication dialog; no email-change UI
     - _Requirements: 3.1, 3.6, 3.7, 3.9, 29.10_
   - [ ] 26.2 Implement flat map mode detection and the pin layer controller
     - `src/pins/layer/flatMapMode.ts` with `isFlatMapMode(zoom)` and `useFlatMapMode(map)` reading `PROJECTION_TRANSITION_END` from `src/config/mapConstants.ts` (no literal zoom number); controller requests representatives only in Flat_Map_Mode, aborts in-flight requests and discards late responses through a generation counter, calls `renderer.setEnabled`; attach through `MapContext` without changing `MapLibreContainer`

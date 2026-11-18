@@ -25,7 +25,7 @@ describe('email change blocking', () => {
     const email = `pv9-${Date.now()}@example.test`
     const password = 'Pv9-test-password-1'
     try {
-      const signup = await fetch(`${api}/auth/v1/signup`, { method: 'POST', headers, body: JSON.stringify({ email, password }) })
+      const signup = await fetch(`${api}/auth/v1/signup`, { method: 'POST', headers, body: JSON.stringify({ email, password, data: { username: `pv9_${Date.now() % 1e9}` } }) })
       expect(signup.status).toBe(200)
       await sql`update auth.users set email_confirmed_at = now() where email = ${email}`
       const login = await fetch(`${api}/auth/v1/token?grant_type=password`, { method: 'POST', headers, body: JSON.stringify({ email, password }) })

@@ -14,6 +14,16 @@ create table if not exists tests.table_grant_allowlist (
 truncate tests.function_allowlist, tests.table_grant_allowlist;
 
 -- Step A: no function or table is exposed to anon or authenticated yet.
+-- Step B
+insert into tests.function_allowlist values
+  ('authenticated', 'is_valid_pin_design(jsonb)'),
+  ('authenticated', 'change_username(text)'),
+  ('anon', 'get_public_profile(text)'),
+  ('authenticated', 'get_public_profile(text)');
+insert into tests.table_grant_allowlist values
+  ('authenticated', 'public.profiles', 'SELECT'),
+  ('authenticated', 'public.user_settings', 'SELECT'),
+  ('authenticated', 'public.user_pin_designs', 'SELECT');
 -- insert into tests.function_allowlist values ('anon', 'public.example(text)');
 -- insert into tests.table_grant_allowlist values ('authenticated', 'public.example', 'SELECT');
 
