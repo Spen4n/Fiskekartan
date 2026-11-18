@@ -1,0 +1,87 @@
+-- Test helpers for pgTAP and the database property tests (task 2.4).
+-- Committed on purpose (no rollback) so later test files can use them.
+-- Local test database only; never part of supabase/migrations.
+create extension if not exists pgtap with schema extensions;
+create schema if not exists tests;
+grant usage on schema tests to anon, authenticated;
+
+-- Creates an auth user. Confirmed by default; pass false for an unverified account.
+create or replace function tests.create_user(p_email text, p_confirmed boolean default true, p_meta jsonb default '{}')
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid := gen_random_uuid();
+begin
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+                          raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', p_email,
+          extensions.crypt('test-password', extensions.gen_salt('bf')),
+          case when p_confirmed then now() end,
+          '{"provider":"email","providers":["email"]}', p_meta, now(), now());
+  return v_id;
+end
+$$;
+
+-- Grants admin rights the way the project owner does (SQL, not the API).
+create or replace function tests.make_admin(p_uid uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$ insert into public.admin_users (user_id, granted_by) values (p_uid, 'pgtap') $$;
+
+-- Sets JWT claims for the current transaction without changing the role.
+create or replace function tests.set_claims(p_uid uuid, p_aal text default 'aal1', p_role text default 'authenticated')
+returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', p_uid, 'role', p_role, 'aal', p_aal)::text, true);
+  perform set_config('request.jwt.claim.sub', coalesce(p_uid::text, ''), true);
+end
+$$;
+
+-- Acts as a signed-in user (role authenticated) for the rest of the transaction.
+create or replace function tests.authenticate_as(p_uid uuid, p_aal text default 'aal1')
+returns void
+language plpgsql
+as $$
+begin
+  perform tests.set_claims(p_uid, p_aal);
+  execute 'set local role authenticated';
+end
+$$;
+
+-- Acts as a Guest (role anon, no user).
+create or replace function tests.as_anon()
+returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  execute 'set local role anon';
+end
+$$;
+
+-- Back to the test owner role with no claims.
+create or replace function tests.clear_auth()
+returns void
+language plpgsql
+as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+end
+$$;
+
+grant execute on all functions in schema tests to anon, authenticated;
+
+select plan(1);
+select pass('test helpers installed');
+select * from finish();

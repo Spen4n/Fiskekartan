@@ -8,7 +8,13 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest --run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db:start": "supabase start -x vector,logflare",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "test:db": "vitest --run --config vitest.db.config.ts",
+    "test:db:pgtap": "supabase test db",
+    "check:secrets": "node scripts/check-secrets.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^6.18.0",
@@ -26,6 +32,8 @@
     "fast-check": "^4.10.2",
     "jsdom": "^31.0.1",
     "oxlint": "^1.90.0",
+    "postgres": "^4.1.1",
+    "supabase": "^3.2.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"

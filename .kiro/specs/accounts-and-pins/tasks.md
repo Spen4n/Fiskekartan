@@ -36,46 +36,46 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
 
 ## Tasks
 
-- [ ] 1. Gate: owner approval to install the local Supabase toolchain
+- [x] 1. Gate: owner approval to install the local Supabase toolchain
   - STOP. Ask the owner to approve (a) installing Docker Desktop under free licence terms for a personal project (D-5), (b) installing the Supabase CLI as an npm dev dependency, and (c) running local migrations against the local stack
   - Do not install anything, create `supabase/` or run any migration until the owner approves
   - _Requirements: 1.7, 1.8_
 
-- [ ] 2. Step A: database and Supabase foundation
-  - [ ] 2.1 Install the Supabase CLI and initialise the local project
+- [x] 2. Step A: database and Supabase foundation
+  - [x] 2.1 Install the Supabase CLI and initialise the local project
     - Run `npm install -D supabase`; add npm scripts for `supabase start`, `stop`, `db reset`, `test db`
     - Run `supabase init` to create `supabase/`; keep a single `supabase/migrations/` folder for the local stack and any later cloud project (D-1)
     - Configure `supabase/config.toml`: email confirmations enabled, password reset by email, no paid services, no Storage image transformation
     - _Requirements: 1.1, 1.3, 1.6, 3.6, 3.7_
-  - [ ] 2.2 Set up secret handling
+  - [x] 2.2 Set up secret handling
     - Create `.env.example` with names only (`SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET`, `REPORT_IP_SALT`, `TURNSTILE_SITE_KEY`) and no values
     - Ensure `.gitignore` covers `.env`, `.env.*` (except `.env.example`) and `supabase/.temp`, `supabase/.branches`
     - Add a repository check script that fails if a Git-tracked file contains a service-role-key pattern or a Turnstile secret; document where Edge Function secrets are set
     - _Requirements: 1.4, 1.5, 1.2_
-  - [ ] 2.3 Write the foundation migration
+  - [x] 2.3 Write the foundation migration
     - Enable extensions (`postgis`, `unaccent`, `pgcrypto`, `pg_cron`, `pg_net`); create the `private` schema (not exposed through the API)
     - Revoke default table and function privileges from `PUBLIC`, `anon` and `authenticated`; document the explicit allow-list pattern (`REVOKE ... FROM public, anon, authenticated` then `GRANT` per function)
     - Create `admin_users` (no API grants, writes rejected), `private.assert_user()` and `private.assert_admin()` (admin row and `auth.jwt()->>'aal' = 'aal2'`), and the stable error code helper (SQLSTATE class `FK`, no internal details)
     - Apply the conventions: `text` + `CHECK` instead of enums, UUID keys, PostGIS geography, `timestamptz`
     - _Requirements: 2.1, 2.4, 2.5, 2.6, 2.7, 2.8, 2.12, 2.13, 2.17, 2.20, 24.1, 24.2, 24.3, 24.4_
-  - [ ] 2.4 Set up pgTAP and the test helpers
+  - [x] 2.4 Set up pgTAP and the test helpers
     - Enable pgTAP; create `supabase/tests/` with helpers to create simulated users and to act as `anon`, a user, another user, a recipient, an Admin with `aal2` and an Admin with `aal1`
     - Add the script `npm run test:db:pgtap` that runs `supabase test db`
     - _Requirements: 29.7_
-  - [ ] 2.5 Set up the database property-test harness
+  - [x] 2.5 Set up the database property-test harness
     - Create `npm run test:db` (Vitest project) that connects to the local stack, runs each fast-check iteration inside a transaction that is rolled back, and exposes helpers for role and JWT claim simulation
     - Add a harness smoke test that proves rollback isolation
     - _Requirements: 29.9_
-  - [ ] 2.6 Write pgTAP tests for the foundation
+  - [x] 2.6 Write pgTAP tests for the foundation
     - Test `assert_user` (null `auth.uid()` rejected), `assert_admin` for `anon`, a normal user, an Admin with `aal1` and an Admin with `aal2`
     - Test that `admin_users` writes through the API are rejected and that default privileges are revoked
     - _Requirements: 2.1, 2.4, 2.17, 24.3, 24.4_
-  - [ ] 2.7 Write the security meta-tests
+  - [x] 2.7 Write the security meta-tests
     - Every SECURITY DEFINER function has `search_path` set to the empty string; function privileges for `anon` and `authenticated` equal the allow-list exactly (initially empty plus `service_role`-only functions as they appear)
     - RLS is enabled on every `public` table; no `public` view or materialized view is readable by `anon` or `authenticated` unless `security_invoker` is set, and none reads `profiles`, `user_settings`, `user_pin_designs` or `auth.users`
     - Structure the allow-list file so later steps only add entries; the `favorite_count` consistency check is added in step D
     - _Requirements: 2.2, 2.3, 2.6, 2.8, 2.9, 2.10, 2.11, 29.8_
-  - [ ] 2.8 Verify email-change blocking for direct Auth API calls (PV-9, D-23)
+  - [x] 2.8 Verify email-change blocking for direct Auth API calls (PV-9, D-23)
     - Run the five candidate checks listed in design.md "Email Change Verification": direct `updateUser({ email })` with an authenticated session, Auth configuration options, Auth hooks, a database-level guard on the `auth` schema, and local versus cloud parity
     - Record the outcome in `supabase/docs/pv9-email-change.md`; do not pre-decide a solution
     - IF no mechanism can block the call, THEN report this to the owner and stop all work until the owner decides (Checkpoint 3 enforces the stop)
