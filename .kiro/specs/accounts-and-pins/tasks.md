@@ -504,7 +504,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - _Requirements: 26.8, 26.9, 26.10, 26.13, 26.14, 29.7_
 
 - [ ] 26. Step H: frontend
-  - [ ] 26.1 Create the Supabase client and the authentication UI
+  - [-] 26.1 Create the Supabase client and the authentication UI
     - `src/supabase/` typed client (mockable); `src/auth/` registration (email, password, username sent as `options.data.username` in `supabase.auth.signUp`, required by the sign-up trigger; see `supabase/docs/local-testing.md`), login, verification notice, password reset, re-authentication dialog; no email-change UI
     - _Requirements: 3.1, 3.6, 3.7, 3.9, 29.10_
   - [ ] 26.2 Implement flat map mode detection and the pin layer controller

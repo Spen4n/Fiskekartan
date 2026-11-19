@@ -1,4 +1,5 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
+import { AuthProvider } from './auth'
 import BackgroundScene from './components/BackgroundScene'
 import MainMenuOverlay from './components/MainMenuOverlay'
 import MapLibreContainer from './components/MapLibreContainer'
@@ -9,7 +10,7 @@ function App() {
   // The underwater scene belongs to the globe/main menu; it hides in Map_View.
   const [mapView, setMapView] = useState(false)
   return (
-    <>
+    <AuthProvider>
       {/* reducedMotion is wired to the real preference in task 11.1 */}
       <BackgroundScene reducedMotion={false} hidden={mapView} />
       <MapLibreContainer
@@ -21,8 +22,9 @@ function App() {
       >
         <MainMenuOverlay />
       </MapLibreContainer>
-    </>
+    </AuthProvider>
   )
 }
 
 export default App
+
