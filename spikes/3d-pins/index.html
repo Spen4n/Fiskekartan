@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S1 spike: 20 real 3D pins</title>
+  <style>
+    html, body, #map { margin: 0; height: 100%; background: #0b1d26; }
+    #panel { position: fixed; top: 8px; left: 8px; z-index: 10; max-width: 420px; max-height: 80vh; overflow: auto;
+             font: 12px/1.35 monospace; color: #e8dfc8; background: rgba(10, 30, 40, 0.85); padding: 8px; border-radius: 6px; }
+    #panel a { color: #8fe0cf; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="panel">
+    <div>S1 spike, mode: <b id="mode"></b> |
+      <a href="?mode=A">A</a> <a href="?mode=B">B</a> <a href="?mode=none">none</a></div>
+    <button id="run">Run all scenarios</button>
+    <pre id="out">Not run yet. Pins appear from zoom 7.</pre>
+  </div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

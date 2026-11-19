@@ -266,34 +266,34 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 9.x, 10.x, 11.x, 12.x, 13.x, 14.x, 15.x, 16.x_
 
-- [ ] 13. Gate: owner permission to install Three.js and start S1
+- [x] 13. Gate: owner permission to install Three.js and start S1
   - STOP. Ask the owner for explicit permission to install Three.js for spike S1 (D-30, Requirement 28.14); S1 may then run in parallel with step C
   - Do not run `npm install three` before approval
   - _Requirements: 27.14, 28.14_
 
-- [ ] 14. Spike S1: 20 real 3D pins (isolated in `spikes/3d-pins/`)
-  - [ ] 14.1 Scaffold the spike and install Three.js
+- [x] 14. Spike S1: 20 real 3D pins (isolated in `spikes/3d-pins/`)
+  - [x] 14.1 Scaffold the spike and install Three.js
     - Create `spikes/3d-pins/` with synthetic data (20 pins, at most 9 shared geometries, at most 48 materials) that is never shipped and never imported by `src/`
     - Install Three.js only after task 13 was approved; attach to the existing MapLibre 6 map setup without modifying `world-map-foundation` code
     - _Requirements: 28.1, 28.3, 28.4, 28.14_
-  - [ ] 14.2 Implement approach A: MapLibre custom layer with Three.js in the shared WebGL context
+  - [x] 14.2 Implement approach A: MapLibre custom layer with Three.js in the shared WebGL context
     - Investigate the MapLibre v6 replacement for `map.transform` in custom layers (PV-4)
     - _Requirements: 28.2, 27.5_
-  - [ ] 14.3 Implement approach B: separate Three.js canvas overlay positioned with `map.project()`
+  - [x] 14.3 Implement approach B: separate Three.js canvas overlay positioned with `map.project()`
     - _Requirements: 28.2, 27.5_
-  - [ ] 14.4 Build the measurement harness
+  - [x] 14.4 Build the measurement harness
     - In-page FPS counter, frame-time and draw-call capture, memory measurement, Chrome DevTools trace instructions, 4x CPU throttling, real-phone run instructions
     - Scenarios: idle, continuous panning, zooming across zoom levels within flat map mode, fast zoom reversals, tilt 0 to 60 degrees (spike only), rotation, placement error (target at most 1 px)
     - _Requirements: 28.5, 28.6, 28.7_
-  - [ ] 14.5 Verify hide and show around zoom 7 and the mercator check (PV-10)
+  - [x] 14.5 Verify hide and show around zoom 7 and the mercator check (PV-10)
     - Crossing `PROJECTION_TRANSITION_END` in both directions including fast reversals between 6.9 and 7.1: no pin drawn at zoom below 7, projection fully mercator at zoom 7 with no frame lag, pins appear only after the transition and disappear on the same event, no flicker; no back-of-globe check
     - Check whether MapLibre 6 exposes projection data to custom layers (PV-4)
     - _Requirements: 28.5, 27.6, 27.7, 27.8, 27.9, 27.10, 27.15_
-  - [ ] 14.6 Write the S1 report
+  - [x] 14.6 Write the S1 report
     - Create `spikes/3d-pins/REPORT.md`: FPS, frame times, draw calls and memory for approach A and approach B, the PV-4 and PV-10 results and a recommendation; do not decide for the owner
     - _Requirements: 28.8, 27.4, 27.5_
 
-- [ ] 15. Gate: S1 results, STOP for owner decision
+- [x] 15. Gate: S1 results, STOP for owner decision (decided: approach B, overlay canvas; see spikes/3d-pins/REPORT.md)
   - Present the S1 report. The owner decides the production rendering approach
   - Pre-rendered icons are not introduced without explicit owner approval (D-30, Requirement 27.4); if a verification result would require an architecture or requirement change, report it and stop
   - _Requirements: 27.4, 28.15_
@@ -367,7 +367,9 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - **Property 30: Flame level mapping**
     - **Validates: Requirements 26.2, 26.3**
   - [ ] 19.4 Implement the shared Pin_Renderer
-    - Implement the `PinRenderer` interface from design.md using the approach the owner chose after S1; `setPins`, `setEnabled`, `invalidate`, `renderPreview`, `dispose`; padlock for private pins and flames; redraw on demand only, no continuous loop; renderer failure falls back to a map without 3D pins
+    - Implement the `PinRenderer` interface from design.md with approach B (separate Three.js canvas above MapLibre, owner decision after S1); `setPins`, `setEnabled`, `invalidate`, `renderPreview`, `dispose`; padlock for private pins and flames; redraw on demand only, no continuous loop; renderer failure falls back to a map without 3D pins
+    - Approach B requirements: clicks and taps on 3D pins work (own hit testing); the canvas never blocks panning or zooming (`pointer-events: none`, input handled through the map); positions stay in sync with the map (`map.project()` in the `render` event); resizes, device pixel ratio and mobile layouts are handled; at most 20 visible pins; pins only at `zoom >= PROJECTION_TRANSITION_END` (7)
+    - The S1 pin appearance is a test design only; follow-up: single long frames during fast zoom reversals with a cold tile cache (no map optimisation now)
     - Install nothing new beyond the Three.js already approved
     - _Requirements: 27.1, 27.2, 27.5, 27.11, 27.12, 27.13, 8.7, 8.8, 7.9_
   - [ ] 19.5 Implement the Pin Creator v1 editor
