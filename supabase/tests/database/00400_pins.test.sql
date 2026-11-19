@@ -8,14 +8,11 @@ select tests.create_user('other@example.test', true, 'other_user') as x \gset
 select tests.create_user('new@example.test', false, 'unverified') as unv \gset
 
 -- Species fixtures (draft species hidden).
+-- The seed provides approved species; add one draft species for the hidden-draft checks.
 insert into public.species (slug, scientific_name, name_sv, name_en, status) values
-  ('abborre', 'Perca fluviatilis', 'Abborre', 'European perch', 'approved'),
-  ('gadda', 'Esox lucius', 'Gädda', 'Northern pike', 'approved'),
-  ('roding', 'Salvelinus alpinus', 'Röding', 'Arctic char', 'approved'),
   ('testart', 'Testus draftus', 'Testart', 'Draft fish', 'draft');
 insert into public.species_aliases (species_id, lang, alias)
-  select species_id, 'sv', name_sv from public.species union all
-  select species_id, 'en', name_en from public.species;
+  select species_id, 'sv', name_sv from public.species where slug = 'testart';
 select species_id as perch from public.species where slug = 'abborre' \gset
 select species_id as pike from public.species where slug = 'gadda' \gset
 select species_id as char from public.species where slug = 'roding' \gset
@@ -96,11 +93,11 @@ select tests.as_anon();
 select is((select array_agg(slug) from public.search_species('abb')), array['abborre'], '"abb" suggests Abborre');
 select is((select array_agg(slug) from public.search_species('GÄD')), array['gadda'], 'search is case-insensitive');
 select is((select array_agg(slug) from public.search_species('gadd')), array['gadda'], 'search is accent-insensitive');
-select is((select array_agg(slug) from public.search_species('north')), array['gadda'], 'English names are aliases');
+select is((select array_agg(slug) from public.search_species('northern')), array['gadda'], 'English names are aliases');
 select is_empty($$select * from public.search_species('test')$$, 'draft species are not found');
 select is_empty($$select * from public.search_species('%')$$, 'wildcards are literal');
 select is_empty($$select * from public.search_species('')$$, 'an empty query returns nothing');
-select is((select count(*)::int from public.species), 3, 'anon reads approved species only');
+select is((select count(*)::int from public.species), 27, 'anon reads approved species only (the 27 seeded)');
 select throws_ok($$insert into public.species (slug, scientific_name, name_sv, name_en) values ('x', 'X x', 'X', 'X')$$, '42501', null, 'species cannot be written through the API');
 select tests.clear_auth();
 

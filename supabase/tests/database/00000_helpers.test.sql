@@ -84,6 +84,43 @@ begin
 end
 $$;
 
+-- Adds an already processed (active) image to a pin, as the upload pipeline
+-- of step E would. Runs as the test owner, bypassing RLS.
+create or replace function tests.add_active_image(p_pin_id uuid, p_uploader uuid, p_sort_order int default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid := gen_random_uuid();
+  v_order int := coalesce(p_sort_order, (select coalesce(max(s.sort_order) + 1, 0) from public.pin_images s where s.pin_id = p_pin_id));
+begin
+  insert into public.images (image_id, uploader_id, uploaded_to_pin_id, storage_path, status, upload_window_ends_at)
+  values (v_id, p_uploader, p_pin_id, v_id::text || '/' || gen_random_uuid()::text || '.webp', 'active', now());
+  insert into public.pin_images (pin_id, image_id, sort_order, slot_state) values (p_pin_id, v_id, v_order, 'active');
+  return v_id;
+end
+$$;
+
+-- Adds a pending image with a reserved slot (an upload in progress).
+create or replace function tests.add_pending_image(p_pin_id uuid, p_uploader uuid, p_sort_order int default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid := gen_random_uuid();
+  v_order int := coalesce(p_sort_order, (select coalesce(max(s.sort_order) + 1, 0) from public.pin_images s where s.pin_id = p_pin_id));
+begin
+  insert into public.images (image_id, uploader_id, uploaded_to_pin_id, raw_path, status, upload_window_ends_at)
+  values (v_id, p_uploader, p_pin_id, p_uploader::text || '/' || v_id::text, 'pending', now() + interval '2 hours');
+  insert into public.pin_images (pin_id, image_id, sort_order, slot_state) values (p_pin_id, v_id, v_order, 'reserved');
+  return v_id;
+end
+$$;
+
 grant execute on all functions in schema tests to anon, authenticated;
 
 select plan(1);

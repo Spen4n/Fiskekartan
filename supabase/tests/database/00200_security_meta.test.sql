@@ -1,7 +1,7 @@
 -- Security meta-tests (task 2.7). They stay valid as later steps add objects:
 -- extend tests.function_allowlist / tests.table_grant_allowlist in 00001_allowlist.test.sql.
 begin;
-select plan(7);
+select plan(8);
 
 -- Every SECURITY DEFINER function in public/private pins search_path to ''.
 select is_empty($$
@@ -58,6 +58,12 @@ $$, 'no public view reads profiles, user_settings, user_pin_designs or auth.user
 -- The private schema is not exposed to API roles.
 select ok(not has_schema_privilege('anon', 'private', 'usage') and not has_schema_privilege('authenticated', 'private', 'usage'),
   'private schema is not usable by anon or authenticated');
+
+-- favorite_count equals the real number of favourite copies (Property 16 meta-test).
+select is_empty($$
+  select r.pin_id from public.pin_registry r
+   where r.favorite_count <> (select count(*) from public.pins c where c.pin_type = 'favorite' and c.original_pin_id = r.pin_id)
+$$, 'favorite_count equals the real count for every pin');
 
 select * from finish();
 rollback;

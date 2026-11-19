@@ -116,6 +116,8 @@ describe('step C database properties', () => {
     await fc.assert(
       fc.asyncProperty(prefixArb, async (prefix) => {
         await withRollback(async (tx) => {
+          // Replace the seed with a known set inside the rolled-back transaction.
+          await tx`delete from public.species`
           for (const s of species) {
             const [{ species_id }] = await tx`insert into public.species (slug, scientific_name, name_sv, name_en, status)
               values (${s.slug}, ${'Sci ' + s.slug}, ${s.sv}, ${s.en}, ${s.status}) returning species_id`

@@ -213,36 +213,36 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - Do not create the seed migration or import anything
     - _Requirements: 12.9, 12.10, 12.12, 12.13_
 
-- [ ] 9. Gate: owner approval of the species list
+- [x] 9. Gate: owner approval of the species list
   - STOP. Present the 20 to 30 species with scientific names, sources and licences to the owner (D-8, D-26)
   - Do not import the seed until the owner approves the list, or approves a corrected list
   - _Requirements: 12.11_
 
-- [ ] 10. Import the approved species seed
-  - [ ] 10.1 Write the species seed migration
+- [x] 10. Import the approved species seed
+  - [x] 10.1 Write the species seed migration
     - Insert only the owner-approved species and aliases (official names also stored as aliases); status `approved`
     - _Requirements: 12.4, 12.9, 12.10_
-  - [ ] 10.2 Write the seed tests
+  - [x] 10.2 Write the seed tests
     - Example tests: seeded count is 20 to 30, every species has aliases, searching for "abb" finds Abborre, every scientific name is unique
     - _Requirements: 12.3, 12.4, 12.9_
 
-- [ ] 11. Step D: images schema, favourite copies and self-favourites
-  - [ ] 11.1 Write the images migration
+- [x] 11. Step D: images schema, favourite copies and self-favourites
+  - [x] 11.1 Write the images migration
     - Create `images`, `pin_images`, `storage_deletion_queue` as in design.md, including `images_forward_only` and `pin_images_rules` triggers, the one-open-job unique indexes and the `object_path` check; RLS and column privileges (owner sees own reserved slots only)
     - _Requirements: 17.14, 18.1, 18.2, 18.3, 18.7, 18.8, 18.9, 19.1, 19.2, 20.8_
-  - [ ] 11.2 Implement `private.retire_image`
+  - [x] 11.2 Implement `private.retire_image`
     - One retirement mechanism for reference removal, uploader, administrator, privacy and account deletion; lock the image `FOR UPDATE`; set `blocked` with reason, `unreferenced` or `failed`; enqueue `image_purge` with `ON CONFLICT DO NOTHING`; compute `final_pass_after`
     - _Requirements: 19.3, 19.4, 19.6, 19.8, 19.9, 19.10, 19.11, 19.13, 20.3, 20.8_
-  - [ ] 11.3 Implement `favorite_pin`
+  - [x] 11.3 Implement `favorite_pin`
     - Per-user lock, copy quota, reject own pin (`own_pin_use_toggle`), private, deleted, copy or non-normal pins; copy fields, species and design snapshot; copy only active slots of active images with `FOR SHARE` lock (`image_unavailable` otherwise); `favorite_count` via trigger
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.11, 12.7, 13.3, 13.4, 19.12_
-  - [ ] 11.4 Implement `toggle_own_favorite`
+  - [x] 11.4 Implement `toggle_own_favorite`
     - Flip `is_favorite` on own normal pins only; no copy, no quota, no `favorite_count` change; reject other users' pins and copies
     - _Requirements: 15.1, 15.2, 15.3, 15.5, 15.6, 15.7, 2.15_
-  - [ ] 11.5 Complete `delete_own_pin` for favourites and images
+  - [x] 11.5 Complete `delete_own_pin` for favourites and images
     - Handle removal of a Favorite_Copy, retire the pin's image references through `retire_image`, set registry `deleted_at`, keep `pin_registry` rows, keep Favorite_Copies when an original is made private or deleted; create no notification
     - _Requirements: 9.8, 14.10, 16.1, 16.6, 16.7, 18.6_
-  - [ ] 11.6 Write the favourite and lifecycle property tests
+  - [x] 11.6 Write the favourite and lifecycle property tests
     - **Property 7: Design propagation and snapshot stability**
     - **Property 12: Quotas are separate and count re-creations**
     - **Property 13: Edits, deletions and self-favourite toggles consume no quota** (favourite toggle part)
@@ -253,11 +253,11 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - **Property 20: Image lifecycle moves only forward**
     - **Property 22: Reference removal keeps shared files**
     - **Validates: Requirements 8.5, 8.6, 12.7, 13.4, 13.6, 13.7, 14.1, 14.2, 14.3, 14.6, 14.7, 14.9, 14.11, 14.13, 15.1, 15.2, 15.3, 15.5, 15.6, 15.7, 18.5, 18.6, 19.1, 19.2, 19.3, 19.4, 26.1, 29.8**
-  - [ ] 11.7 Write the step D concurrency tests
+  - [x] 11.7 Write the step D concurrency tests
     - Favouriting versus deleting the same original serialise; blocking an image versus favouriting a pin that references it never leaves a reference to the blocked image
     - **Property 21: Total removal leaves no references** (parallel part)
     - **Validates: Requirements 19.11, 19.12, 29.4, 29.6**
-  - [ ] 11.8 Write the deletion-outcome and permission pgTAP tests
+  - [x] 11.8 Write the deletion-outcome and permission pgTAP tests
     - Cover Baseline 3.4 scenarios: original private, voluntarily deleted, copy deleted, copy readable only by its owner, copy not reportable as a pin, `pin_registry` never deleted; extend the privilege matrix and allow-list for all step C and D tables and functions
     - _Requirements: 14.12, 14.13, 16.1, 16.6, 16.7, 2.8, 2.9, 2.10, 29.7, 29.8_
 

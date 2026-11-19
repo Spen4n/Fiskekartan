@@ -42,6 +42,13 @@ insert into tests.table_grant_allowlist values
   ('anon', 'public.restricted_zones', 'SELECT'), ('authenticated', 'public.restricted_zones', 'SELECT'),
   ('anon', 'public.species', 'SELECT'), ('authenticated', 'public.species', 'SELECT'),
   ('anon', 'public.species_aliases', 'SELECT'), ('authenticated', 'public.species_aliases', 'SELECT');
+-- Step D
+insert into tests.function_allowlist values
+  ('authenticated', 'favorite_pin(uuid)'),
+  ('authenticated', 'toggle_own_favorite(uuid)'),
+  ('anon', 'is_active_image(uuid)'), ('authenticated', 'is_active_image(uuid)');
+insert into tests.table_grant_allowlist values
+  ('anon', 'public.pin_images', 'SELECT'), ('authenticated', 'public.pin_images', 'SELECT');
 -- insert into tests.function_allowlist values ('anon', 'public.example(text)');
 -- insert into tests.table_grant_allowlist values ('authenticated', 'public.example', 'SELECT');
 
