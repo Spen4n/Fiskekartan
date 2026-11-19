@@ -299,17 +299,18 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - _Requirements: 27.4, 28.15_
 
 - [ ] 16. Spike E0: image processing (isolated)
-  - [ ] 16.1 Scaffold the E0 spike
+  - [x] 16.1 Scaffold the E0 spike
     - Create an isolated spike (for example `spikes/image-processing/`) with real JPEG, PNG, WebP and iPhone HEIC sample files and a local Edge Function that decodes, applies EXIF orientation, resizes to at most 2048 px and re-encodes to WebP without metadata
     - _Requirements: 28.9, 28.10, 17.5_
-  - [ ] 16.2 Verify limits and assumptions
+  - [x] 16.2 Verify limits and assumptions
     - Local Edge Function CPU, memory and bundle limits (PV-1); signed upload URL lifetime (PV-3); wall-clock limit shorter than the 10-minute processing lease; `upsert: false` prevents overwrites
     - _Requirements: 28.10, 28.11, 17.8_
-  - [ ] 16.3 Write the E0 report
+  - [ ] 16.3 Write the E0 report (draft in spikes/image-processing/REPORT.md; iPhone HEIC verification pending the owner's sample photos)
     - Create the report with results per format and per limit; if HEIC cannot be processed, list alternatives without changing any requirement
     - _Requirements: 28.12, 28.15_
 
-- [ ] 17. Gate: E0 results, STOP for owner decision
+- [x] 17. Gate: E0 results, STOP for owner decision
+  - Decided (D-39): client-side downscaling to at most 2048 px, HEIC decoded in the browser, server rejects larger or corrupt files. Task 16.3 stays open for the real iPhone HEIC verification (PV-1); PV-14 stays open for the final pixel limit and retry handling
   - Present the E0 report. If HEIC fails, report the problem and alternatives; the image requirements are not changed without owner approval (D-29, Requirement 28.12)
   - _Requirements: 28.12, 28.15_
 
@@ -321,9 +322,9 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - `request_upload` (owner check, lowest free slot 0 to 6, `image_limit_reached`), `claim_image_processing` (token, 10-minute lease, `processing_in_progress`), `activate_image`, `fail_image` limited to `service_role`
     - _Requirements: 17.1, 17.2, 17.3, 17.7, 17.9, 2.3, 2.9, 18.7, 18.9_
   - [ ] 18.3 Implement the `process-upload` Edge Function
-    - Verify JWT and uploader; magic-byte check; EXIF orientation; resize to 2048 px; WebP without EXIF or GPS; write to `pin-images/{image_id}/{token}.webp` with `upsert:false` only if at least 60 s of lease remain; activate; on failure call `fail_image`; schedule raw-file cleanup
-    - Apply the HEIC decision made at the E0 gate
-    - _Requirements: 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.11, 17.13, 20.12_
+    - Verify JWT and uploader; magic-byte check; read header dimensions before decoding; reject longest side > 2048 px (`image_too_large`) and corrupt input (`image_invalid`); no server downscaling; EXIF orientation if still present; WebP without EXIF or GPS; write to `pin-images/{image_id}/{token}.webp` with `upsert:false` only if at least 60 s of lease remain; activate; on failure call `fail_image`; schedule raw-file cleanup
+    - Blocked by the PV-14 owner decision (final pixel limit and retry handling); HEIC is decoded in the Web_Client (D-39)
+    - _Requirements: 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.11, 17.13, 17.18, 17.19, 17.20, 17.21, 17.22, 20.12_
   - [ ] 18.4 Implement the deletion queue worker
     - `claim_deletion_jobs` (`FOR UPDATE SKIP LOCKED`, `locked_until`), `finish_deletion_job`, `refuse_deletion_job`, the `storage-worker` Edge Function and `pg_cron` tick; job types `raw_cleanup`, `image_purge`, `artifact_cleanup` with the precondition table, idempotent deletes, growing back-off, alert after 10 attempts, completion only at or after `final_pass_after`
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9_
@@ -518,8 +519,8 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - `src/pins/species/` using `search_species`, maximum 15 chips
     - _Requirements: 12.3, 12.5_
   - [ ] 26.6 Build the image gallery
-    - `src/pins/gallery/`: slots 0 to 6, local preview of pending uploads, "processing" slots for the owner, failed state, remove reference, "Delete image everywhere" confirmation, batch signed read URLs with 10-minute validity, delete-pin choice about shared photos
-    - _Requirements: 9.10, 17.12, 17.14, 19.5, 21.6_
+    - `src/pins/gallery/`: client-side decode, orientation and downscale to at most 2048 px before upload (the full-size original is never uploaded), including HEIC decoded in the browser (natively in Safari, otherwise a lazily loaded WASM decoder); slots 0 to 6, local preview of pending uploads, "processing" slots for the owner, failed state, remove reference, "Delete image everywhere" confirmation, batch signed read URLs with 10-minute validity, delete-pin choice about shared photos
+    - _Requirements: 9.10, 17.12, 17.14, 17.15, 17.16, 17.17, 19.5, 21.6_
   - [ ] 26.7 Build the favourites UI
     - `src/pins/favorites/`: favourite and unfavourite, confirmation before removing a copy, "My favourites" list of copies and self-favourites, report action for pins and images
     - _Requirements: 14.10, 14.14, 15.4, 23.9_

@@ -45,7 +45,7 @@ Every requirement is derived from `.kiro/specs/accounts-and-pins/architecture-ba
 - **Total_Removal**: Removal of an image everywhere, including all pins that reference the image.
 - **Blocked_Reason**: The value of `images.blocked_reason`, which records why an image was blocked (`uploader`, `admin`, `privacy_request`, `account_deleted`).
 - **Queue_Reason**: The value of `storage_deletion_queue.reason`, which records why a deletion job was created (`sanitized`, `unreferenced`, `uploader`, `admin`, `privacy_request`, `account_deleted`, `processing_failed`, `orphan`).
-- **Stable_Error_Code**: One of `quota_exceeded`, `not_owner`, `restricted_area`, `image_unavailable`, `image_limit_reached`, `own_pin_use_toggle`, `reauthentication_required`, `processing_in_progress`, plus the approved extension codes `batch_group_finalized`, `invalid_ticket`, `username_taken`, `username_change_too_soon` and `invalid_username` (design.md, X11).
+- **Stable_Error_Code**: One of `quota_exceeded`, `not_owner`, `restricted_area`, `image_unavailable`, `image_limit_reached`, `own_pin_use_toggle`, `reauthentication_required`, `processing_in_progress`, plus the approved extension codes `batch_group_finalized`, `invalid_ticket`, `username_taken`, `username_change_too_soon` and `invalid_username` (design.md, X11), and the extension codes `image_too_large` and `image_invalid` (D-39).
 - **Popularity**: The number of active unique Favorite_Copies of a public Normal_Pin.
 - **Notification**: A simple in-app message addressed to one user, created by an authorised server-side administrative moderation function, linked to the moderation action that caused it, and readable only by that user. A pin-removal Notification also carries a short pin-name snapshot (Requirement 30).
 - **Logical_Admin_Action**: One administrative moderation decision as the owner perceives it. A single-transaction action (for example `admin_remove_pin` or an administrative image removal) is one Logical_Admin_Action. All bulk-privatisation batches that share one `batch_group_id` are together one Logical_Admin_Action, even though each batch runs in its own database transaction.
@@ -105,6 +105,15 @@ Date label for decisions D-34 to D-38: "Design review, final round".
 - **D-36**: Spike Z1 uses 1,000, 10,000 and 100,000 synthetic pins. A 1,000,000-pin test may be run if motivated to examine database scalability. The zoom levels 7, 9, 11, 14, 16 and 18 and the fast zoom 7 → 18 → 7 are approved (Requirement 28).
 - **D-37**: Only the system's verified process may mark a Storage_Alert as resolved (`resolved_at`). An Admin may mark an alert as reviewed only (Requirement 20).
 - **D-38**: `architecture-baseline.md` stays unchanged as the original approved baseline. `requirements.md` and `design.md` record all deviations and extensions.
+
+Date label for decision D-39: "E0 review". Source: `spikes/image-processing/REPORT.md`.
+
+- **D-39**: Client-side downscaling. Spike E0 found that a Supabase Edge Function (256 MB memory, 2 s hosted CPU per request, no native libraries such as sharp, Supabase image transformations paid and excluded) cannot decode and resize full-size phone photos (pure WASM codecs fail above about 3 to 6 MP). The responsibilities are split as follows (Requirement 17):
+  - The Web_Client decodes the selected original, applies its orientation and scales it to at most 2048 px on the longest side before upload. Users can still select normal large phone photos up to 10 MB without resizing manually. The 10 MB limit applies to the file the user selects, and the uploaded file is the scaled one. The upload size limit stays 10 MB per uploaded file.
+  - HEIC is decoded in the browser (Safari natively, other browsers through a WASM decoder in the Web_Client).
+  - The server (Image_Pipeline, `process-upload`) stays the mandatory trust boundary. It verifies magic bytes and file type (JPEG, PNG, WebP, HEIC), reads the pixel dimensions before full decoding, rejects images whose longest side exceeds 2048 px (`image_too_large`), rejects invalid, truncated or corrupt files (`image_invalid`), applies EXIF orientation if still present and re-encodes approved images to WebP without EXIF, GPS or other metadata. The server no longer scales images down.
+  - Originals are never publicly accessible and do not stay in Storage. The raw upload in `uploads-raw` is deleted by `raw_cleanup` after processing. Originals that the Web_Client never uploads never reach the server.
+  - The Web_Client never relies on its own metadata removal; removal is guaranteed by the server.
 
 ## Requirements
 
@@ -441,7 +450,7 @@ Date label for decisions D-34 to D-38: "Design review, final round".
 2. WHEN a user requests an upload, THE Image_Pipeline SHALL verify that the user owns the pin (a Normal_Pin or a Favorite_Copy) and reserve the lowest free Slot from 0 to 6.
 3. IF all seven Slots of the pin are in use, THEN THE Image_Pipeline SHALL reject the request with the error code `image_limit_reached`.
 4. THE Image_Pipeline SHALL accept uploads only through signed upload URLs and SHALL give no user a way to read the raw uploaded file through the API.
-5. WHEN an uploaded file is processed, THE Image_Pipeline SHALL verify the file type by its magic bytes, apply the EXIF orientation, scale the image to at most 2048 px on the longest side and store it as WebP without EXIF or GPS metadata.
+5. WHEN an uploaded file is processed, THE Image_Pipeline SHALL verify the file type by its magic bytes, apply the EXIF orientation if it is still present and store the image as WebP without EXIF, GPS or any other metadata. The Image_Pipeline does not scale images down (D-39); the Web_Client scales them before upload (criterion 15).
 6. THE Image_Pipeline SHALL remove EXIF and GPS metadata on the server before any other user can access the image.
 7. WHEN two processing requests for the same image arrive, THE Image_Pipeline SHALL activate the image exactly once and return `processing_in_progress` to the other request while a valid lease exists.
 8. THE Image_Pipeline SHALL never overwrite an activated file and SHALL write each processing attempt to a new path.
@@ -451,6 +460,14 @@ Date label for decisions D-34 to D-38: "Design review, final round".
 12. WHILE an image is pending, THE Web_Client SHALL show the user a preview from the local file.
 13. THE Image_Pipeline on the server SHALL be responsible for validation, sanitisation and storage of every uploaded image, independent of the Web_Client preview.
 14. THE Database SHALL allow only the pin owner to see the owner's own reserved Slots, shown as "processing".
+15. WHEN a user selects an image of at most 10 MB, THE Web_Client SHALL decode the selected original, apply its orientation, scale it to at most 2048 px on the longest side and upload the scaled file, so that the user does not have to resize large phone photos manually (D-39).
+16. WHEN the selected file is a HEIC file, THE Web_Client SHALL decode it in the browser, natively where the browser supports it and otherwise with a WASM decoder in the Web_Client (HEIC support pending verification, see PV-1).
+17. THE Image_Pipeline SHALL accept at most 10 MB per uploaded file, and the Web_Client SHALL upload only the scaled file and never the full-size original.
+18. WHEN an uploaded file is processed, THE Image_Pipeline SHALL read the pixel dimensions from the file header before decoding the image.
+19. IF the longest side of an uploaded image exceeds 2048 px, THEN THE Image_Pipeline SHALL reject the upload with the error code `image_too_large` and SHALL not scale the image.
+20. IF an uploaded file is invalid, truncated or corrupt, THEN THE Image_Pipeline SHALL reject the upload with the error code `image_invalid`, even when a decoder could recover part of the image.
+21. THE Image_Pipeline SHALL not depend on EXIF, GPS or other metadata removal in the Web_Client, and SHALL guarantee removal on the server (criterion 6).
+22. THE Image_Pipeline SHALL delete the raw upload in `uploads-raw` after processing through `raw_cleanup` (Requirement 20.4), so that no original file stays in Storage and no original is publicly accessible.
 
 ### Requirement 18: Image limits and sharing
 
@@ -788,7 +805,7 @@ Date label for decisions D-34 to D-38: "Design review, final round".
 
 ## Pending Verification / Design Decisions
 
-- **PV-1 HEIC feasibility (spike E0):** Whether HEIC can be decoded and re-encoded within Edge Function limits is unknown until E0 runs (Requirements 17.1, 28.10, 28.12).
+- **PV-1 HEIC feasibility (spike E0, updated by D-39):** HEIC is now decoded in the browser (Requirements 17.1, 17.16, 28.10, 28.12). Still pending the owner's real iPhone photos: a 12 MP tiled HEIC in Safari and Chrome; `irot` and `imir` orientation; Display P3 and 10-bit/HDR (gain maps) mapped to sRGB without clipped or washed-out colours; Live Photo and burst files; EXIF and GPS absent in the server output. HEIC support is not complete until these are verified.
 - **PV-2 `amr` claim format (F-verification):** The format of the authentication-method claim used for the 300-second re-authentication check is unverified (Requirements 22.1, 28.13).
 - **PV-3 Signed upload URL lifetime (spike E0):** The assumed lifetime of about 2 hours is unverified (Requirement 28.11).
 - **PV-4 MapLibre v6 projection data (spike S1):** The replacement for the removed `map.transform` in custom layers must be verified (Requirements 27.5, 28.2).
@@ -800,6 +817,7 @@ Date label for decisions D-34 to D-38: "Design review, final round".
 - **PV-10 Detecting completion of the globe-to-flat transition (RESOLVED by D-33):** The Web_Client detects Flat_Map_Mode by `zoom >= PROJECTION_TRANSITION_END` (currently 7) using the existing constant, without changing the world-map-foundation implementation (Requirement 27.15). Still to verify in spike S1: that the rendered projection is fully mercator at zoom 7 with no frame lag between the `zoom` event and the rendered frame (Requirement 28.5).
 - **PV-11 Outcome of spike Z1 (D-27):** The map-zone selection method, and therefore the interface, name and location (Database function, client code or both) of the map-zone function, is open until the owner chooses after Z1. The allow-list wording in Requirements 2.10 and 26.14 (`get_map_zones`) is a working name and is revisited after Z1 (Requirements 26.14 to 26.16, 28.16 to 28.25).
 - **PV-12 Storage alert records (D-19):** The storage and data structure of Storage_Alerts and the admin overview are specified in the design and require owner approval as a baseline extension (Requirements 20.13 to 20.19).
+- **PV-14 Server processing at the maximum dimension (spike E0, D-39):** E0 measured 2048 x 2048 images with production-like lazy codec loading: 59 of 61 requests succeeded. The 2 failures (status 546, `WORKER_LIMIT`) were each the first request on a fresh worker (one at 2048 px and one at 1920 px). Requests took 1.1 to 1.8 s against a hosted CPU limit of 2 s that is not enforced locally. A worker killed by the limit leaves the image `pending` with a valid 10-minute lease, so a retry receives `processing_in_progress` until the lease expires. Status: awaiting the owner's decision on the final pixel limit and on retry handling. `process-upload` is not implemented before that decision (Requirements 17.5, 17.7, 17.18 to 17.20).
 - **PV-13 Remaining verifications (D-29):** PV-1 to PV-4 stay open. IF the results require a change to the architecture or product requirements, THEN the change is reported to the owner before it is made (Requirement 28.15).
 
 ## Open Questions

@@ -4,7 +4,7 @@
 
 This document is the technical design for the `accounts-and-pins` spec of Fiskekartan. It covers accounts, profiles and settings, the pin system (normal pins, favourite copies, self-favourites, species, private notes, images, quotas, restricted areas), reports and moderation, administrators, in-app moderation notifications, the storage-alert overview, account deletion, popularity-based map zones, the Pin Creator v1 and 3D pins on the map.
 
-The design reproduces the approved `architecture-baseline.md` (the "Baseline") except where owner decisions D-1 to D-38 and the design-review decisions R1 to R14 change or extend it. The Baseline file stays unchanged as the original approved baseline (D-38); every deviation is recorded in "Baseline Extensions and Changes" below. Items marked "pending verification" (PV-1 to PV-13 in `requirements.md`) are not decided here; their status is tracked in the table "Status of Pending Verification Items".
+The design reproduces the approved `architecture-baseline.md` (the "Baseline") except where owner decisions D-1 to D-39 and the design-review decisions R1 to R14 change or extend it. The Baseline file stays unchanged as the original approved baseline (D-38); every deviation is recorded in "Baseline Extensions and Changes" below. Items marked "pending verification" (PV-1 to PV-14 in `requirements.md`) are not decided here; their status is tracked in the table "Status of Pending Verification Items".
 
 Key design principles:
 
@@ -33,7 +33,7 @@ The design relies on documented behaviour of the Baseline's chosen stack, plus a
 
 | Item | Status in this design |
 |---|---|
-| PV-1 HEIC feasibility | Open (spike E0). No requirement change without owner approval (D-29). |
+| PV-1 HEIC feasibility | Open. After E0, HEIC is decoded in the browser (D-39); pending the owner's real iPhone photos (12 MP tiled HEIC in Safari and Chrome, `irot`/`imir`, Display P3 and 10-bit/HDR to sRGB, Live Photo and burst files, no EXIF/GPS in server output). Not complete until verified. |
 | PV-2 `amr` claim format | Open (F-verification, local Supabase version). |
 | PV-3 Signed upload URL lifetime | Open (spike E0). |
 | PV-4 MapLibre v6 projection data for custom layers | Open (spike S1). |
@@ -45,6 +45,7 @@ The design relies on documented behaviour of the Baseline's chosen stack, plus a
 | PV-10 Transition completion detection | Resolved by D-33: `zoom >= PROJECTION_TRANSITION_END` (currently 7). Still to verify in spike S1: fully mercator at zoom 7 with no frame lag; see "Globe Mode and Pin Visibility". |
 | PV-11 Map-zone method and function names | Open (spike Z1, then owner decision). `get_map_zones` is a working name. |
 | PV-12 Storage alert records | Designed in "Storage Alerts and Admin Overview" (owner approved, X12). |
+| PV-14 Server processing at the maximum dimension | Open (E0 result, D-39): 59 of 61 requests at 2048 x 2048 succeeded with lazy codec loading; the 2 failures (546 `WORKER_LIMIT`) were first requests on fresh workers; 1.1 to 1.8 s per request against a hosted 2 s CPU limit not enforced locally; a killed worker leaves the image pending with a valid 10-minute lease, so a retry gets `processing_in_progress` until it expires. Awaiting owner decision on the final pixel limit and retry handling; `process-upload` is not implemented before that. |
 | PV-13 Remaining verifications | PV-1 to PV-4 stay open. If a result requires a change to architecture or product requirements, it is reported to the owner before any change. |
 
 ## Architecture
@@ -221,7 +222,7 @@ Caller roles: `anon` (A), `authenticated` (U), `authenticated` + admin + MFA (AD
 
 | Function | Trigger | Responsibility |
 |---|---|---|
-| `process-upload(image_id)` | Web_Client after the raw upload finished | Verify JWT and uploader, `claim_image_processing`, magic-byte check, decode, EXIF orientation, resize to at most 2048 px, WebP encode without metadata, write only if at least 60 s lease remain with `upsert:false` to `pin-images/{image_id}/{token}.webp`, `activate_image`; on failure `fail_image`; best-effort deletion of own new file if activation is rejected |
+| `process-upload(image_id)` | Web_Client after the raw upload finished | Verify JWT and uploader, `claim_image_processing`, magic-byte check, read header dimensions before decoding, reject longest side above 2048 px (`image_too_large`, FK014) and invalid, truncated or corrupt files (`image_invalid`, FK015), decode, EXIF orientation if still present, WebP encode without metadata (no server downscaling, D-39; codecs loaded lazily, WASM bundled and pinned; not implemented before the PV-14 decision), write only if at least 60 s lease remain with `upsert:false` to `pin-images/{image_id}/{token}.webp`, `activate_image`; on failure `fail_image`; best-effort deletion of own new file if activation is rejected |
 | `delete-account` | Web_Client after `signInWithPassword` | Verify JWT, require `amr` entry `method='password'` with timestamp at most 300 s old (format pending verification PV-2), call `private.prepare_account_deletion(uid)`, then `auth.admin.deleteUser(uid)` |
 | `submit-guest-report` | Web_Client for Guests | Verify the Turnstile token server-side with the secret, compute `HMAC-SHA256(ip, REPORT_IP_SALT)`, call `issue_guest_report_ticket(ip_hash)`, call `submit_report` with the ticket, return the receipt. Failed verification or ticket problems return `invalid_ticket`; the IP limit returns `quota_exceeded` |
 | `storage-worker` | `pg_cron` + `pg_net` every minute | Claim jobs with `SKIP LOCKED`, run the precondition checks, delete objects idempotently, complete or reschedule, raise alerts |
@@ -250,7 +251,7 @@ New code only; existing modules (`MapLibreContainer`, `Sidebar`, `MainMenuOverla
 | `src/pins/layer/` | `flatMapMode.ts` (transition detection), pin layer controller, requests representatives, feeds the Pin_Renderer, popups |
 | `src/pins/forms/` | Create/edit form, map-click and explicit-GPS placement (no background tracking), visibility, permit fields, restricted-area error, publication notice component |
 | `src/pins/species/` | Autocomplete over `search_species`, maximum 15 chips |
-| `src/pins/gallery/` | Slots 0 to 6, local preview of pending uploads, "processing" slots, remove reference, "Delete image everywhere" confirmation, batch signed URLs (10 min) |
+| `src/pins/gallery/` | Client-side decode, orientation and downscaling to at most 2048 px (HEIC natively in Safari, otherwise a lazily loaded WASM decoder; the full-size original is never uploaded), Slots 0 to 6, local preview of pending uploads, "processing" slots, remove reference, "Delete image everywhere" confirmation, batch signed URLs (10 min) |
 | `src/pins/favorites/` | Favourite/unfavourite, confirmation on removal, "My favourites" list (copies + self-favourites) |
 | `src/profile/` | Public profile through `get_public_profile`, `get_profile_favorite_total`, `list_profile_pins`; username change; settings (default visibility, map style, background theme) |
 | `src/pin-design/` | Types, `validatePinDesign`, `palettes/v1.ts`, `defaults.ts`, `computePinLayout`, shared fixtures `fixtures/*.json` |
@@ -584,7 +585,8 @@ sequenceDiagram
     participant S as Storage uploads-raw
     participant P as Edge process-upload
     participant D as Postgres
-    C->>R: pin_id, content_type, byte_size
+    C->>C: decode original (HEIC in browser), apply orientation, scale to at most 2048 px
+    C->>R: pin_id, content_type, byte_size (of the scaled file, at most 10 MB)
     R->>D: lock pin FOR UPDATE, check owner, lowest free slot, insert image pending + reserved slot
     R-->>C: image_id + object path, then signed upload URL
     C->>S: upload raw file (local preview shown)
@@ -593,13 +595,16 @@ sequenceDiagram
     alt processing_in_progress
         P-->>C: processing_in_progress
     else claimed
-        P->>S: read raw, verify magic bytes
-        P->>P: decode, EXIF orientation, resize 2048, WebP, no metadata
+        P->>S: read raw, sniff magic bytes
+        P->>P: read header dimensions, reject over 2048 px or corrupt
+        P->>P: decode, orient, WebP, no metadata (no downscaling)
         P->>S: write pin-images/{image_id}/{token}.webp upsert=false (only if >= 60 s lease left)
         P->>D: activate_image(image_id, token)
         D-->>P: active + enqueue raw_cleanup
     end
 ```
+
+**Client and server split (D-39, Requirement 17.15 to 17.22).** The Web_Client decodes the selected original (at most 10 MB), applies its orientation and scales it to at most 2048 px before upload; HEIC is decoded in the browser. The server stays the trust boundary: it never trusts the client's scaling or metadata handling and rejects `image_too_large` and `image_invalid` before full decoding where possible. The raw upload is deleted by `raw_cleanup` after processing, so no original stays in Storage. A worker killed by the hosted CPU limit leaves the image `pending` with a valid lease and a retry returns `processing_in_progress` until the lease expires (PV-14, open).
 
 ### Favourite Copy (Baseline 6.2)
 
@@ -1078,6 +1083,8 @@ Business errors use the Stable_Error_Codes of Requirement 2.13 as the SQL except
 | `reauthentication_required` | `delete-account` | No password `amr` entry within 300 s |
 | `processing_in_progress` | `claim_image_processing` | Valid lease exists |
 
+Extension codes `image_too_large` (SQLSTATE `FK014`) and `image_invalid` (SQLSTATE `FK015`), approved with D-39 (X21): `process-upload` rejects an image whose longest side exceeds 2048 px with `image_too_large`, and an invalid, truncated or corrupt file with `image_invalid`, even if a decoder could partly recover it. Both leave the image in the failure path of "Processing failures" below.
+
 Extension codes (owner approved as X11, see below): `invalid_ticket` (failed Turnstile verification, or missing, used or expired guest ticket), `batch_group_finalized`, `username_taken`, `username_change_too_soon`, `invalid_username`. No extra code was needed for rejected guest reports: the IP limit uses `quota_exceeded` and every ticket or Turnstile problem uses `invalid_ticket`. The Edge Function `submit-guest-report` does not reveal which Turnstile check failed.
 
 Further handling:
@@ -1142,6 +1149,7 @@ Component tests use a mocked Supabase client (Requirement 29.10): auth forms and
 - **Spike Z1** (isolated in `spikes/map-zones/`, synthetic data) as described under "Map Zones".
 - **Spike E0** verifies HEIC, signed upload URL lifetime (PV-3), Edge Function limits and `upsert:false`; PV-1 is resolved there.
 - **F-verification** checks the `amr` claim (PV-2) in the local Supabase version. **Step A** checks email-change blocking (PV-9).
+- Image size and corruption tests (D-39): `process-upload` rejects an image with longest side above 2048 px (for example 2049 px) with `image_too_large`, and truncated, corrupt and wrong-magic-byte files with `image_invalid`, without server downscaling; it accepts 2048 px and applies EXIF orientation when still present, and the output carries no EXIF or GPS. Client unit tests cover downscaling to at most 2048 px on the longest side (aspect ratio kept, smaller images unchanged, orientation applied, original never uploaded at full size) with a mocked decoder; real HEIC decoding stays a manual test (PV-1).
 - Integration tests (1 to 3 examples): `process-upload` with real JPEG, PNG, WebP files; Storage policy read for owner, other user and Guest; worker with cron tick; Turnstile test keys for `submit-guest-report`.
 - Manual browser tests: registration, verification, password reset, admin MFA login, pin layer visible only after the flat transition and hidden when returning to the globe, Pin Creator preview, notification display, storage-alert list, reduced motion and globe transition still working.
 
@@ -1235,6 +1243,7 @@ The S1 fallback rule: if real 3D pins miss the targets, the owner decides about 
 | X18 | Storage-alert admin overview built late (step L) after the pin system and before public launch | D-19; Requirement 20.19 | Approved (D-19) |
 | X19 | Guest ticket expiry 10 minutes; ticket purge job every 15 minutes | D-22, D-35; Requirement 23.4, 23.14 | Approved (D-35) |
 | X20 | Future review of the globe-to-flat transition implementation recorded as outside this spec, belongs to `world-map-foundation`, changes nothing now | D-32 | Recorded |
+| X21 | Client-side downscaling replaces server downscaling (Baseline 6.4 resized on the server): the Web_Client decodes, orients and scales to at most 2048 px, including HEIC in the browser; `process-upload` rejects longest side above 2048 px (`image_too_large`, FK014) and corrupt files (`image_invalid`, FK015) and no longer scales. E0 library versions (spike `spikes/image-processing/REPORT.md`): jSquash jpeg 1.6.0, png 3.1.1, webp 1.5.0, resize 2.1.1; libheif-js 1.23.5 (LGPL-3.0, noted for the pre-launch legal/GDPR review). In production `process-upload` loads codecs lazily and bundles and pins the WASM | D-39 (E0 review); Requirement 17.5, 17.15 to 17.22; PV-1, PV-14 | Approved (D-39) |
 
 ## Decisions Recorded and Open Items
 

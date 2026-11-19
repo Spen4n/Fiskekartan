@@ -37,3 +37,7 @@ coverage/
 *.njsproj
 *.sln
 *.sw?
+
+# E0 spike sample images and outputs (never committed)
+spikes/image-processing/samples/
+spikes/image-processing/out/
