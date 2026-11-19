@@ -36,3 +36,38 @@ export interface AuthBackend {
   /** Own username from public.profiles (own-select RLS policy). */
   loadOwnUsername(userId: string): Promise<string | null>
 }
+
+// ---------------------------------------------------------------------------
+// Pins. Same rule as for auth: components depend on this interface only.
+// ---------------------------------------------------------------------------
+
+export type PinVisibility = 'private' | 'public'
+export type PermitRequired = 'yes' | 'no' | 'unknown'
+
+/** Arguments of `public.create_pin` that the create form fills in. */
+export interface NewPinInput {
+  name: string
+  latitude: number
+  longitude: number
+  permitRequired: PermitRequired
+  visibility: PinVisibility
+}
+
+/** One row of the caller's own pins (columns granted on `public.pins`). */
+export interface OwnPin {
+  id: string
+  name: string
+  latitude: number
+  longitude: number
+  visibility: PinVisibility
+  /** `favorite` is a private copy of another user's public pin. */
+  pinType: 'normal' | 'favorite'
+  createdAt: string
+}
+
+export interface PinsBackend {
+  /** Resolves with the new pin id, or an error (the call never rejects on database errors). */
+  createPin(input: NewPinInput): Promise<{ pinId: string | null; error: BackendError | null }>
+  /** The caller's own pins, newest first. See `listOwnPins` in client.ts for how "own" is determined. */
+  listOwnPins(): Promise<{ pins: OwnPin[] | null; error: BackendError | null }>
+}

@@ -6,6 +6,8 @@ export interface AuthState {
   /** False when the Supabase environment variables are missing. */
   configured: boolean
   status: AuthStatus
+  /** Id of the signed-in user, used to key user-specific data. Null when signed out. */
+  userId: string | null
   email: string | null
   /** Own username, or null while loading or if it could not be read. */
   username: string | null
@@ -19,6 +21,7 @@ export interface AuthState {
 const notConfigured: AuthState = {
   configured: false,
   status: 'signed-out',
+  userId: null,
   email: null,
   username: null,
   signIn: async () => 'Sign-in is not configured.',

@@ -3,6 +3,8 @@ import { AuthProvider } from './auth'
 import BackgroundScene from './components/BackgroundScene'
 import MainMenuOverlay from './components/MainMenuOverlay'
 import MapLibreContainer from './components/MapLibreContainer'
+import OwnPinsProvider from './pins/OwnPinsProvider'
+import PinTools from './pins/PinTools'
 
 const STYLE_URL = `${import.meta.env.BASE_URL}map-styles/fiskekartan.json`
 
@@ -11,17 +13,20 @@ function App() {
   const [mapView, setMapView] = useState(false)
   return (
     <AuthProvider>
-      {/* reducedMotion is wired to the real preference in task 11.1 */}
-      <BackgroundScene reducedMotion={false} hidden={mapView} />
-      <MapLibreContainer
-        styleUrl={STYLE_URL}
-        initialTheme="archipelago"
-        initialCenter={[15, 30]}
-        initialZoom={1.5}
-        onMapViewChange={setMapView}
-      >
-        <MainMenuOverlay />
-      </MapLibreContainer>
+      <OwnPinsProvider>
+        {/* reducedMotion is wired to the real preference in task 11.1 */}
+        <BackgroundScene reducedMotion={false} hidden={mapView} />
+        <MapLibreContainer
+          styleUrl={STYLE_URL}
+          initialTheme="archipelago"
+          initialCenter={[15, 30]}
+          initialZoom={1.5}
+          onMapViewChange={setMapView}
+        >
+          <MainMenuOverlay />
+          <PinTools />
+        </MapLibreContainer>
+      </OwnPinsProvider>
     </AuthProvider>
   )
 }

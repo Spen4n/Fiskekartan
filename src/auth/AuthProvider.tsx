@@ -104,6 +104,7 @@ export default function AuthProvider({ backend: backendProp, children }: AuthPro
     () => ({
       configured: backend !== null,
       status: loading ? 'loading' : user ? 'signed-in' : 'signed-out',
+      userId: user?.id ?? null,
       email: user?.email ?? null,
       username: username && username.userId === userId ? username.value : null,
       signIn,

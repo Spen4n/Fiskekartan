@@ -504,7 +504,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - _Requirements: 26.8, 26.9, 26.10, 26.13, 26.14, 29.7_
 
 - [ ] 26. Step H: frontend
-  - [-] 26.1 Create the Supabase client and the authentication UI
+  - [ ] 26.1 Create the Supabase client and the authentication UI
     - `src/supabase/` typed client (mockable); `src/auth/` registration (email, password, username sent as `options.data.username` in `supabase.auth.signUp`, required by the sign-up trigger; see `supabase/docs/local-testing.md`), login, verification notice, password reset, re-authentication dialog; no email-change UI
     - _Requirements: 3.1, 3.6, 3.7, 3.9, 29.10_
   - [ ] 26.2 Implement flat map mode detection and the pin layer controller
@@ -515,7 +515,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - **Property 34: Pins and zone requests exist only in Flat_Map_Mode**
     - Unit tests of `isFlatMapMode` at zoom 0, 4.99, 6.99, 7 and 18 using the constant, and a mocked-map test that both map themes keep the projection expression
     - **Validates: Requirements 26.17, 27.6, 27.7, 27.8, 27.9**
-  - [ ] 26.4 Build the pin forms
+  - [-] 26.4 Build the pin forms
     - `src/pins/forms/`: create and edit, map-click placement and explicit GPS request only (no background tracking), visibility, permit fields, `restricted_area` and quota error messages, `PUBLICATION_NOTICE` shown when creating a public pin or changing a pin to public
     - _Requirements: 9.1, 9.2, 9.4, 9.5, 9.6, 9.7, 10.12, 13.1, 29.10_
   - [ ] 26.5 Build species autocomplete

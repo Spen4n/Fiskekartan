@@ -48,3 +48,22 @@ Hosted project: store the project's function URL and the key that the function s
 5. Open Mailpit at http://127.0.0.1:54324, open the message and follow the confirmation link. The web app opens and you are signed in.
 6. Select **My Profile** again: it shows "Signed in as <username>" and a **Sign out** button.
 Without `.env` the map still works and My Profile shows "Sign-in is not configured."
+
+## Try fishing spots (H2)
+Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.env` set, `npm run dev`).
+1. Zoom into the map until the sidebar has slid away. A round **+** button and, once you are signed in, a **My Fishing Spots** button appear at the lower right. Below zoom 7 the **+** is dimmed and shows "Zoom in to place a fishing spot".
+2. Signed out: press **+** (at zoom 7 or higher). The app says "Sign in to add a fishing spot" and offers **Sign in**, which opens the same panel as **My Profile**. Sign in.
+3. Zoom to 7 or higher. On a computer, right-click the map: a menu with **Add Fishing Spot** appears. Choose it. (Press Escape to close the menu instead.)
+4. The form shows the clicked position (read-only). Enter a place name (1 to 80 characters), choose **Yes**, **No** or **Don't know** for the fishing permit, then **Save fishing spot**. The form shows "Fishing spot saved."
+5. On a computer or a phone: press **+**. The banner "Tap the map to place your fishing spot" appears and the cursor becomes a crosshair. Drag the map: nothing is created. Click or tap once: the form opens at that point. **Cancel** or Escape leaves placement mode. Zooming out below 7 also ends it.
+6. Press **My Fishing Spots**. The spots you saved are listed, newest first. Select one: the map flies to it (zoom 12) and the list closes.
+7. Open **My Profile** and sign out. The list and any open form disappear at once. Sign in as a second user: the first user's spots are not shown.
+8. Optional: save more than 30 spots within 24 hours. The form then says "You have reached the limit for new fishing spots. Try again later."
+Only private spots can be created in this version; there is no visibility choice yet. Spots appear in the list only (no pin symbols on the map yet).
+
+### H2 test status
+
+- Manual testing on PC: approved by the owner (right-click menu, + button, creating spots, cancel, drag guard, My Fishing Spots list, map navigation, persistence after reload, sign-out).
+- Manual mobile testing: still open.
+- Before own public pins are introduced, a server-side `list_own_pins` function is needed. The list currently queries `pins` with `visibility = 'private'` because `owner_id` is not granted to clients, so own public pins would not appear.
+- Later improvements: pagination of My Fishing Spots (there is no explicit limit; the API row cap applies) and a review of the error message texts (restricted area, session expired, invalid input).

@@ -1,5 +1,5 @@
 ﻿import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import type { AuthBackend, AuthUser } from './backend'
+import type { AuthBackend, AuthUser, BackendError, PinVisibility, PinsBackend } from './backend'
 
 /**
  * Only the public URL and the publishable (anon) key are ever used in the browser.
@@ -67,9 +67,83 @@ export function createBackendFromEnv(
   return createSupabaseBackend(createSupabaseClient(url, publishableKey))
 }
 
+function toBackendError(error: { code?: string; message?: string }): BackendError {
+  return { code: error.code, message: error.message }
+}
+
+/**
+ * Pins backend on the same client as auth, so the signed-in session is shared.
+ * `create_pin` is the only write path (quota and restricted-area rules live in it).
+ */
+export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
+  return {
+    async createPin(input) {
+      const { data, error } = await client.rpc('create_pin', {
+        p_name: input.name,
+        p_latitude: input.latitude,
+        p_longitude: input.longitude,
+        p_permit_required: input.permitRequired,
+        p_visibility: input.visibility,
+      })
+      if (error) return { pinId: null, error: toBackendError(error) }
+      return { pinId: typeof data === 'string' ? data : null, error: null }
+    },
+    async listOwnPins() {
+      // `pins.owner_id` is not granted to API roles, so "own" cannot be filtered by column.
+      // Row-level security shows a private pin to its owner only, so `visibility = 'private'`
+      // returns exactly the caller's own private pins and private favourite copies.
+      // Own PUBLIC pins are not returned yet (no public pins can be created in this version);
+      // that needs a server-side `list_own_pins` function (see the H2 report).
+      const { data, error } = await client
+        .from('pins')
+        .select('pin_id, name, latitude, longitude, visibility, pin_type, created_at')
+        .eq('visibility', 'private')
+        .order('created_at', { ascending: false })
+      if (error) return { pins: null, error: toBackendError(error) }
+      const rows = (data ?? []) as Array<{
+        pin_id: string
+        name: string
+        latitude: number
+        longitude: number
+        visibility: PinVisibility
+        pin_type: 'normal' | 'favorite'
+        created_at: string
+      }>
+      return {
+        pins: rows.map((row) => ({
+          id: row.pin_id,
+          name: row.name,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          visibility: row.visibility,
+          pinType: row.pin_type,
+          createdAt: row.created_at,
+        })),
+        error: null,
+      }
+    },
+  }
+}
+
+// One shared client, so auth and pins use the same session (a second client would
+// share the storage key and log a "multiple GoTrueClient" warning).
+let defaultClient: SupabaseClient | null | undefined
+
+function getDefaultClient(): SupabaseClient | null {
+  if (defaultClient === undefined) {
+    const url = import.meta.env.VITE_SUPABASE_URL
+    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+    defaultClient = url && key ? createSupabaseClient(url, key) : null
+  }
+  return defaultClient
+}
+
 export function createDefaultBackend(): AuthBackend | null {
-  return createBackendFromEnv(
-    import.meta.env.VITE_SUPABASE_URL,
-    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-  )
+  const client = getDefaultClient()
+  return client ? createSupabaseBackend(client) : null
+}
+
+export function createDefaultPinsBackend(): PinsBackend | null {
+  const client = getDefaultClient()
+  return client ? createSupabasePinsBackend(client) : null
 }
