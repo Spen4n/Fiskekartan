@@ -149,65 +149,65 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 2.x, 3.x, 4.x, 5.x, 6.x, 8.x_
 
-- [ ] 6. Step C: pin core, quotas, restricted areas and notes
-  - [ ] 6.1 Write the pins migration
+- [x] 6. Step C: pin core, quotas, restricted areas and notes
+  - [x] 6.1 Write the pins migration
     - Create `pin_registry`, `pins` (including `is_favorite`, `pin_design_snapshot`, generated `location`, CHECK constraints), unique index `pins_one_copy_per_original`, GiST index
     - Triggers `pins_registry_sync`, `pins_favorite_count`, `pins_protect_columns`, `pins_updated_at`; column privileges (`SELECT` without `owner_id` and `pin_design_snapshot`, `UPDATE` of content columns only, no `INSERT` or `DELETE`); RLS for public normal pins and own rows
     - _Requirements: 2.14, 2.15, 2.16, 9.9, 14.6, 14.7, 14.11, 16.6, 16.7_
-  - [ ] 6.2 Write the private notes migration
+  - [x] 6.2 Write the private notes migration
     - Create `pin_private_notes` (max 5000 characters, empty allowed, cascade on pin delete); owner-only policies including on public pins and Favorite_Copies
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5_
-  - [ ] 6.3 Implement quotas and the restricted-area mechanism
+  - [x] 6.3 Implement quotas and the restricted-area mechanism
     - Create `pin_activity_log` (no API access) and the per-user advisory-lock quota function (publish 10 per 24 h and 40 per 7 days; private 30 per 24 h; copy 30 per 24 h; rolling windows)
     - Create `restricted_zones` (non-empty `source_url`, empty list allowed, readable by all) and trigger `pins_restricted_zone` for every write path; create the `purge-activity-log` daily cron job
     - _Requirements: 10.1, 10.2, 10.3, 10.5, 10.6, 10.7, 10.8, 10.10, 13.1, 13.2, 13.3, 13.5, 13.6, 13.9, 13.10_
-  - [ ] 6.4 Implement the pin RPCs
+  - [x] 6.4 Implement the pin RPCs
     - `create_pin`, `set_pin_visibility` (only path for visibility changes), and a first version of `delete_own_pin`; apply the function security checklist; return stable error codes
     - Validate name (1 to 80 after trimming), permit info (500), description (2000), coordinates, permit status; use `default_pin_visibility` when none is given; edits and deletes consume no quota
     - Keep the creation path structured so a server-side proximity validation step can be added later; no 200 m check in this version
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.8, 9.11, 9.12, 9.13, 10.4, 13.7, 13.8, 2.1, 2.5, 2.6_
-  - [ ] 6.5 Write the protected-write tests
+  - [x] 6.5 Write the protected-write tests
     - **Property 18: Protected writes are rejected**
     - Direct updates of `owner_id`, `pin_type`, `original_pin_id`, `visibility`, `pin_design_snapshot`, `is_favorite`, and direct inserts into `pins` and `pin_images`, fail and leave data unchanged
     - **Validates: Requirements 2.14, 2.15, 2.16**
-  - [ ] 6.6 Write the restricted-area tests
+  - [x] 6.6 Write the restricted-area tests
     - **Property 8: Restricted-area rule on every write path**
     - Cover RPC insert, visibility change and direct latitude/longitude update; private pins accepted inside a zone; adding a zone leaves existing public pins unchanged
     - **Validates: Requirements 10.1, 10.2, 10.3, 10.5, 25.8**
-  - [ ] 6.7 Write the quota tests
+  - [x] 6.7 Write the quota tests
     - **Property 11: Publish quota over rolling windows**
     - **Property 13: Edits, deletions and self-favourite toggles consume no quota** (the favourite toggle part is completed in task 11.6)
     - Concurrency script: 20 parallel publishes by one user accept exactly 10
     - **Validates: Requirements 13.1, 13.5, 13.7, 13.8, 13.9, 15.3, 29.1**
-  - [ ] 6.8 Write the private note tests
+  - [x] 6.8 Write the private note tests
     - **Property 9: Private notes are never exposed**
     - Only the owner can read through any table, function or Storage path; deleting the pin deletes the note
     - **Validates: Requirements 11.2, 11.4, 11.5**
-  - [ ] 6.9 Implement the pin-based profile RPCs
+  - [x] 6.9 Implement the pin-based profile RPCs
     - `get_profile_favorite_total`, `list_profile_pins` (keyset paging, at most 50, public normal pins only) and `get_pin_owner_info` (at most 50 pin ids; public pins and caller-owned copies only; no owner id parameter); extend the privilege and allow-list tests
     - **Property 35: Profile read exposes only permitted fields and no account list** (pin-based functions part)
     - **Validates: Requirements 4.1, 4.3, 4.8, 8.9, 8.10, 8.11, 29.18**
     - _Requirements: 4.1, 4.3, 4.8, 8.9, 14.13_
-  - [ ] 6.10 Add the publication notice and restricted-area documentation
+  - [x] 6.10 Add the publication notice and restricted-area documentation
     - Create `src/pins/forms/publicationNotice.ts` exporting `PUBLICATION_NOTICE` with the exact text of Requirement 10.12, and a unit test that compares the string
     - Add `docs/restricted-areas.md` stating that an empty list is valid, boundaries come only from verified sources through administrator-run migrations, and that the absence of an area does not mean fishing or publication is legally permitted
     - _Requirements: 10.6, 10.7, 10.8, 10.9, 10.12_
 
-- [ ] 7. Species register
-  - [ ] 7.1 Write the species migration
+- [x] 7. Species register
+  - [x] 7.1 Write the species migration
     - Create `species`, `species_aliases` (generated `alias_norm`, `text_pattern_ops` index), `pin_species` (unique `sort_order` 0 to 14, deferrable); no country field; approved species readable, writes by migrations only; no provenance columns
     - _Requirements: 12.1, 12.2, 12.4, 12.5, 12.13, 12.14_
-  - [ ] 7.2 Implement `search_species` and `set_pin_species`
+  - [x] 7.2 Implement `search_species` and `set_pin_species`
     - `search_species(p_query, p_lang)` prefix search, case and accent insensitive, approved species only, limit 10, granted to `anon` and `authenticated`; `set_pin_species` for the owner, at most 15, contiguous `sort_order`
     - Wire species into `create_pin`
     - _Requirements: 12.3, 12.5, 12.6, 12.8, 9.4_
-  - [ ] 7.3 Write the species tests
+  - [x] 7.3 Write the species tests
     - **Property 10: Species prefix search**
     - Test the 15-species limit, `draft` species hidden, unique sort order
     - **Validates: Requirements 12.2, 12.3, 12.4**
 
-- [ ] 8. Species seed list preparation
-  - [ ] 8.1 Draft the species list and provenance file (no import)
+- [x] 8. Species seed list preparation
+  - [x] 8.1 Draft the species list and provenance file (no import)
     - Compile a hand-curated list of 20 to 30 common Swedish freshwater and coastal fish species with Swedish and English names and aliases
     - Verify each scientific name against Dyntaxa and/or GBIF; record sources and licence terms in `supabase/migrations/<timestamp>_species_seed.sources.md`; add no database columns for provenance
     - Do not create the seed migration or import anything

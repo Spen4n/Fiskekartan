@@ -24,6 +24,24 @@ insert into tests.table_grant_allowlist values
   ('authenticated', 'public.profiles', 'SELECT'),
   ('authenticated', 'public.user_settings', 'SELECT'),
   ('authenticated', 'public.user_pin_designs', 'SELECT');
+-- Step C
+insert into tests.function_allowlist values
+  ('authenticated', 'is_own_pin(uuid)'),
+  ('authenticated', 'create_pin(text,double precision,double precision,text,text,text,text,integer[],text)'),
+  ('authenticated', 'set_pin_visibility(uuid,text)'),
+  ('authenticated', 'delete_own_pin(uuid,boolean)'),
+  ('authenticated', 'set_pin_species(uuid,integer[])'),
+  ('anon', 'search_species(text,text)'), ('authenticated', 'search_species(text,text)'),
+  ('anon', 'get_profile_favorite_total(text)'), ('authenticated', 'get_profile_favorite_total(text)'),
+  ('anon', 'list_profile_pins(text,uuid,integer)'), ('authenticated', 'list_profile_pins(text,uuid,integer)'),
+  ('anon', 'get_pin_owner_info(uuid[])'), ('authenticated', 'get_pin_owner_info(uuid[])');
+insert into tests.table_grant_allowlist values
+  ('authenticated', 'public.pin_private_notes', 'SELECT'), ('authenticated', 'public.pin_private_notes', 'INSERT'),
+  ('authenticated', 'public.pin_private_notes', 'UPDATE'), ('authenticated', 'public.pin_private_notes', 'DELETE'),
+  ('anon', 'public.pin_species', 'SELECT'), ('authenticated', 'public.pin_species', 'SELECT'),
+  ('anon', 'public.restricted_zones', 'SELECT'), ('authenticated', 'public.restricted_zones', 'SELECT'),
+  ('anon', 'public.species', 'SELECT'), ('authenticated', 'public.species', 'SELECT'),
+  ('anon', 'public.species_aliases', 'SELECT'), ('authenticated', 'public.species_aliases', 'SELECT');
 -- insert into tests.function_allowlist values ('anon', 'public.example(text)');
 -- insert into tests.table_grant_allowlist values ('authenticated', 'public.example', 'SELECT');
 
