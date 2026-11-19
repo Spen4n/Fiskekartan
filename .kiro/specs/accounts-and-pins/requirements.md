@@ -115,6 +115,14 @@ Date label for decision D-39: "E0 review". Source: `spikes/image-processing/REPO
   - Originals are never publicly accessible and do not stay in Storage. The raw upload in `uploads-raw` is deleted by `raw_cleanup` after processing. Originals that the Web_Client never uploads never reach the server.
   - The Web_Client never relies on its own metadata removal; removal is guaranteed by the server.
 
+Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
+
+- **D-40**: Image processing limits and retry handling (Requirement 17, Requirement 28).
+  - The maximum of 2048 px on the longest side after client-side downscaling stays (D-39 is unchanged). This limit is not fully production-verified. Failures on the first request on a fresh (cold) worker may be caused by hosted CPU or memory limits.
+  - The image processing lease is shortened from 10 minutes to 3 minutes. The hosted Edge Function wall-clock limit is 150 s on the free plan, which is shorter than the 3-minute lease. The processor writes the processed file only if at least 60 s of the lease remain.
+  - `process-upload` makes at most one automatic retry after a transient function failure. The lease and retry rules are in Requirement 17.23 to 17.28.
+  - Local processing times do not prove that the hosted 2 s CPU limit is met. Cloud CPU and memory verification is postponed until before publishing.
+
 ## Requirements
 
 ### Requirement 1: Local development environment and secret handling
@@ -468,6 +476,12 @@ Date label for decision D-39: "E0 review". Source: `spikes/image-processing/REPO
 20. IF an uploaded file is invalid, truncated or corrupt, THEN THE Image_Pipeline SHALL reject the upload with the error code `image_invalid`, even when a decoder could recover part of the image.
 21. THE Image_Pipeline SHALL not depend on EXIF, GPS or other metadata removal in the Web_Client, and SHALL guarantee removal on the server (criterion 6).
 22. THE Image_Pipeline SHALL delete the raw upload in `uploads-raw` after processing through `raw_cleanup` (Requirement 20.4), so that no original file stays in Storage and no original is publicly accessible.
+23. THE Image_Pipeline SHALL grant each processing lease for 3 minutes (D-40) and SHALL write the processed file only if at least 60 s of the lease remain.
+24. WHEN `process-upload` fails with a transient function failure, THE Image_Pipeline SHALL make at most one automatic retry.
+25. THE Image_Pipeline SHALL grant a new processing lease for an image only when the previous lease has been ended safely through `fail_image` or `activate_image` or has expired, so that the same image is never processed concurrently by two processors.
+26. WHEN a retry arrives and the outcome of the first call is unknown, THE Image_Pipeline SHALL return success without processing again if the image is already `active`, and SHALL return `processing_in_progress` if a valid lease exists.
+27. THE Image_Pipeline SHALL let each processing lease expire after 3 minutes, so that no upload stays in `processing_in_progress` permanently, and SHALL fail abandoned `pending` images after 3 hours through the job in criterion 10.
+28. IF all processing attempts for an upload fail, THEN THE Web_Client SHALL show the user an understandable error and offer a new upload request, and THE Image_Pipeline SHALL apply the ownership check, the image limit and the quota rules to that new request without exception.
 
 ### Requirement 18: Image limits and sharing
 
@@ -706,7 +720,7 @@ Date label for decision D-39: "E0 review". Source: `spikes/image-processing/REPO
 8. WHEN the S1 spike finishes, THE S1 report SHALL state FPS, frame times, draw calls and memory for both approaches together with a recommendation.
 9. THE Platform SHALL complete spike E0 before the upload pipeline is built.
 10. THE E0 spike SHALL verify server-side decoding and re-encoding of real JPEG, PNG, WebP and iPhone HEIC files to WebP within the local Edge Function limits for CPU, memory and bundle size (pending verification, see PV-1).
-11. THE E0 spike SHALL verify the signed upload URL lifetime (pending verification, see PV-3), that the Edge Function wall-clock limit is shorter than the 10-minute processing lease, and that `upsert: false` prevents overwrites.
+11. THE E0 spike SHALL verify the signed upload URL lifetime (pending verification, see PV-3), that the Edge Function wall-clock limit is shorter than the 3-minute processing lease (D-40), and that `upsert: false` prevents overwrites.
 12. IF the E0 spike shows that HEIC cannot be processed, THEN THE Platform SHALL report the problem and alternatives and SHALL not change the image requirements without the owner's approval.
 13. THE Platform SHALL verify the format of the `amr` claim in the local Supabase version before account deletion relies on it (pending verification, see PV-2).
 14. THE Platform SHALL install Three.js for spike S1 only when S1 is explicitly started with the owner's permission.
@@ -817,7 +831,7 @@ Date label for decision D-39: "E0 review". Source: `spikes/image-processing/REPO
 - **PV-10 Detecting completion of the globe-to-flat transition (RESOLVED by D-33):** The Web_Client detects Flat_Map_Mode by `zoom >= PROJECTION_TRANSITION_END` (currently 7) using the existing constant, without changing the world-map-foundation implementation (Requirement 27.15). Still to verify in spike S1: that the rendered projection is fully mercator at zoom 7 with no frame lag between the `zoom` event and the rendered frame (Requirement 28.5).
 - **PV-11 Outcome of spike Z1 (D-27):** The map-zone selection method, and therefore the interface, name and location (Database function, client code or both) of the map-zone function, is open until the owner chooses after Z1. The allow-list wording in Requirements 2.10 and 26.14 (`get_map_zones`) is a working name and is revisited after Z1 (Requirements 26.14 to 26.16, 28.16 to 28.25).
 - **PV-12 Storage alert records (D-19):** The storage and data structure of Storage_Alerts and the admin overview are specified in the design and require owner approval as a baseline extension (Requirements 20.13 to 20.19).
-- **PV-14 Server processing at the maximum dimension (spike E0, D-39):** E0 measured 2048 x 2048 images with production-like lazy codec loading: 59 of 61 requests succeeded. The 2 failures (status 546, `WORKER_LIMIT`) were each the first request on a fresh worker (one at 2048 px and one at 1920 px). Requests took 1.1 to 1.8 s against a hosted CPU limit of 2 s that is not enforced locally. A worker killed by the limit leaves the image `pending` with a valid 10-minute lease, so a retry receives `processing_in_progress` until the lease expires. Status: awaiting the owner's decision on the final pixel limit and on retry handling. `process-upload` is not implemented before that decision (Requirements 17.5, 17.7, 17.18 to 17.20).
+- **PV-14 Server processing at the maximum dimension (spike E0, D-39; DECIDED by D-40):** E0 measured 2048 x 2048 images with production-like lazy codec loading: 59 of 61 requests succeeded. The 2 failures (status 546, `WORKER_LIMIT`) were each the first request on a fresh worker (one at 2048 px and one at 1920 px). Requests took 1.1 to 1.8 s against a hosted CPU limit of 2 s that is not enforced locally. A worker killed by the limit leaves the image `pending` with a valid lease (10 minutes at the time of the measurement, now 3 minutes under D-40), so a retry receives `processing_in_progress` until the lease expires. Status: decided by D-40 (2048 px limit kept, 3-minute lease, at most one automatic retry; Requirements 17.5, 17.7, 17.18 to 17.20 and 17.23 to 17.28). Remaining open item: cloud CPU and memory verification before publishing, because local processing times do not prove that the hosted 2 s CPU limit is met. Real-iPhone HEIC verification (PV-1) also remains open.
 - **PV-13 Remaining verifications (D-29):** PV-1 to PV-4 stay open. IF the results require a change to the architecture or product requirements, THEN the change is reported to the owner before it is made (Requirement 28.15).
 
 ## Open Questions

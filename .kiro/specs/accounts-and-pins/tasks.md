@@ -303,57 +303,58 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - Create an isolated spike (for example `spikes/image-processing/`) with real JPEG, PNG, WebP and iPhone HEIC sample files and a local Edge Function that decodes, applies EXIF orientation, resizes to at most 2048 px and re-encodes to WebP without metadata
     - _Requirements: 28.9, 28.10, 17.5_
   - [x] 16.2 Verify limits and assumptions
-    - Local Edge Function CPU, memory and bundle limits (PV-1); signed upload URL lifetime (PV-3); wall-clock limit shorter than the 10-minute processing lease; `upsert: false` prevents overwrites
+    - Local Edge Function CPU, memory and bundle limits (PV-1); signed upload URL lifetime (PV-3); wall-clock limit shorter than the processing lease (3 minutes since D-40); `upsert: false` prevents overwrites
     - _Requirements: 28.10, 28.11, 17.8_
   - [ ] 16.3 Write the E0 report (draft in spikes/image-processing/REPORT.md; iPhone HEIC verification pending the owner's sample photos)
     - Create the report with results per format and per limit; if HEIC cannot be processed, list alternatives without changing any requirement
     - _Requirements: 28.12, 28.15_
 
 - [x] 17. Gate: E0 results, STOP for owner decision
-  - Decided (D-39): client-side downscaling to at most 2048 px, HEIC decoded in the browser, server rejects larger or corrupt files. Task 16.3 stays open for the real iPhone HEIC verification (PV-1); PV-14 stays open for the final pixel limit and retry handling
+  - Decided (D-39): client-side downscaling to at most 2048 px, HEIC decoded in the browser, server rejects larger or corrupt files. Task 16.3 stays open for the real iPhone HEIC verification (PV-1); PV-14 decided by D-40 (2048 px kept, 3-minute lease, at most one automatic retry); cloud CPU/memory verification postponed until before publishing
   - Present the E0 report. If HEIC fails, report the problem and alternatives; the image requirements are not changed without owner approval (D-29, Requirement 28.12)
   - _Requirements: 28.12, 28.15_
 
-- [ ] 18. Step E: upload pipeline, storage, deletion queue and reconciliation
-  - [ ] 18.1 Create the buckets, Storage policies and read helpers
+- [x] 18. Step E: upload pipeline, storage, deletion queue and reconciliation
+  - [x] 18.1 Create the buckets, Storage policies and read helpers
     - Private buckets `pin-images` and `uploads-raw` (10 MB limit, JPEG, PNG, WebP, HEIC); `private.can_read_pin`, `private.can_read_image`; select policy for `pin-images`; no write policies for `anon` or `authenticated`; no read policy on `uploads-raw`
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.8_
-  - [ ] 18.2 Implement `request_upload` and the service-role image functions
-    - `request_upload` (owner check, lowest free slot 0 to 6, `image_limit_reached`), `claim_image_processing` (token, 10-minute lease, `processing_in_progress`), `activate_image`, `fail_image` limited to `service_role`
-    - _Requirements: 17.1, 17.2, 17.3, 17.7, 17.9, 2.3, 2.9, 18.7, 18.9_
-  - [ ] 18.3 Implement the `process-upload` Edge Function
+  - [x] 18.2 Implement `request_upload` and the service-role image functions
+    - `request_upload` (owner check, lowest free slot 0 to 6, `image_limit_reached`), `claim_image_processing` (token, 3-minute lease; new token only when the previous lease has ended or expired; `processing_in_progress`; `already_active` for idempotent retries), `activate_image`, `fail_image`, `release_image_processing` limited to `service_role`
+    - _Requirements: 17.1, 17.2, 17.3, 17.7, 17.9, 17.23, 17.25, 17.26, 2.3, 2.9, 18.7, 18.9_
+  - [x] 18.3 Implement the `process-upload` Edge Function
     - Verify JWT and uploader; magic-byte check; read header dimensions before decoding; reject longest side > 2048 px (`image_too_large`) and corrupt input (`image_invalid`); no server downscaling; EXIF orientation if still present; WebP without EXIF or GPS; write to `pin-images/{image_id}/{token}.webp` with `upsert:false` only if at least 60 s of lease remain; activate; on failure call `fail_image`; schedule raw-file cleanup
-    - Blocked by the PV-14 owner decision (final pixel limit and retry handling); HEIC is decoded in the Web_Client (D-39)
-    - _Requirements: 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.11, 17.13, 17.18, 17.19, 17.20, 17.21, 17.22, 20.12_
-  - [ ] 18.4 Implement the deletion queue worker
+    - At most one automatic retry after a transient failure (D-40); permanent errors call `fail_image`, transient errors call `release_image_processing`; HEIC is decoded in the Web_Client (D-39)
+    - _Requirements: 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.11, 17.13, 17.18, 17.19, 17.20, 17.21, 17.22, 17.23, 17.24, 17.27, 17.28, 20.12_
+  - [x] 18.4 Implement the deletion queue worker
     - `claim_deletion_jobs` (`FOR UPDATE SKIP LOCKED`, `locked_until`), `finish_deletion_job`, `refuse_deletion_job`, the `storage-worker` Edge Function and `pg_cron` tick; job types `raw_cleanup`, `image_purge`, `artifact_cleanup` with the precondition table, idempotent deletes, growing back-off, alert after 10 attempts, completion only at or after `final_pass_after`
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9_
-  - [ ] 18.5 Implement the `storage_alerts` writers
+  - [x] 18.5 Implement the `storage_alerts` writers
     - Create `storage_alerts` and `private.raise_storage_alert` with detail sanitisation (500 characters, token-like strings redacted); no API grants; finishing a job resolves its alerts
     - _Requirements: 20.2, 20.7, 20.11, 20.13, 20.20_
-  - [ ] 18.6 Implement reconciliation and abandoned uploads
+  - [x] 18.6 Implement reconciliation and abandoned uploads
     - `private.reconcile_storage()` daily (files older than 24 h; classification table; unknown image id raises an alert and deletes nothing; resolves `unknown_image_object` alerts) and the 15-minute `abandoned-uploads` job for `pending` images older than 3 hours
     - _Requirements: 17.10, 20.10, 20.11, 20.13_
-  - [ ] 18.7 Implement image removal functions
+  - [x] 18.7 Implement image removal functions
     - `remove_image_from_pin`, `delete_image_everywhere` (uploader only, `blocked_reason = uploader`, `not_owner` otherwise), and the "delete these photos everywhere" option of `delete_own_pin`; none creates a notification
     - _Requirements: 9.10, 18.4, 18.5, 19.5, 19.6, 19.7, 30.17_
-  - [ ] 18.8 Write the Storage policy tests
+  - [x] 18.8 Write the Storage policy tests
     - Owner, other user and Guest reads of `pin-images`; no read of `uploads-raw`; no client writes; signed URL and cache settings checked as configuration examples
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6_
-  - [ ] 18.9 Write the image limit and concurrency tests
+  - [x] 18.9 Write the image limit and concurrency tests
     - **Property 19: A pin never holds more than seven images**
     - Concurrency script: 8 parallel upload requests reserve exactly 7 slots; a copy with 5 inherited images and 3 parallel uploads accepts exactly 2
     - **Validates: Requirements 17.3, 18.1, 18.2, 29.2, 29.3**
-  - [ ] 18.10 Write the queue and reconciliation property tests
+  - [x] 18.10 Write the queue and reconciliation property tests
     - **Property 23: Final-pass time**
     - **Property 24: Deletion job preconditions**
     - **Property 25: Reconciler classification**
     - **Validates: Requirements 20.3, 20.4, 20.5, 20.6, 20.7, 20.10, 20.11, 20.13**
-  - [ ] 18.11 Write the removal and race tests
+  - [x] 18.11 Write the removal and race tests
     - **Property 21: Total removal leaves no references** (uploader removal, administrator removal and account deletion reasons; parallel with favouriting)
     - Concurrency script: activation versus "Delete image everywhere" and versus pin deletion leave no mixed state or orphan file after the final pass; two `process-upload` calls activate once; two workers never process one job twice
+    - **Property 43: interrupted runs, retries with unknown first outcome and concurrent calls activate at most once and leave no stuck processing state or orphaned DB rows/files**
     - **Validates: Requirements 16.3, 16.4, 16.5, 19.6, 19.8, 19.11, 19.12, 29.4, 29.5**
-  - [ ] 18.12 Write the integration tests for `process-upload`
+  - [x] 18.12 Write the integration tests for `process-upload`
     - One to three real examples (JPEG, PNG, WebP, plus HEIC if approved) verifying the output is WebP of at most 2048 px with no EXIF or GPS; worker tick with cron; raw file deleted after processing
     - _Requirements: 17.5, 17.6, 17.11, 20.9_
 
@@ -409,6 +410,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - _Requirements: 16.2, 24.6, 24.7, 24.8, 24.9, 30.2, 30.3, 30.4, 30.7, 30.12, 30.14, 30.28, 30.29, 30.32_
   - [ ] 20.8 Implement `admin_remove_image`
     - Total removal with `blocked_reason` `admin` or `privacy_request`; log; notify only `images.uploader_id` when that account exists; the pin-removal notification takes priority through the unique key
+    - Final integration tests for this function are listed under 20.16 (see TODO in supabase/tests/property/imageRaces.test.ts)
     - _Requirements: 16.3, 19.8, 19.9, 24.9, 30.5, 30.6, 30.7_
   - [ ] 20.9 Implement bulk privatisation
     - `admin_list_public_pins_in_zone` (pages of at most 500), `admin_privatize_pins` (at most 500 ids, server re-verification, skipped pins reported, one `moderation_actions` row per batch with item rows and previous visibility, shared `batch_group_id`, `batch_group_finalized`, hidden notification count increments in the same transaction), `admin_finalize_bulk_privatization`, and the `finalize-stale-bulk-groups` cron job (24 hours idle); no undo; no quota consumed
@@ -441,6 +443,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 20.16 Write the account deletion tests
     - **Property 27: Re-authentication freshness**
     - **Property 28: Account deletion outcome**
+    - Includes the final integration tests for admin image removal and account deletion with the storage pipeline (step E covered these reasons only through private.retire_image; see TODO in supabase/tests/property/imageRaces.test.ts)
     - **Validates: Requirements 16.5, 16.6, 16.7, 22.1, 22.2, 22.3, 22.4, 22.6, 22.8, 22.9**
 
 - [ ] 21. Checkpoint F: moderation and account deletion review, STOP for owner approval
@@ -557,6 +560,9 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
 - [ ] 29. Final checkpoint: full test pass, STOP for owner approval
   - Run `npm test`, `npm run test:db`, `npm run test:db:pgtap`, the concurrency script, `npx tsc -b` and `npm run lint`; record results
   - Report the final state, results, remaining limitations (Known Limitations in requirements.md), the open pre-launch items (GDPR review, storage strategy) and manual verification steps; propose a final commit
+  - Open from step E: bundle the codec WASM locally with the process-upload function instead of fetching it from jsDelivr at cold start (SHA-256 pinned for now)
+  - Open from step E: verify Edge Function CPU (2 s) and memory (256 MB) limits for process-upload in the Supabase cloud before publishing (D-40; local timings do not prove the cloud limit)
+  - Open from step E: decide and implement an upload quota or other abuse limit for request_upload before public launch (no upload quota exists today)
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: all_
 

@@ -1,0 +1,166 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "18.1 Create the buckets, Storage policies and read helpers": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795103077938
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795103326491
+      }
+    ],
+    "18.2 Implement `request_upload` and the service-role image functions": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795103326762
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795103807617
+      }
+    ],
+    "18.5 Implement the `storage_alerts` writers": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795103807823
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795104027555
+      }
+    ],
+    "18.4 Implement the deletion queue worker": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795104027788
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795104979257
+      }
+    ],
+    "18.6 Implement reconciliation and abandoned uploads": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795104979551
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795105556891
+      }
+    ],
+    "18.7 Implement image removal functions": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795105557245
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795105884272
+      }
+    ],
+    "18.3 Implement the `process-upload` Edge Function": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795105884528
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795106832644
+      }
+    ],
+    "18.8 Write the Storage policy tests": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795106832865
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795107363374
+      }
+    ],
+    "18.9 Write the image limit and concurrency tests": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795107363864
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795107564928
+      }
+    ],
+    "18.10 Write the queue and reconciliation property tests": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795107565600
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795107896902
+      }
+    ],
+    "18.11 Write the removal and race tests": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795107897385
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795108689045
+      }
+    ],
+    "18.12 Write the integration tests for `process-upload`": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795108689315
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795109327158
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795109770562
+      },
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795109897515
+      }
+    ],
+    "18. Step E: upload pipeline, storage, deletion queue and reconciliation": [
+      {
+        "executionId": "434b5111-e94d-4df2-8b03-fb7e73d40d0c",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795109327338
+      }
+    ]
+  }
+}

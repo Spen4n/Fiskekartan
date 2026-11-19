@@ -20,3 +20,18 @@ The sign-up trigger `private.handle_new_user` requires a username in the user me
 ## Network exposure
 
 Supabase CLI publishes ports 54321 to 54324 on all interfaces, and Docker Desktop's `"ip"` engine setting has no effect on Windows with WSL 2. A Windows Firewall rule "Fiskekartan: block LAN access to local Supabase" blocks inbound TCP 54321 to 54324 from other devices; local access through 127.0.0.1 is unaffected. Keep the rule while the local stack is used.
+## Storage worker (deletion queue)
+
+The Edge Function `storage-worker` deletes files for the deletion queue. `pg_cron` calls it every minute through `pg_net` (`private.storage_worker_tick`), but only when a job is due **and** two Vault secrets exist: `storage_worker_url` and `storage_worker_service_key`. Without them the tick does nothing.
+
+Local setup (after `npm run db:start` and after every `supabase db reset`, which empties the vault):
+
+```powershell
+./scripts/setup-local-storage-worker.ps1
+```
+
+The script reads the service key from `npx supabase status -o env` at run time and pipes it to `psql` over stdin. It never writes the key to a file. The function URL inside the Docker network is `http://kong:8000/functions/v1/storage-worker`.
+
+If the edge runtime does not see a new function directory, run `npx supabase stop` and `npm run db:start`. `docker restart supabase_edge_runtime_Fishingproject` restarts the worker.
+
+Hosted project: store the project's function URL and the key that the function sees as `SUPABASE_SERVICE_ROLE_KEY` in the Vault under the same two names (SQL editor: `select vault.create_secret('<value>', 'storage_worker_service_key')`). The function rejects any other bearer token with 401.

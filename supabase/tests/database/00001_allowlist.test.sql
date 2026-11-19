@@ -49,6 +49,12 @@ insert into tests.function_allowlist values
   ('anon', 'is_active_image(uuid)'), ('authenticated', 'is_active_image(uuid)');
 insert into tests.table_grant_allowlist values
   ('anon', 'public.pin_images', 'SELECT'), ('authenticated', 'public.pin_images', 'SELECT');
+-- Step E (service_role functions claim_image_processing, activate_image, fail_image,
+-- release_image_processing, claim/finish/fail/refuse_deletion_job are intentionally absent: neither anon nor authenticated may run them)
+insert into tests.function_allowlist values
+  ('authenticated', 'request_upload(uuid,text,bigint)'),
+  ('authenticated', 'remove_image_from_pin(uuid,uuid)'),
+  ('authenticated', 'delete_image_everywhere(uuid)');
 -- insert into tests.function_allowlist values ('anon', 'public.example(text)');
 -- insert into tests.table_grant_allowlist values ('authenticated', 'public.example', 'SELECT');
 

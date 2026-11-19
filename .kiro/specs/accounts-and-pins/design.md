@@ -45,7 +45,7 @@ The design relies on documented behaviour of the Baseline's chosen stack, plus a
 | PV-10 Transition completion detection | Resolved by D-33: `zoom >= PROJECTION_TRANSITION_END` (currently 7). Still to verify in spike S1: fully mercator at zoom 7 with no frame lag; see "Globe Mode and Pin Visibility". |
 | PV-11 Map-zone method and function names | Open (spike Z1, then owner decision). `get_map_zones` is a working name. |
 | PV-12 Storage alert records | Designed in "Storage Alerts and Admin Overview" (owner approved, X12). |
-| PV-14 Server processing at the maximum dimension | Open (E0 result, D-39): 59 of 61 requests at 2048 x 2048 succeeded with lazy codec loading; the 2 failures (546 `WORKER_LIMIT`) were first requests on fresh workers; 1.1 to 1.8 s per request against a hosted 2 s CPU limit not enforced locally; a killed worker leaves the image pending with a valid 10-minute lease, so a retry gets `processing_in_progress` until it expires. Awaiting owner decision on the final pixel limit and retry handling; `process-upload` is not implemented before that. |
+| PV-14 Server processing at the maximum dimension | Decided by D-40 (2048 px limit kept, 3-minute lease, at most one automatic retry; see "Processing Lease and Retry"). E0 result (D-39): 59 of 61 requests at 2048 x 2048 succeeded with lazy codec loading; the 2 failures (546 `WORKER_LIMIT`) were first requests on fresh workers; 1.1 to 1.8 s per request against a hosted 2 s CPU limit not enforced locally. Still open: the 2048 px limit is not fully production-verified, local times do not prove the hosted CPU limit is met, and cloud CPU and memory verification is postponed until before publishing. |
 | PV-13 Remaining verifications | PV-1 to PV-4 stay open. If a result requires a change to architecture or product requirements, it is reported to the owner before any change. |
 
 ## Architecture
@@ -214,7 +214,7 @@ Caller roles: `anon` (A), `authenticated` (U), `authenticated` + admin + MFA (AD
 | `admin_finalize_bulk_privatization(p_batch_group_id uuid)` | ADM | Makes group notifications visible, closes the group, logs | permission | 30.8, 30.11, 30.13 |
 | `admin_list_storage_alerts(p_status text default 'unresolved', p_after bigint default null, p_limit int default 50)` | ADM | Lists Storage_Alerts (see "Storage Alerts and Admin Overview"); `p_status` in `unresolved`, `unreviewed`, `reviewed`, `resolved`; `p_limit` at most 100 | permission | 20.13 to 20.15, 20.17 |
 | `admin_mark_storage_alert_reviewed(p_alert_id bigint)` | ADM | Sets `reviewed_at`/`reviewed_by` once; never sets `resolved_at`; deletes no file | permission | 20.15, 20.16 |
-| `claim_image_processing(p_image_id)`, `activate_image(p_image_id, p_token)`, `fail_image(p_image_id, p_token)` | SR | Baseline 6.4 | `processing_in_progress` | 17.7 to 17.9, 2.3, 2.9 |
+| `claim_image_processing(p_image_id)`, `activate_image(p_image_id, p_token)`, `fail_image(p_image_id, p_token)`, `release_image_processing(p_image_id, p_token)` | SR | Baseline 6.4 with a 3-minute lease (D-40); `release_image_processing` is new (X22). Behaviour in "Processing Lease and Retry". `claim_image_processing` returns `claimed`, `processing_in_progress`, `already_active` or a failed result | `processing_in_progress` | 17.7 to 17.9, 17.23 to 17.28, 2.3, 2.9 |
 | `claim_deletion_jobs(p_limit)`, `finish_deletion_job(...)`, `refuse_deletion_job(...)`, `raise_storage_alert(...)` | SR | Worker side of Baseline 6.6; `finish_deletion_job` also resolves alerts of that job | none | 20.x |
 | `issue_guest_report_ticket(p_ip_hash text)` | SR | Counts tickets of the IP hash and inserts a new ticket under an advisory lock (see "Guest Report Tickets") | `quota_exceeded` | 23.3 to 23.4, 23.12 to 23.15 |
 
@@ -222,7 +222,7 @@ Caller roles: `anon` (A), `authenticated` (U), `authenticated` + admin + MFA (AD
 
 | Function | Trigger | Responsibility |
 |---|---|---|
-| `process-upload(image_id)` | Web_Client after the raw upload finished | Verify JWT and uploader, `claim_image_processing`, magic-byte check, read header dimensions before decoding, reject longest side above 2048 px (`image_too_large`, FK014) and invalid, truncated or corrupt files (`image_invalid`, FK015), decode, EXIF orientation if still present, WebP encode without metadata (no server downscaling, D-39; codecs loaded lazily, WASM bundled and pinned; not implemented before the PV-14 decision), write only if at least 60 s lease remain with `upsert:false` to `pin-images/{image_id}/{token}.webp`, `activate_image`; on failure `fail_image`; best-effort deletion of own new file if activation is rejected |
+| `process-upload(image_id)` | Web_Client after the raw upload finished | Verify JWT and uploader, `claim_image_processing`, magic-byte check, read header dimensions before decoding, reject longest side above 2048 px (`image_too_large`, FK014) and invalid, truncated or corrupt files (`image_invalid`, FK015), decode, EXIF orientation if still present, WebP encode without metadata (no server downscaling, D-39; codecs loaded lazily, WASM bundled and pinned), write only if at least 60 s of the 3-minute lease remain with `upsert:false` to `pin-images/{image_id}/{token}.webp`, `activate_image`; on a permanent error (`image_invalid`, `image_too_large`) `fail_image`; on a transient internal error `release_image_processing`; best-effort deletion of own new file if activation is rejected. See "Processing Lease and Retry" |
 | `delete-account` | Web_Client after `signInWithPassword` | Verify JWT, require `amr` entry `method='password'` with timestamp at most 300 s old (format pending verification PV-2), call `private.prepare_account_deletion(uid)`, then `auth.admin.deleteUser(uid)` |
 | `submit-guest-report` | Web_Client for Guests | Verify the Turnstile token server-side with the secret, compute `HMAC-SHA256(ip, REPORT_IP_SALT)`, call `issue_guest_report_ticket(ip_hash)`, call `submit_report` with the ticket, return the receipt. Failed verification or ticket problems return `invalid_ticket`; the IP limit returns `quota_exceeded` |
 | `storage-worker` | `pg_cron` + `pg_net` every minute | Claim jobs with `SKIP LOCKED`, run the precondition checks, delete objects idempotently, complete or reschedule, raise alerts |
@@ -591,20 +591,37 @@ sequenceDiagram
     R-->>C: image_id + object path, then signed upload URL
     C->>S: upload raw file (local preview shown)
     C->>P: process-upload(image_id) with JWT
-    P->>D: claim_image_processing (token, lease 10 min)
+    P->>D: claim_image_processing (token, lease 3 min)
     alt processing_in_progress
-        P-->>C: processing_in_progress
+        P-->>C: processing_in_progress (client may wait until lease end, at most 3 min, then retry once)
+    else already_active
+        P-->>C: success (idempotent retry)
+    else failed
+        P-->>C: failed result (image_invalid or processing failed)
     else claimed
         P->>S: read raw, sniff magic bytes
         P->>P: read header dimensions, reject over 2048 px or corrupt
         P->>P: decode, orient, WebP, no metadata (no downscaling)
         P->>S: write pin-images/{image_id}/{token}.webp upsert=false (only if >= 60 s lease left)
         P->>D: activate_image(image_id, token)
-        D-->>P: active + enqueue raw_cleanup
+        D-->>P: active + enqueue raw_cleanup (and artifact_cleanup for earlier tokens)
     end
 ```
 
-**Client and server split (D-39, Requirement 17.15 to 17.22).** The Web_Client decodes the selected original (at most 10 MB), applies its orientation and scales it to at most 2048 px before upload; HEIC is decoded in the browser. The server stays the trust boundary: it never trusts the client's scaling or metadata handling and rejects `image_too_large` and `image_invalid` before full decoding where possible. The raw upload is deleted by `raw_cleanup` after processing, so no original stays in Storage. A worker killed by the hosted CPU limit leaves the image `pending` with a valid lease and a retry returns `processing_in_progress` until the lease expires (PV-14, open).
+**Client and server split (D-39, Requirement 17.15 to 17.22).** The Web_Client decodes the selected original (at most 10 MB), applies its orientation and scales it to at most 2048 px before upload; HEIC is decoded in the browser. The server stays the trust boundary: it never trusts the client's scaling or metadata handling and rejects `image_too_large` and `image_invalid` before full decoding where possible. The raw upload is deleted by `raw_cleanup` after processing, so no original stays in Storage. A worker killed by the hosted CPU limit leaves the image `pending` with a valid lease of at most 3 minutes, so a retry returns `processing_in_progress` until the lease expires, unless the processor ended the lease itself (see below).
+
+**Processing Lease and Retry (D-40, Requirement 17.23 to 17.28).** This section records a deviation from Baseline 6.4 (lease length and retry handling). The Baseline file stays unchanged (D-38).
+
+- **Lease length.** The processing lease is 3 minutes (the Baseline value of 10 minutes is replaced). The hosted Edge Function wall-clock limit is 150 s on the free plan, shorter than the lease, so a killed worker always lets the lease expire. The processor writes the processed file only if at least 60 s of the lease remain.
+- **`claim_image_processing(image_id)` (service role).** Under `SELECT ... FOR UPDATE` on the image row it returns one of: `claimed` with a new `processing_token` and `processing_lease_until = now() + interval '3 minutes'`, only if `status = 'pending'` and (`processing_lease_until` is null or `< now()`); `processing_in_progress` if a valid lease exists; `already_active` if `status = 'active'`; a failed result (`image_invalid` or `processing_failed`) if `status = 'failed'`. Other statuses return a failed result and claim nothing.
+- **`activate_image(image_id, token)`.** Succeeds only when `token` equals the current `processing_token`, `processing_lease_until >= now()` and status is `pending`; otherwise it is refused with a `late_write_refused` Storage_Alert (Requirement 20.12).
+- **`fail_image(image_id, token)`.** Used only for permanent errors (`image_invalid`, `image_too_large`). It sets `processing_lease_until = now()`, marks the image `failed`, removes the reservation and enqueues `image_purge`.
+- **`release_image_processing(image_id, token)` (new service-role RPC).** Used for transient internal errors. It ends the lease immediately (`processing_lease_until = now()`) when `token` is current, keeps the status `pending` and keeps the reservation, so the single retry can claim a new token without waiting. It deletes nothing and raises no alert on its own.
+- **Automatic retry.** The Web_Client calls `process-upload`. On a transient failure (status 546 `WORKER_LIMIT`, any 5xx, or a network error) it calls once more and never a third time. If the first answer was `processing_in_progress`, the client may wait until the lease end (at most 3 minutes) and then retry once. If the first call actually finished, the retry gets `already_active` and `process-upload` returns success without processing again, so the retry is idempotent.
+- **Artifacts of earlier tokens.** Each attempt writes to its own path `pin-images/{image_id}/{token}.webp` with `upsert:false`, so a stale file from an earlier token never overwrites the active one. At activation, `activate_image` enqueues `artifact_cleanup` jobs for earlier tokens recorded for the image; the daily reconciler also removes any stray file (Requirement 20.10).
+- **Nothing stays stuck.** A `pending` image whose processors keep failing is failed by the existing 3-hour abandoned-upload job, which removes the reservation and enqueues `image_purge`.
+- **After final failure.** The Web_Client shows a clear English message (for example "The image could not be processed. Please try again.") and the user may start a new `request_upload`. All ownership, slot limit and quota checks apply to the new request. The stuck reservation is released by `fail_image` or by the 3-hour job; until then it occupies a slot.
+- **Caveats (D-40, PV-14).** The 2048 px limit is not fully production-verified; first requests on cold workers may fail from hosted CPU or memory limits. Local processing times do not prove that the hosted 2 s CPU limit is met. Cloud CPU and memory verification is postponed until before publishing.
 
 ### Favourite Copy (Baseline 6.2)
 
@@ -1068,6 +1085,12 @@ Prework reflection: criteria on infrastructure wiring (function grants, bucket s
 
 **Validates: Requirements 30.1, 30.19, 30.22, 29.17, 2.19**
 
+### Property 43: Processing lease and idempotent retry
+
+*For any* sequence of `claim_image_processing`, `release_image_processing`, `fail_image` and `activate_image` calls with arbitrary tokens, times and interleavings on one image, at most one lease is valid at any time; a new token is granted only when the image is `pending` and the previous lease has expired or was ended by release or failure; `activate_image` succeeds only with the current token and an unexpired lease, and at most once; a claim on an `active` image returns `already_active` without changing the image; and every granted lease ends at most 3 minutes after its grant.
+
+**Validates: Requirements 17.7, 17.23, 17.25, 17.26, 17.27**
+
 ## Error Handling
 
 Business errors use the Stable_Error_Codes of Requirement 2.13 as the SQL exception message with a custom SQLSTATE class `FK`, no internal details. The Web_Client maps each code to a user message.
@@ -1244,6 +1267,7 @@ The S1 fallback rule: if real 3D pins miss the targets, the owner decides about 
 | X19 | Guest ticket expiry 10 minutes; ticket purge job every 15 minutes | D-22, D-35; Requirement 23.4, 23.14 | Approved (D-35) |
 | X20 | Future review of the globe-to-flat transition implementation recorded as outside this spec, belongs to `world-map-foundation`, changes nothing now | D-32 | Recorded |
 | X21 | Client-side downscaling replaces server downscaling (Baseline 6.4 resized on the server): the Web_Client decodes, orients and scales to at most 2048 px, including HEIC in the browser; `process-upload` rejects longest side above 2048 px (`image_too_large`, FK014) and corrupt files (`image_invalid`, FK015) and no longer scales. E0 library versions (spike `spikes/image-processing/REPORT.md`): jSquash jpeg 1.6.0, png 3.1.1, webp 1.5.0, resize 2.1.1; libheif-js 1.23.5 (LGPL-3.0, noted for the pre-launch legal/GDPR review). In production `process-upload` loads codecs lazily and bundles and pins the WASM | D-39 (E0 review); Requirement 17.5, 17.15 to 17.22; PV-1, PV-14 | Approved (D-39) |
+| X22 | Processing lease shortened from 10 to 3 minutes; new service-role RPC `release_image_processing(image_id, token)`; `claim_image_processing` returns `claimed`, `processing_in_progress`, `already_active` or a failed result; `fail_image` only for permanent errors; at most one automatic client retry (see "Processing Lease and Retry") | D-40; Requirement 17.23 to 17.28; PV-14 | Approved (D-40) |
 
 ## Decisions Recorded and Open Items
 
