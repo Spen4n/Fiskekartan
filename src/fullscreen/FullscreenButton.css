@@ -1,0 +1,38 @@
+/* Global fullscreen control: top-right corner, above every modal (Pin Creator 6, panels 5, menus 4).
+   Only the button itself takes pointer events, so map gestures are never blocked. */
+.fullscreen-button {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 10;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: #ead5a5;
+  background: linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5);
+  border: 1px solid #a58a53;
+  border-radius: 8px 3px;
+  box-shadow: 0 2px 8px #021711cc;
+  cursor: pointer;
+}
+.fullscreen-button:hover { border-color: #ffe5aa; color: #fff; }
+.fullscreen-button[aria-pressed='true'] { border-color: #f0ce85; color: #fff0bd; }
+.fullscreen-button:focus-visible { outline: 3px solid #ffe4a1; outline-offset: 2px; }
+
+.fullscreen-status {
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 10;
+  margin: 0;
+  padding: 0;
+  color: #ffe2a2;
+  font: 400 14px / 1.3 Georgia, serif;
+  text-shadow: 0 1px 3px #021711;
+  pointer-events: none;
+}
+.fullscreen-status:empty { display: none; }

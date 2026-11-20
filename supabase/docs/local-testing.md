@@ -116,14 +116,18 @@ Open the Pin Creator on a phone (see "On a phone" above) and check:
 7. Landscape: the collapse button shrinks the toolbar to a thin bar with **Show toolbar** and the unsaved dot. Expanding brings Save and Close back. Collapsing never changes the design or marks it unsaved.
 8. Escape (or Close) with unsaved changes shows "Discard changes?" above everything, also while collapsed, and both buttons work in landscape. Rotating back to portrait shows the normal header and footer.
 
-Fullscreen and tap-to-select (task 19.5, phone only):
-1. A small **Enter fullscreen** button (icon) sits next to **Close** in portrait and in the expanded landscape toolbar (hidden when the toolbar is collapsed). It does not appear on desktop or in browsers without fullscreen support. Tap it: the Pin Creator fills the screen and the label becomes **Exit fullscreen**.
-2. In fullscreen the layout uses the whole screen (preview fixed, settings scroll, Save reachable) in both portrait and landscape.
-3. Leave fullscreen with the button, then enter again and leave with the phone's back gesture: the button label follows each time.
-4. Enter fullscreen, then press **Close** (or Discard): the page leaves fullscreen too.
-5. With unsaved changes, enter fullscreen and press Escape (or back): the browser leaves fullscreen first, the editor stays open and nothing is discarded. A second Escape then asks "Discard changes?".
-6. There is no "Drag the preview to rotate it..." text any more. Dragging the preview still rotates the pin and the selected layer still has a light outline.
-7. Tap a shape in the 3D preview: that layer is selected in the list and its values show in the open settings group. Tapping the empty background changes nothing, and a drag (even one that starts on a shape) rotates without selecting. Selecting never marks the design as unsaved.
+Tap-to-select (task 19.5):
+1. There is no "Drag the preview to rotate it..." text any more. Dragging the preview still rotates the pin and the selected layer still has a light outline.
+2. Tap a shape in the 3D preview: that layer is selected in the list and its values show in the open settings group. Tapping the empty background changes nothing, and a drag (even one that starts on a shape) rotates without selecting. Selecting never marks the design as unsaved.
+
+### Global fullscreen
+One fullscreen button for the whole app sits in the top-right corner on desktop and phones (only where the browser supports fullscreen). The Pin Creator has no fullscreen button of its own. Check on a phone:
+1. On the map, tap **Enter fullscreen**: the whole app fills the screen and the button becomes **Exit fullscreen**.
+2. Open the Pin Creator: the page stays fullscreen. The button stays visible and tappable, and it does not cover Close or Save.
+3. Close the Pin Creator: the page is still fullscreen.
+4. Rotate between portrait and landscape: the page stays fullscreen and the layout fits.
+5. Leave fullscreen with the button, enter again and leave with the system back gesture: the button label follows each time.
+6. In fullscreen, all map and editing functions still work (pan, zoom, pins, menus, Pin Creator editing and saving). With unsaved changes, Escape (or back) leaves fullscreen first and does not discard anything. A second Escape asks "Discard changes?".
 
 ### Pin Creator v1 test status
 - PC: the owner approved the Pin Creator layout and functions (accordion, simplified layer list, saving, propagation to map pins).

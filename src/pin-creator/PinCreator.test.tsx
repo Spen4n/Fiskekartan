@@ -387,8 +387,6 @@ describe('PinCreator fullscreen and preview caption', () => {
       document.dispatchEvent(new Event('fullscreenchange'))
     })
   }
-  const dialog = () => screen.getByRole('dialog', { name: 'Pin Creator' })
-
   beforeEach(() => {
     current = null
   })
@@ -400,70 +398,27 @@ describe('PinCreator fullscreen and preview caption', () => {
     delete (HTMLElement.prototype as unknown as Record<string, unknown>).requestFullscreen
   })
 
-  it('shows no fullscreen button when the API is unsupported or on desktop', async () => {
+  it('has no fullscreen button of its own, on phones or desktop', async () => {
     phone()
-    await setup()
-    expect(screen.queryByRole('button', { name: /fullscreen/i })).toBeNull()
-  })
-
-  it('shows no fullscreen button on desktop even when the API exists', async () => {
     installFullscreenApi()
     await setup()
     expect(screen.queryByRole('button', { name: /fullscreen/i })).toBeNull()
   })
 
-  it('requests fullscreen on the dialog and switches the label only after fullscreenchange', async () => {
-    phone()
-    installFullscreenApi()
-    const { user } = await setup()
-    await user.click(screen.getByRole('button', { name: 'Enter fullscreen' }))
-    expect(request).toHaveBeenCalledWith({ navigationUI: 'hide' })
-    expect(request.mock.contexts[0]).toBe(dialog())
-    expect(screen.getByRole('button', { name: 'Enter fullscreen' })).toBeTruthy()
-    setFullscreen(dialog())
-    expect(screen.getByRole('button', { name: 'Exit fullscreen' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Exit fullscreen' }))
-    expect(exit).toHaveBeenCalledTimes(1)
-  })
-
-  it('follows an exit made by the browser or system gesture', async () => {
-    phone()
-    installFullscreenApi()
-    const { user } = await setup()
-    await user.click(screen.getByRole('button', { name: 'Enter fullscreen' }))
-    setFullscreen(dialog())
-    setFullscreen(null)
-    expect(screen.getByRole('button', { name: 'Enter fullscreen' })).toBeTruthy()
-  })
-
-  it('stays "Enter fullscreen" when the request is rejected', async () => {
-    phone()
-    installFullscreenApi()
-    request.mockImplementation(() => Promise.reject(new Error('denied')))
-    const { user } = await setup()
-    await user.click(screen.getByRole('button', { name: 'Enter fullscreen' }))
-    expect(await screen.findByText('Fullscreen is not available.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Enter fullscreen' })).toBeTruthy()
-  })
-
-  it('leaves fullscreen when the Pin Creator closes', async () => {
-    phone()
+  it('closing never exits fullscreen', async () => {
     installFullscreenApi()
     const { user, onClose } = await setup()
-    await user.click(screen.getByRole('button', { name: 'Enter fullscreen' }))
-    setFullscreen(dialog())
+    setFullscreen(document.documentElement)
     await user.click(screen.getByRole('button', { name: 'Close' }))
-    expect(exit).toHaveBeenCalled()
+    expect(exit).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('does not run the discard flow on an Escape that arrives while fullscreen', async () => {
-    phone()
     installFullscreenApi()
     const { user, onClose } = await setup()
     await user.click(screen.getByRole('button', { name: 'Cube' }))
-    await user.click(screen.getByRole('button', { name: 'Enter fullscreen' }))
-    setFullscreen(dialog())
+    setFullscreen(document.documentElement)
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(onClose).not.toHaveBeenCalled()

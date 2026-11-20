@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useIsLandscapePhone } from '../hooks/useIsLandscapePhone'
-import { useIsMobile } from '../hooks/useIsMobile'
+import { isFullscreenActive } from '../fullscreen/fullscreenApi'
 import { PALETTE_V1 } from '../pin-design/palettes/v1'
 import {
   GAP_VALUES, MAX_ROTATION, ROTATION_STEP, SHAPE_KINDS, SHAPE_SIZES,
@@ -24,41 +24,8 @@ const GAP_NAMES: Record<Gap, string> = { 0: 'None', 1: 'Small', 2: 'Large' }
 const GAP_SUMMARY: Record<Gap, string> = { 0: 'No gap', 1: 'Small gap', 2: 'Large gap' }
 const SAVED_MESSAGE = 'Pin design saved.'
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
-
-// Fullscreen API with the older webkit names as a defensive fallback (older iPad/Safari).
-type FsDocument = Document & {
-  webkitFullscreenEnabled?: boolean
-  webkitFullscreenElement?: Element | null
-  webkitExitFullscreen?: () => Promise<void> | void
-}
-type FsElement = HTMLElement & { webkitRequestFullscreen?: (options?: FullscreenOptions) => Promise<void> | void }
-
-function fullscreenElement(): Element | null {
-  const doc = document as FsDocument
-  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null
-}
-
-/** True when the browser allows fullscreen and elements can request it. Otherwise no button is shown. */
-function fullscreenSupported(): boolean {
-  const doc = document as FsDocument
-  if (!(doc.fullscreenEnabled || doc.webkitFullscreenEnabled)) return false
-  const el = document.documentElement as FsElement
-  return typeof el.requestFullscreen === 'function' || typeof el.webkitRequestFullscreen === 'function'
-}
-
-const FULLSCREEN_UNAVAILABLE = 'Fullscreen is not available.'
-
-function FullscreenIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {active ? (
-        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-      ) : (
-        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-      )}
-    </svg>
-  )
-}
+/** The global fullscreen button lives outside the dialog; it joins the Tab cycle through this marker. */
+const GLOBAL_CONTROL = '[data-global-control]'
 
 type GroupId = 'shape' | 'colour' | 'size' | 'rotx' | 'roty' | 'gap'
 
@@ -133,72 +100,6 @@ function Editor({ saved, loadFailed, onClose }: EditorProps) {
   const collapsed = landscape && toolbarCollapsed
   const actionsId = `${titleId}-actions`
 
-  // Optional fullscreen, phones only. The target is the dialog element itself: it then fills the screen,
-  // stays on top (top layer) and the backdrop is not needed. State only follows fullscreenchange.
-  const mobile = useIsMobile()
-  const showFullscreen = (mobile || landscape) && fullscreenSupported()
-  const [isFullscreen, setIsFullscreen] = useState(false)
-  const enteredFullscreen = useRef(false)
-  useEffect(() => {
-    const sync = () => {
-      const active = fullscreenElement() !== null && fullscreenElement() === dialogRef.current
-      if (!active) enteredFullscreen.current = false
-      setIsFullscreen(active)
-    }
-    document.addEventListener('fullscreenchange', sync)
-    document.addEventListener('webkitfullscreenchange', sync)
-    return () => {
-      document.removeEventListener('fullscreenchange', sync)
-      document.removeEventListener('webkitfullscreenchange', sync)
-    }
-  }, [])
-  /** Leaves fullscreen if the Pin Creator entered it. Safe to call when not active. */
-  const leaveFullscreen = useCallback(() => {
-    if (!enteredFullscreen.current) return
-    enteredFullscreen.current = false
-    const doc = document as FsDocument
-    if (fullscreenElement() === null) return
-    try {
-      const result = doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.()
-      Promise.resolve(result).catch(() => {})
-    } catch {
-      // Already out of fullscreen.
-    }
-  }, [])
-  useEffect(() => leaveFullscreen, [leaveFullscreen]) // on unmount
-  function toggleFullscreen() {
-    if (isFullscreen) {
-      enteredFullscreen.current = true
-      leaveFullscreen()
-      return
-    }
-    const el = dialogRef.current as FsElement | null
-    if (!el) return
-    try {
-      const result = el.requestFullscreen
-        ? el.requestFullscreen({ navigationUI: 'hide' })
-        : el.webkitRequestFullscreen?.({ navigationUI: 'hide' })
-      enteredFullscreen.current = true
-      Promise.resolve(result).catch(() => {
-        enteredFullscreen.current = false
-        setMessage({ kind: 'error', text: FULLSCREEN_UNAVAILABLE })
-      })
-    } catch {
-      enteredFullscreen.current = false
-      setMessage({ kind: 'error', text: FULLSCREEN_UNAVAILABLE })
-    }
-  }
-  const fullscreenButton = showFullscreen && (
-    <button
-      type="button"
-      className="pin-creator__button pin-creator__fullscreen"
-      aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-      onClick={toggleFullscreen}
-    >
-      <FullscreenIcon active={isFullscreen} />
-    </button>
-  )
-
   const dirty = !designsEqual(draft, saved)
   const valid = validatePinDesign(draft).ok
   const count = draft.shapes.length
@@ -220,23 +121,18 @@ function Editor({ saved, loadFailed, onClose }: EditorProps) {
     return () => opener?.focus()
   }, [])
 
-  const closeEditor = useCallback(() => {
-    leaveFullscreen()
-    onClose()
-  }, [leaveFullscreen, onClose])
-
   const requestClose = useCallback(() => {
     if (saving) return
     if (dirty) setConfirming(true)
-    else closeEditor()
-  }, [saving, dirty, closeEditor])
+    else onClose()
+  }, [saving, dirty, onClose])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       // While fullscreen, Escape belongs to the browser: it leaves fullscreen first. The close/discard
       // flow only runs on a later Escape. (Most browsers do not even deliver this keydown.)
-      if (fullscreenElement() !== null) return
+      if (isFullscreenActive()) return
       if (confirming) setConfirming(false)
       else requestClose()
     }
@@ -244,24 +140,43 @@ function Editor({ saved, loadFailed, onClose }: EditorProps) {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [confirming, requestClose])
 
-  // Keep Tab inside the dialog.
-  function onDialogKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Tab' || !dialogRef.current) return
-    const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => el.offsetParent !== null || el === document.activeElement,
-    )
-    if (items.length === 0) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    const active = document.activeElement
-    if (event.shiftKey && (active === first || active === dialogRef.current)) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault()
-      first.focus()
+  // Keep Tab inside the dialog. The global fullscreen button (data-global-control) is part of the cycle:
+  // it comes after the last dialog control and before the first one. Listening on the document means the
+  // trap also runs while that outside button has focus.
+  useEffect(() => {
+    function onTab(event: KeyboardEvent) {
+      const dialog = dialogRef.current
+      if (event.key !== 'Tab' || !dialog) return
+      const active = document.activeElement
+      const globals = Array.from(document.querySelectorAll<HTMLElement>(GLOBAL_CONTROL)).filter(
+        (el) => !dialog.contains(el) && !(el as HTMLButtonElement).disabled,
+      )
+      const inDialog = active !== null && dialog.contains(active)
+      const onGlobal = active instanceof HTMLElement && globals.includes(active)
+      if (!inDialog && !onGlobal) return
+      const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => el.offsetParent !== null || el === active,
+      )
+      const cycle = [...items, ...globals]
+      if (cycle.length === 0) return
+      const index = active ? cycle.indexOf(active as HTMLElement) : -1
+      let target: HTMLElement | undefined
+      if (event.shiftKey) {
+        if (active === dialog || index === 0) target = cycle[cycle.length - 1]
+        else if (onGlobal) target = cycle[index - 1]
+      } else if (index === cycle.length - 1) {
+        target = cycle[0]
+      } else if (onGlobal || (index >= 0 && index === items.length - 1)) {
+        target = cycle[index + 1]
+      }
+      if (target) {
+        event.preventDefault()
+        target.focus()
+      }
     }
-  }
+    document.addEventListener('keydown', onTab)
+    return () => document.removeEventListener('keydown', onTab)
+  }, [])
 
   async function onSave() {
     if (saving || !dirty) return
@@ -321,7 +236,6 @@ function Editor({ saved, loadFailed, onClose }: EditorProps) {
         aria-labelledby={titleId}
         tabIndex={-1}
         ref={dialogRef}
-        onKeyDown={onDialogKeyDown}
       >
         {landscape ? (
           <header className="pin-creator__header pin-creator__toolbar" data-collapsed={collapsed}>
@@ -339,7 +253,6 @@ function Editor({ saved, loadFailed, onClose }: EditorProps) {
             </span>
             {messageEl}
             <div id={actionsId} className="pin-creator__toolbar-actions" hidden={collapsed}>
-              {fullscreenButton}
               <button
                 type="button"
                 className="pin-creator__button pin-creator__button--primary"
@@ -372,7 +285,6 @@ function Editor({ saved, loadFailed, onClose }: EditorProps) {
             <span className="pin-creator__dirty" role="status">
               {dirty ? 'Unsaved changes' : ''}
             </span>
-            {fullscreenButton}
             <button type="button" className="pin-creator__button" onClick={requestClose}>
               Close
             </button>
@@ -549,7 +461,7 @@ function Editor({ saved, loadFailed, onClose }: EditorProps) {
             </h3>
             <p>Your unsaved changes will be lost. Your saved pin design stays as it is.</p>
             <div className="pin-creator__row">
-              <button type="button" className="pin-creator__button" onClick={closeEditor}>
+              <button type="button" className="pin-creator__button" onClick={onClose}>
                 Discard
               </button>
               <button

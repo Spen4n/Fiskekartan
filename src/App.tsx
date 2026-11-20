@@ -3,6 +3,7 @@ import { AuthProvider } from './auth'
 import BackgroundScene from './components/BackgroundScene'
 import MainMenuOverlay from './components/MainMenuOverlay'
 import MapLibreContainer from './components/MapLibreContainer'
+import { FullscreenButton, FullscreenProvider } from './fullscreen'
 import { initialGlobeZoom } from './map/initialGlobeZoom'
 import OwnDesignProvider from './pin-creator/OwnDesignProvider'
 import OwnPinsProvider from './pins/OwnPinsProvider'
@@ -21,6 +22,7 @@ function App() {
     initialGlobeZoom(window.innerWidth, window.innerHeight, INITIAL_CENTER[1]),
   )
   return (
+    <FullscreenProvider>
     <AuthProvider>
       <OwnDesignProvider>
       <OwnPinsProvider>
@@ -39,10 +41,13 @@ function App() {
             {/* After PinLayer so the open Mobile_Menu stacks above the pin info card. */}
             <MainMenuOverlay />
           </MapLibreContainer>
+          {/* The one global fullscreen control. Last in the DOM, above every modal. */}
+          <FullscreenButton />
         </PlacementStateProvider>
       </OwnPinsProvider>
       </OwnDesignProvider>
     </AuthProvider>
+    </FullscreenProvider>
   )
 }
 

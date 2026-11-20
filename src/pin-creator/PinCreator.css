@@ -39,6 +39,10 @@
   color: #ffe2a2;
   font: 500 24px / 1.2 Georgia, serif;
 }
+/* Room for the global fullscreen button (44 px + gap) in the top-right corner, wherever the dialog reaches it. */
+@media (max-width: 1000px), (max-height: 820px) {
+  .pin-creator__header { padding-right: 52px; }
+}
 .pin-creator__dirty { flex: 1; min-height: 1.4em; color: #f0ce85; font-size: 14px; }
 .pin-creator__heading { margin: 8px 0 6px; color: #ffe2a2; font: 500 17px / 1.2 Georgia, serif; }
 
@@ -131,7 +135,6 @@
   cursor: pointer;
 }
 .pin-creator__icon-button { min-width: 44px; padding: 6px 8px; }
-.pin-creator__fullscreen { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 6px 10px; }
 .pin-creator__button--primary { border-color: #f0ce85; color: #fff0bd; }
 .pin-creator__choice[aria-pressed='true'] {
   border-color: #f0ce85;

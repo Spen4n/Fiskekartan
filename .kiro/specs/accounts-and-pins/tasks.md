@@ -368,14 +368,14 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 19.3 Write the flame level property test
     - **Property 30: Flame level mapping**
     - **Validates: Requirements 26.2, 26.3**
-  - [-] 19.4 Implement the shared Pin_Renderer
+  - [ ] 19.4 Implement the shared Pin_Renderer
     - Implement the `PinRenderer` interface from design.md with approach B (separate Three.js canvas above MapLibre, owner decision after S1); `setPins`, `setEnabled`, `invalidate`, `renderPreview`, `dispose`; padlock for private pins and flames; redraw on demand only, no continuous loop; renderer failure falls back to a map without 3D pins
     - Approach B requirements: clicks and taps on 3D pins work (own hit testing); the canvas never blocks panning or zooming (`pointer-events: none`, input handled through the map); positions stay in sync with the map (`map.project()` in the `render` event); resizes, device pixel ratio and mobile layouts are handled; at most 20 visible pins; pins only at `zoom >= PROJECTION_TRANSITION_END` (7)
     - The S1 pin appearance is a test design only; follow-up: single long frames during fast zoom reversals with a cold tile cache (no map optimisation now)
     - Install nothing new beyond the Three.js already approved
     - Style C made permanent (owner decision); softer map lighting; static screen-space padlock; temporary switch removed.
     - _Requirements: 27.1, 27.2, 27.5, 27.11, 27.12, 27.13, 8.7, 8.8, 7.9_
-  - [ ] 19.5 Implement the Pin Creator v1 editor
+  - [-] 19.5 Implement the Pin Creator v1 editor
     - Create `src/pin-creator/`: nine shapes, 48 palette colours, 1 to 3 shapes, sizes S/M/L, X and Y rotation in 15 degree steps (no Z), stacking order change, gap choice, rotatable preview using the shared renderer
     - Open: no UI for changing the stacking order (up/down arrows removed by owner decision; internal support remains; drag-and-drop possible later). Tap-to-select of 3D shapes has automated tests; full manual verification pending.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.7, 7.8, 7.9, 7.11_
