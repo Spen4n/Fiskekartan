@@ -2,6 +2,8 @@
  * Narrow, mockable view of the Supabase client used by the auth UI.
  * Components depend on this interface only, so tests inject a fake.
  */
+import type { PinDesign } from '../pin-design/types'
+
 export interface AuthUser {
   id: string
   email: string | null
@@ -64,6 +66,23 @@ export interface OwnPin {
   /** `favorite` is a private copy of another user's public pin. */
   pinType: 'normal' | 'favorite'
   createdAt: string
+}
+
+/**
+ * The signed-in user's own pin design (`public.user_pin_designs`, one row per user).
+ * Row-level security limits both calls to the caller's own row.
+ */
+export interface PinDesignBackend {
+  /**
+   * The stored `design_data` of the caller, unvalidated (the caller validates it), or `null` when
+   * there is no row. Never rejects on database errors.
+   */
+  getOwnDesign(): Promise<{ design: unknown; error: BackendError | null }>
+  /**
+   * Updates the caller's row. The database CHECK (`is_valid_pin_design`) is the last line of
+   * defence; a violation arrives as error code `23514`. Code `not_found` means no row was updated.
+   */
+  saveOwnDesign(design: PinDesign): Promise<{ error: BackendError | null }>
 }
 
 export interface PinsBackend {

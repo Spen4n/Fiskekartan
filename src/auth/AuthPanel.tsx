@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState, type FormEvent } from 'react'
+﻿import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import PinCreator from '../pin-creator/PinCreator'
 import { useAuth } from './AuthContext'
 import { validateSignIn, validateSignUp } from './validation'
 import './AuthPanel.css'
@@ -19,6 +20,8 @@ export default function AuthPanel({ onClose }: AuthPanelProps) {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [creatorOpen, setCreatorOpen] = useState(false)
+  const closeCreator = useCallback(() => setCreatorOpen(false), [])
 
   // Focus the panel on open and give focus back to the opener on close.
   useEffect(() => {
@@ -27,13 +30,15 @@ export default function AuthPanel({ onClose }: AuthPanelProps) {
     return () => opener?.focus()
   }, [])
 
+  // While the Pin Creator is open it handles Escape itself.
   useEffect(() => {
+    if (creatorOpen) return
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  }, [onClose, creatorOpen])
 
   function switchMode(next: Mode) {
     setMode(next)
@@ -83,6 +88,9 @@ export default function AuthPanel({ onClose }: AuthPanelProps) {
     body = (
       <>
         <p className="auth-panel__who">Signed in as {auth.username ?? auth.email ?? 'your account'}</p>
+        <button type="button" className="auth-panel__button" onClick={() => setCreatorOpen(true)}>
+          Edit Pin Design
+        </button>{' '}
         <button type="button" className="auth-panel__button" onClick={onSignOut}>
           Sign out
         </button>
@@ -162,23 +170,26 @@ export default function AuthPanel({ onClose }: AuthPanelProps) {
   }
 
   return (
-    <div
-      className="auth-panel"
-      role="dialog"
-      aria-labelledby="auth-panel-title"
-      tabIndex={-1}
-      ref={panelRef}
-    >
-      <h2 id="auth-panel-title" className="auth-panel__title">
-        My Profile
-      </h2>
-      {body}
-      <p className="auth-panel__error" role="alert">
-        {error}
-      </p>
-      <button type="button" className="auth-panel__close" onClick={onClose}>
-        Close
-      </button>
-    </div>
+    <>
+      <div
+        className="auth-panel"
+        role="dialog"
+        aria-labelledby="auth-panel-title"
+        tabIndex={-1}
+        ref={panelRef}
+      >
+        <h2 id="auth-panel-title" className="auth-panel__title">
+          My Profile
+        </h2>
+        {body}
+        <p className="auth-panel__error" role="alert">
+          {error}
+        </p>
+        <button type="button" className="auth-panel__close" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {creatorOpen && auth.status === 'signed-in' && <PinCreator onClose={closeCreator} />}
+    </>
   )
 }

@@ -1,5 +1,13 @@
 ﻿import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import type { AuthBackend, AuthUser, BackendError, PermitRequired, PinVisibility, PinsBackend } from './backend'
+import type {
+  AuthBackend,
+  AuthUser,
+  BackendError,
+  PermitRequired,
+  PinDesignBackend,
+  PinVisibility,
+  PinsBackend,
+} from './backend'
 
 /**
  * Only the public URL and the publishable (anon) key are ever used in the browser.
@@ -127,6 +135,33 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
   }
 }
 
+/**
+ * Own pin design on the shared client. Both calls rely on row-level security: the select policy
+ * returns only the caller's row, and the update grant covers `design_data` only.
+ */
+export function createSupabasePinDesignBackend(client: SupabaseClient): PinDesignBackend {
+  return {
+    async getOwnDesign() {
+      const { data, error } = await client.from('user_pin_designs').select('design_data').maybeSingle()
+      if (error) return { design: null, error: toBackendError(error) }
+      return { design: data ? (data as { design_data: unknown }).design_data : null, error: null }
+    },
+    async saveOwnDesign(design) {
+      const { data: sessionData } = await client.auth.getSession()
+      const userId = sessionData.session?.user.id
+      if (!userId) return { error: { code: 'not_signed_in', message: 'Not signed in.' } }
+      const { data, error } = await client
+        .from('user_pin_designs')
+        .update({ design_data: design })
+        .eq('user_id', userId)
+        .select('user_id')
+      if (error) return { error: toBackendError(error) }
+      if (!data || data.length === 0) return { error: { code: 'not_found', message: 'No design row.' } }
+      return { error: null }
+    },
+  }
+}
+
 // One shared client, so auth and pins use the same session (a second client would
 // share the storage key and log a "multiple GoTrueClient" warning).
 let defaultClient: SupabaseClient | null | undefined
@@ -148,4 +183,9 @@ export function createDefaultBackend(): AuthBackend | null {
 export function createDefaultPinsBackend(): PinsBackend | null {
   const client = getDefaultClient()
   return client ? createSupabasePinsBackend(client) : null
+}
+
+export function createDefaultPinDesignBackend(): PinDesignBackend | null {
+  const client = getDefaultClient()
+  return client ? createSupabasePinDesignBackend(client) : null
 }

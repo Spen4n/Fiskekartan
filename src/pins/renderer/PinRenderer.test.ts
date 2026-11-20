@@ -41,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('ThreePinRenderer', () => {
@@ -180,8 +181,104 @@ describe('ThreePinRenderer', () => {
     expect(map.container.querySelector('canvas')).toBeNull()
   })
 
-  it('renderPreview is not implemented in this step', () => {
+  it('renderPreview returns a handle that draws into the given canvas and disposes it', () => {
     const { renderer } = setup()
-    expect(() => renderer.renderPreview()).toThrow(/not implemented/)
+    const canvas = document.createElement('canvas')
+    const handle = renderer.renderPreview(canvas, FLOTET_V1)
+    const preview = fakeWebGL.instances[1]
+    expect(preview.parameters.canvas).toBe(canvas)
+    handle.dispose()
+    expect(preview.dispose).toHaveBeenCalledTimes(1)
+  })
+})
+
+// Temporary pin-style comparison (?pinStyle=a|b|c|d).
+describe('pin styles B and C', () => {
+  let now: number
+  const created: ThreePinRenderer[] = []
+  function setupStyle(style: 'a' | 'b' | 'c' | 'd') {
+    const map = new MockMap()
+    map.zoom = 12
+    const triggerRepaint = vi.fn()
+    ;(map as unknown as { triggerRepaint: () => void }).triggerRepaint = triggerRepaint
+    const renderer = new ThreePinRenderer(style)
+    renderer.attach(map as unknown as MapLibreMap)
+    created.push(renderer)
+    return { map, renderer, gl: fakeWebGL.instances[fakeWebGL.instances.length - 1], triggerRepaint }
+  }
+  function tick(ms = 100) {
+    now += ms
+    flushRaf()
+  }
+  function setHidden(hidden: boolean) {
+    Object.defineProperty(document, 'visibilityState', { value: hidden ? 'hidden' : 'visible', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+
+  beforeEach(() => {
+    now = 1000
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    setHidden(false)
+  })
+  afterEach(() => {
+    created.splice(0).forEach((r) => r.dispose())
+    setHidden(false)
+  })
+
+  it.each(['c', 'd'] as const)('%s redraws only the overlay at a low rate, never repaints the map, and stops on every failed condition', (style) => {
+    const { map, renderer, gl, triggerRepaint } = setupStyle(style)
+    renderer.setPins([pin('a', 400, 300)])
+    renderer.setEnabled(true)
+    const renders = vi.fn()
+    map.on('render', renders)
+    gl.render.mockClear()
+    tick(10) // below 1/12 s since the last draw: skipped
+    expect(gl.render).not.toHaveBeenCalled()
+    tick(100)
+    tick(100)
+    expect(gl.render).toHaveBeenCalledTimes(2)
+    expect(renders).not.toHaveBeenCalled()
+    expect(triggerRepaint).not.toHaveBeenCalled()
+
+    setHidden(true)
+    expect(rafQueue).toHaveLength(0)
+    gl.render.mockClear()
+    tick(100)
+    expect(gl.render).not.toHaveBeenCalled()
+    setHidden(false)
+    expect(rafQueue).toHaveLength(1)
+
+    renderer.setEnabled(false)
+    expect(rafQueue).toHaveLength(0)
+    renderer.setEnabled(true)
+    renderer.setPins([])
+    flushRaf() // the invalidate draw finds no pins
+    tick(100)
+    expect(rafQueue).toHaveLength(0)
+
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    renderer.setPins([pin('a', 400, 300)])
+    flushRaf()
+    expect(rafQueue).toHaveLength(0)
+  })
+
+  it('A and B never start a loop while idle', () => {
+    for (const style of ['a', 'b'] as const) {
+      const { renderer } = setupStyle(style)
+      renderer.setPins([pin('a', 400, 300)])
+      renderer.setEnabled(true)
+      expect(rafQueue).toHaveLength(0)
+    }
+  })
+
+  it('B tilts toward the viewer yet keeps the base anchored at the projected point', () => {
+    const { renderer } = setupStyle('b')
+    renderer.setPins([pin('a', 400, 300)])
+    renderer.setEnabled(true)
+    const hit = renderer.pickPin({ x: 400, y: 300 })
+    expect(hit).toMatchObject({ id: 'a', x: 400, y: 300 })
+    expect(hit!.height).toBeGreaterThan(10)
+    expect(renderer.pickPin({ x: 400, y: 300 - hit!.height + 2 })?.id).toBe('a')
+    expect(renderer.pickPin({ x: 400, y: 300 - hit!.height - 20 })).toBeNull()
   })
 })

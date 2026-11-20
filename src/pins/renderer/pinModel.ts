@@ -1,57 +1,11 @@
-// Shared 3D pin model (moved from spike S1; the spike stays untouched and src/ never imports it).
-// 9 shared geometries, at most 48 shared materials (one per palette index), shapes stacked bottom-up.
-// The pin appearance is the S1 test design, not the final visual design.
+// Shared 3D pin model. Layout comes from the pure computePinLayout (pinLayout.ts), geometries from
+// the shared geometry cache (at most 9) and materials from the shared material cache (at most 48),
+// so no pin allocates its own geometry or material. Map pins and the Pin Creator preview use the same code.
 import * as THREE from 'three'
-import { PALETTE_V1 } from '../../pin-design/palettes/v1'
-import type { PinDesign, ShapeKind } from '../../pin-design/types'
-
-const SIZE: Record<string, number> = { S: 0.6, M: 0.85, L: 1.1 }
-
-function heartGeometry(): THREE.BufferGeometry {
-  const s = new THREE.Shape()
-  s.moveTo(0, -0.5)
-  s.bezierCurveTo(0.1, -0.35, 0.5, -0.15, 0.5, 0.15)
-  s.bezierCurveTo(0.5, 0.45, 0.15, 0.55, 0, 0.3)
-  s.bezierCurveTo(-0.15, 0.55, -0.5, 0.45, -0.5, 0.15)
-  s.bezierCurveTo(-0.5, -0.15, -0.1, -0.35, 0, -0.5)
-  const g = new THREE.ExtrudeGeometry(s, {
-    depth: 0.3,
-    bevelEnabled: true,
-    bevelSize: 0.05,
-    bevelThickness: 0.05,
-    bevelSegments: 2,
-    curveSegments: 10,
-  })
-  g.center()
-  return g
-}
-
-/** At most 9 shared geometries (one per shape kind), unit-sized around the origin. Never disposed. */
-export const GEOMETRIES: Record<ShapeKind, THREE.BufferGeometry> = {
-  sphere: new THREE.SphereGeometry(0.5, 20, 14),
-  cube: new THREE.BoxGeometry(0.8, 0.8, 0.8),
-  cone: new THREE.ConeGeometry(0.5, 1, 20),
-  cylinder: new THREE.CylinderGeometry(0.4, 0.4, 0.8, 20),
-  pyramid: new THREE.ConeGeometry(0.55, 0.9, 4),
-  torus: new THREE.TorusGeometry(0.35, 0.13, 10, 24),
-  capsule: new THREE.CapsuleGeometry(0.28, 0.5, 6, 14),
-  octahedron: new THREE.OctahedronGeometry(0.5),
-  heart: heartGeometry(),
-}
-for (const g of Object.values(GEOMETRIES)) g.computeBoundingBox()
-
-const materials = new Map<number, THREE.MeshStandardMaterial>()
-
-/** Shared material per palette index (at most 48). */
-export function material(color: number): THREE.MeshStandardMaterial {
-  let m = materials.get(color)
-  if (!m) {
-    m = new THREE.MeshStandardMaterial({ color: PALETTE_V1[color], roughness: 0.55, metalness: 0.05 })
-    materials.set(color, m)
-  }
-  return m
-}
-export const materialCount = (): number => materials.size
+import type { PinDesign } from '../../pin-design/types'
+import { getShapeGeometry } from './geometryCache'
+import { getPinMaterial } from './materialCache'
+import { computePinLayout } from './pinLayout'
 
 export interface BuildPinOptions {
   /** Padlock for private pins. */
@@ -60,52 +14,70 @@ export interface BuildPinOptions {
   flame?: number
 }
 
+/** Palette indexes of the padlock parts: amber body, light grey shackle. */
+const PADLOCK_BODY = 20
+const PADLOCK_SHACKLE = 3
+
 /**
- * Builds one pin: shapes stacked bottom-up on the Y axis; base at y = 0.
- *
- * Note (task 19.1 seam): the layout maths (bounding boxes after rotation, stacking with gapAbove,
- * centring) is done here against the shared geometries' bounding boxes. A separate pure
- * `computePinLayout(design)` is not extracted yet; it belongs to 19.1/19.4 completion.
+ * Small padlock built from shared geometries only: a flattened rounded cube for the body and a torus
+ * whose lower half sits hidden inside the body for the shackle (about 880 triangles in total).
+ * Origin: bottom centre of the body, which is 0.36 wide, 0.28 high and 0.2 deep.
  */
+function buildPadlock(): THREE.Group {
+  const lock = new THREE.Group()
+  lock.name = 'padlock'
+  const body = new THREE.Mesh(getShapeGeometry('cube'), getPinMaterial(PADLOCK_BODY))
+  body.scale.set(0.45, 0.35, 0.25)
+  body.position.y = 0.14
+  const shackle = new THREE.Mesh(getShapeGeometry('torus'), getPinMaterial(PADLOCK_SHACKLE))
+  shackle.scale.setScalar(0.3)
+  shackle.position.y = 0.28
+  lock.add(body, shackle)
+  return lock
+}
+
+/** Builds one pin: shapes stacked bottom-up on the Y axis, base at y = 0 (see computePinLayout). */
 export function buildPin(design: PinDesign, opts: BuildPinOptions): THREE.Group {
   const flame = opts.flame ?? 0
+  const layout = computePinLayout(design)
   const group = new THREE.Group()
-  let y = 0
-  for (const s of design.shapes) {
-    const mesh = new THREE.Mesh(GEOMETRIES[s.shape], material(s.color))
-    mesh.scale.setScalar(SIZE[s.size])
-    mesh.rotation.set((s.rotX * Math.PI) / 180, (s.rotY * Math.PI) / 180, 0)
-    mesh.updateMatrix()
-    const box = GEOMETRIES[s.shape].boundingBox!.clone().applyMatrix4(mesh.matrix)
-    mesh.position.y = y - box.min.y
-    mesh.position.x = -(box.min.x + box.max.x) / 2
-    mesh.position.z = -(box.min.z + box.max.z) / 2
+  design.shapes.forEach((s, i) => {
+    const p = layout.shapes[i]
+    const mesh = new THREE.Mesh(getShapeGeometry(s.shape), getPinMaterial(s.color))
+    mesh.scale.setScalar(p.scale)
+    mesh.rotation.set(p.rotation.x, p.rotation.y, p.rotation.z)
+    mesh.position.set(p.position.x, p.position.y, p.position.z)
     group.add(mesh)
-    y += box.max.y - box.min.y + s.gapAbove * 0.15
-  }
-  // Placeholders reuse the shared geometries and palette materials (no extra geometry).
+  })
+  const top = layout.height
   if (opts.padlock) {
-    const body = new THREE.Mesh(GEOMETRIES.cube, material(15))
-    body.scale.setScalar(0.3)
-    body.position.set(0.55, y + 0.15, 0)
-    const shackle = new THREE.Mesh(GEOMETRIES.torus, material(3))
-    shackle.scale.setScalar(0.35)
-    shackle.position.set(0.55, y + 0.3, 0)
-    group.add(body, shackle)
+    const lock = buildPadlock()
+    lock.position.set(0.55, top, 0)
+    group.add(lock)
   }
   if (flame > 0) {
-    const f = new THREE.Mesh(GEOMETRIES.cone, material(flame === 3 ? 37 : 13))
+    const f = new THREE.Mesh(getShapeGeometry('cone'), getPinMaterial(flame === 3 ? 37 : 13))
     f.scale.set(0.35, 0.3 + flame * 0.15, 0.35)
-    f.position.set(0, y + 0.35, 0)
+    f.position.set(0, top + 0.35, 0)
     group.add(f)
   }
-  group.userData.height = y
+  group.userData.height = top
   return group
 }
 
-export function addLights(scene: THREE.Scene): void {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x334433, 1.6))
-  const sun = new THREE.DirectionalLight(0xffffff, 1.8)
-  sun.position.set(0.4, 1, 0.8)
-  scene.add(sun)
+/**
+ * Soft three-point lighting for the dark aquatic map: a cool sky / deep-teal ground hemisphere fill,
+ * a warm key light from the upper left front and a cyan rim light from the right back that outlines
+ * the silhouette against the dark water.
+ */
+export function addLights(scene: THREE.Scene, keyFromFront = false): void {
+  scene.add(new THREE.HemisphereLight(0xdbe9ff, 0x1d3b47, 1.5))
+  const key = new THREE.DirectionalLight(0xfff1dc, 2.0)
+  // Temporary pin-style comparison (B/C): key light higher and more frontal so the top face reads.
+  if (keyFromFront) key.position.set(-0.4, 1.3, 1.2)
+  else key.position.set(-0.5, 0.9, 1)
+  scene.add(key)
+  const rim = new THREE.DirectionalLight(0x6fd3ff, 1.4)
+  rim.position.set(1, 0.4, -0.6)
+  scene.add(rim)
 }

@@ -7,6 +7,8 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { PinDesign } from '../../pin-design/types'
 import { isFlatMapMode } from '../layer/flatMapMode'
 import { addLights, buildPin } from './pinModel'
+import { PIN_SPIN_DEG_PER_S, PIN_SPIN_FPS, PIN_STYLE, PIN_STYLE_FLAGS, PIN_TILT_DEG, type PinStyle } from './pinStyle'
+import { PinPreview, type PreviewHandle, type PreviewOptions } from './PinPreview'
 import { selectVisiblePins, type ProjectedPin } from './selectVisiblePins'
 
 /** Screen pixels per pin unit (a 3-shape pin is about 40 px tall). */
@@ -35,10 +37,7 @@ export interface PinRendererHost {
   detach(): void
 }
 
-/** Handle returned by renderPreview (the design calls it Disposable). */
-export interface PreviewHandle {
-  dispose(): void
-}
+export type { PreviewHandle, PreviewOptions }
 
 export interface PinHit {
   id: string
@@ -56,8 +55,11 @@ export interface PinRenderer extends PinRendererHost {
   setEnabled(enabled: boolean): void
   /** Request one redraw. */
   invalidate(): void
-  /** Not implemented in H3: part of the Pin Creator (task 19.4 remainder). Throws. */
-  renderPreview(canvas: HTMLCanvasElement, design: PinDesign): PreviewHandle
+  /**
+   * Rotatable preview of one design in the given canvas (Pin Creator). Uses the same pin model,
+   * lights and shared caches as the map pins. Throws when WebGL is unavailable.
+   */
+  renderPreview(canvas: HTMLCanvasElement, design: PinDesign, options?: PreviewOptions): PreviewHandle
   /** The pin under a screen point (CSS px in the map container), or null. */
   pickPin(point: { x: number; y: number }): PinHit | null
   dispose(): void
@@ -66,6 +68,8 @@ export interface PinRenderer extends PinRendererHost {
 interface Entry {
   key: string
   wrapper: THREE.Group
+  /** Inner group spun around the pin's own vertical axis (style C). */
+  spin: THREE.Group
   /** Bounding box around the anchor in screen pixels, y pointing up. */
   box: { minX: number; maxX: number; minY: number; maxY: number }
 }
@@ -96,8 +100,13 @@ export class ThreePinRenderer implements PinRenderer {
   private height = 0
   private dpr = 0
 
-  constructor() {
-    addLights(this.scene)
+  private spinRaf = 0
+  private lastFrame = 0
+  private readonly style: PinStyle
+
+  constructor(style: PinStyle = PIN_STYLE) {
+    this.style = style
+    addLights(this.scene, PIN_STYLE_FLAGS[style].frontKeyLight)
   }
 
   attach(map: MapLibreMap): void {
@@ -120,6 +129,7 @@ export class ThreePinRenderer implements PinRenderer {
       canvas.remove()
       throw error
     }
+    renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.setClearColor(0x000000, 0)
     map.getContainer().appendChild(canvas)
     this.map = map
@@ -128,12 +138,15 @@ export class ThreePinRenderer implements PinRenderer {
     map.on('render', this.onRender)
     map.on('resize', this.onResize)
     canvas.addEventListener('webglcontextrestored', this.onContextRestored)
+    document.addEventListener('visibilitychange', this.onVisibility)
     this.resize()
   }
 
   detach(): void {
     if (this.raf) cancelAnimationFrame(this.raf)
     this.raf = 0
+    this.stopSpin()
+    document.removeEventListener('visibilitychange', this.onVisibility)
     if (this.map) {
       this.map.off('render', this.onRender)
       this.map.off('resize', this.onResize)
@@ -180,8 +193,8 @@ export class ThreePinRenderer implements PinRenderer {
     })
   }
 
-  renderPreview(): PreviewHandle {
-    throw new Error('PinRenderer.renderPreview is not implemented yet (Pin Creator, task 19.4 remainder)')
+  renderPreview(canvas: HTMLCanvasElement, design: PinDesign, options?: PreviewOptions): PreviewHandle {
+    return new PinPreview(canvas, design, options)
   }
 
   pickPin(point: { x: number; y: number }): PinHit | null {
@@ -254,6 +267,7 @@ export class ThreePinRenderer implements PinRenderer {
     if (this.raf) cancelAnimationFrame(this.raf)
     this.raf = 0
     this.placed = []
+    this.stopSpin()
     this.renderer?.clear()
     if (this.canvas) this.canvas.style.display = 'none'
   }
@@ -283,10 +297,53 @@ export class ThreePinRenderer implements PinRenderer {
       const entry = this.ensureEntry(byId.get(s.id)!)
       entry.wrapper.position.set(s.x, -s.y, 0)
       entry.wrapper.visible = true
+      entry.spin.rotation.y = this.spinAngle()
       placed.push({ id: s.id, x: s.x, y: s.y, box: entry.box })
     }
     this.placed = placed
     renderer.render(this.scene, this.camera)
+    this.lastFrame = performance.now()
+    this.syncSpin()
+  }
+
+  // ---- Style C: overlay-only spin loop. Never touches the map (no triggerRepaint). ----
+
+  private spinAngle(): number {
+    return PIN_STYLE_FLAGS[this.style].spin ? THREE.MathUtils.degToRad(PIN_SPIN_DEG_PER_S) * (performance.now() / 1000) : 0
+  }
+
+  private spinAllowed(): boolean {
+    if (!PIN_STYLE_FLAGS[this.style].spin || !this.enabled || !this.map || this.placed.length === 0) return false
+    if (document.visibilityState !== 'visible') return false
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+    return true
+  }
+
+  private syncSpin(): void {
+    if (!this.spinAllowed()) this.stopSpin()
+    else if (!this.spinRaf) this.spinRaf = requestAnimationFrame(this.spinTick)
+  }
+
+  private stopSpin(): void {
+    if (this.spinRaf) cancelAnimationFrame(this.spinRaf)
+    this.spinRaf = 0
+  }
+
+  private readonly spinTick = (): void => {
+    this.spinRaf = 0
+    if (!this.spinAllowed() || !this.renderer) return
+    // Skip frames below the target rate, and right after a map-driven draw.
+    if (performance.now() - this.lastFrame >= 1000 / PIN_SPIN_FPS) {
+      const angle = this.spinAngle()
+      for (const entry of this.entries.values()) if (entry.wrapper.visible) entry.spin.rotation.y = angle
+      this.renderer.render(this.scene, this.camera)
+      this.lastFrame = performance.now()
+    }
+    this.spinRaf = requestAnimationFrame(this.spinTick)
+  }
+
+  private readonly onVisibility = (): void => {
+    this.syncSpin()
   }
 
   private ensureEntry(pin: RenderPin): Entry {
@@ -297,12 +354,21 @@ export class ThreePinRenderer implements PinRenderer {
     const wrapper = new THREE.Group()
     wrapper.scale.setScalar(PIN_PX)
     const tilt = new THREE.Group()
-    tilt.rotation.x = VIEW_TILT
-    tilt.add(buildPin(pin.design, { padlock: pin.isPrivate }))
+    tilt.rotation.x = PIN_STYLE_FLAGS[this.style].tilt === 'away' ? VIEW_TILT : THREE.MathUtils.degToRad(PIN_TILT_DEG)
+    const spin = new THREE.Group()
+    spin.add(buildPin(pin.design, { padlock: pin.isPrivate }))
+    tilt.add(spin)
     wrapper.add(tilt)
+    // Box from the tilted group; for C the union of two spin angles so the hit area covers the rotation.
+    const b = new THREE.Box3()
+    for (const a of PIN_STYLE_FLAGS[this.style].spin ? [0, Math.PI / 2] : [0]) {
+      spin.rotation.y = a
+      wrapper.updateMatrixWorld(true)
+      b.union(new THREE.Box3().setFromObject(wrapper))
+    }
+    spin.rotation.y = 0
     wrapper.updateMatrixWorld(true)
-    const b = new THREE.Box3().setFromObject(wrapper)
-    const entry: Entry = { key, wrapper, box: { minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y } }
+    const entry: Entry = { key, wrapper, spin, box: { minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y } }
     this.scene.add(wrapper)
     this.entries.set(pin.id, entry)
     return entry

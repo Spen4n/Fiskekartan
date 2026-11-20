@@ -1,0 +1,304 @@
+/* Pin Creator dialog. Same dark aquatic look with restrained bronze as AuthPanel.css and pins.css. */
+
+.pin-creator__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: #021711b3;
+}
+.pin-creator {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 900px);
+  max-height: min(92vh, 760px);
+  padding: 16px 20px;
+  overflow: hidden;
+  color: #dfc38a;
+  background: linear-gradient(160deg, #123c33f8, #061e19fb);
+  border: 1px solid #a48954;
+  border-radius: 14px 5px;
+  box-shadow: inset 0 0 0 3px #071e1980, 0 6px 24px #021711cc;
+  font: 400 16px / 1.4 Georgia, serif;
+}
+.pin-creator:focus { outline: none; }
+.pin-creator--small { width: min(92vw, 340px); text-align: center; }
+
+.pin-creator__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.pin-creator__title {
+  flex: 0 0 auto;
+  margin: 0;
+  color: #ffe2a2;
+  font: 500 24px / 1.2 Georgia, serif;
+}
+.pin-creator__dirty { flex: 1; min-height: 1.4em; color: #f0ce85; font-size: 14px; }
+.pin-creator__heading { margin: 8px 0 6px; color: #ffe2a2; font: 500 17px / 1.2 Georgia, serif; }
+
+.pin-creator__body {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  overflow: hidden auto;
+  /* Rows hug their content so the desktop look matches the old two-column layout. */
+  align-content: start;
+  row-gap: 0;
+}
+.pin-creator__column { min-width: 0; }
+/* Desktop: the scroll wrapper adds no box; preview and layers share column 1, settings fill column 2. */
+.pin-creator__scroll { display: contents; }
+.pin-creator__preview-pane { position: relative; grid-column: 1; grid-row: 1; min-width: 0; }
+.pin-creator__column--layers { grid-column: 1; grid-row: 2; }
+.pin-creator__column--settings { grid-column: 2; grid-row: 1 / span 2; }
+.pin-creator__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pin-creator__toolbar-actions[hidden], .pin-creator__toolbar [hidden] { display: none !important; }
+.pin-creator__dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: #f0ce85; border-radius: 50%; }
+
+.pin-creator__preview {
+  height: clamp(180px, 34vh, 280px);
+  background: radial-gradient(ellipse at 50% 40%, #12493f, #04140f 75%);
+  border: 1px solid #7d6a40;
+  border-radius: 8px;
+}
+.pin-creator__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  /* Only the preview captures touch gestures, so the rest of the panel scrolls normally. */
+  touch-action: none;
+}
+.pin-creator__canvas:active { cursor: grabbing; }
+.pin-creator__preview-fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: #b79f6c;
+}
+.pin-creator__hint { margin: 6px 0; font-size: 13px; color: #b79f6c; }
+
+.pin-creator__layers { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.pin-creator__layer { display: flex; gap: 6px; align-items: stretch; }
+.pin-creator__layer[data-selected='true'] .pin-creator__layer-select {
+  border-color: #f0ce85;
+  color: #fff0bd;
+  background: radial-gradient(ellipse at top, #3f6847, transparent 70%), #123b2c;
+}
+.pin-creator__layer-select {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+}
+.pin-creator__swatch {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #dfc38a;
+  border-radius: 50%;
+}
+
+.pin-creator__button,
+.pin-creator__choice,
+.pin-creator__icon-button,
+.pin-creator__layer-select {
+  min-height: 44px;
+  padding: 6px 12px;
+  font: inherit;
+  color: #ead5a5;
+  background: linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5);
+  border: 1px solid #a58a53;
+  border-radius: 8px 3px;
+  cursor: pointer;
+}
+.pin-creator__icon-button { min-width: 44px; padding: 6px 8px; }
+.pin-creator__fullscreen { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 6px 10px; }
+.pin-creator__button--primary { border-color: #f0ce85; color: #fff0bd; }
+.pin-creator__choice[aria-pressed='true'] {
+  border-color: #f0ce85;
+  color: #fff0bd;
+  background: radial-gradient(ellipse at top, #3f6847, transparent 70%), #123b2c;
+}
+.pin-creator button:disabled { opacity: 0.45; cursor: not-allowed; }
+.pin-creator button:not(:disabled):hover { border-color: #ffe5aa; color: #fff; }
+
+.pin-creator__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.pin-creator__fieldset { margin: 0 0 10px; padding: 6px 10px 8px; border: 1px solid #7d6a40; border-radius: 8px; min-width: 0; }
+.pin-creator__fieldset legend { padding: 0 6px; color: #ffe2a2; }
+.pin-creator__choices { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.pin-creator__palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.pin-creator__color {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid #3b3320;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.pin-creator__color[aria-pressed='true'] { border-color: #ffe4a1; box-shadow: 0 0 0 2px #04140f, 0 0 0 4px #ffe4a1; }
+
+.pin-creator__rotation { margin-bottom: 10px; }
+.pin-creator__rotation .pin-creator__row { flex-wrap: nowrap; margin: 4px 0; }
+.pin-creator__rotation input[type='range'] { flex: 1; min-width: 0; min-height: 44px; accent-color: #d6a756; }
+.pin-creator__degrees { min-width: 3.2em; text-align: right; color: #fff0bd; }
+
+.pin-creator__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.pin-creator__message { flex: 1 1 200px; min-height: 1.4em; margin: 0; }
+.pin-creator__message[data-kind='ok'] { color: #b8e6a8; }
+.pin-creator__message[data-kind='error'] { color: #ffb4a0; }
+
+.pin-creator__confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 20px;
+  text-align: center;
+  background: #04140ff2;
+  border-radius: inherit;
+}
+
+.pin-creator button:focus-visible,
+.pin-creator input:focus-visible {
+  outline: 3px solid #ffe4a1;
+  outline-offset: 2px;
+}
+
+/* Phones in portrait: full-screen sheet, one column. */
+@media (max-width: 700px) {
+  .pin-creator {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+  }
+  .pin-creator--small { width: min(92vw, 340px); height: auto; border: 1px solid #a48954; border-radius: 14px 5px; }
+  /* Header on top, fixed preview (about 25% of the height), ONE scroll area, footer pinned at the bottom. */
+  .pin-creator__body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .pin-creator__preview-pane {
+    flex: 0 0 140px;
+    flex: 0 0 max(140px, 25vh);
+    flex: 0 0 max(140px, 25dvh);
+    min-height: 0;
+  }
+  .pin-creator__preview { height: 100%; }
+  .pin-creator__scroll {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .pin-creator__footer { flex: 0 0 auto; }
+}
+
+/* Phones in landscape (keep in sync with LANDSCAPE_PHONE_QUERY): full-screen sheet with a compact top
+   toolbar, a fixed preview column and one scroll area. Placed after the width block so it wins on narrow phones. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pin-creator {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+  }
+  .pin-creator--small { width: min(92vw, 340px); height: auto; border: 1px solid #a48954; border-radius: 14px 5px; }
+  .pin-creator__body {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+    gap: 12px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .pin-creator__preview-pane { flex: none; grid-column: 1; grid-row: 1; height: 100%; min-height: 0; }
+  .pin-creator__preview { height: 100%; }
+  .pin-creator__scroll {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .pin-creator__column--layers, .pin-creator__column--settings { grid-column: auto; grid-row: auto; }
+  .pin-creator__heading { margin: 4px 0; }
+
+  /* One compact toolbar replaces the header and the footer. */
+  .pin-creator__toolbar { gap: 8px; margin: 0 0 6px; min-height: 44px; }
+  .pin-creator__toolbar .pin-creator__title { font-size: 19px; }
+  .pin-creator__dirty--compact { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 0; font-size: 13px; }
+  .pin-creator__toolbar .pin-creator__message { flex: 1 1 0; min-width: 0; font-size: 13px; line-height: 1.2; }
+  .pin-creator__toolbar-actions { display: flex; gap: 8px; }
+  .pin-creator__toolbar .pin-creator__button { min-width: 44px; min-height: 44px; padding: 4px 12px; }
+  .pin-creator__toolbar-toggle { flex: 0 0 auto; }
+  /* Collapsed: a thin bar. The expand button is 32 px tall (below the 44 px target) to save height. */
+  .pin-creator__toolbar[data-collapsed='true'] { min-height: 32px; margin-bottom: 4px; }
+  .pin-creator__toolbar[data-collapsed='true'] .pin-creator__toolbar-toggle { min-height: 32px; padding: 0 12px; }
+  .pin-creator__toolbar[data-collapsed='true'] .pin-creator__message { flex: 1 1 0; }
+  .pin-creator__toolbar[data-collapsed='true'] .pin-creator__dirty--compact { margin-left: auto; }
+  .pin-creator__confirm { overflow-y: auto; align-content: safe center; padding: 8px 20px; }
+}
+
+/* Accordion for the settings groups. */
+.pin-creator__accordion { margin: 0 0 8px; border: 1px solid #7d6a40; border-radius: 8px; overflow: hidden; }
+.pin-creator__accordion[data-open='true'] { border-color: #a58a53; }
+.pin-creator__accordion-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  font: inherit;
+  text-align: left;
+  color: #ffe2a2;
+  background: linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5);
+  border: 0;
+  cursor: pointer;
+}
+.pin-creator__accordion-title { flex: 1 1 auto; }
+.pin-creator__accordion-summary { display: inline-flex; align-items: center; gap: 6px; color: #b79f6c; font-size: 14px; }
+.pin-creator__swatch--small { width: 16px; height: 16px; }
+.pin-creator__chevron { flex: 0 0 auto; color: #d6a756; transition: transform 0.15s; }
+.pin-creator__accordion[data-open='true'] .pin-creator__chevron { transform: rotate(180deg); }
+.pin-creator__accordion-region { padding: 8px 10px 10px; }
+.pin-creator__accordion-region[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pin-creator__chevron { transition: none; }
+}

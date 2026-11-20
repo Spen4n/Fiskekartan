@@ -90,3 +90,62 @@ Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.
 - Manual mobile testing: placement and the list were covered during the H3 mobile test on the Samsung Galaxy S22, where the owner approved the mobile UI in general.
 - Before own public pins are introduced, a server-side `list_own_pins` function is needed. The list currently queries `pins` with `visibility = 'private'` because `owner_id` is not granted to clients, so own public pins would not appear.
 - Later improvements: pagination of My Fishing Spots (there is no explicit limit; the API row cap applies) and a review of the error message texts (restricted area, session expired, invalid input).
+
+## Try Pin Creator (v1)
+Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.env` set, `npm run dev`).
+1. Sign in, then open **My Profile** and press **Edit Pin Design**. The Pin Creator opens as a panel (a full-screen sheet on a phone). It starts with your saved design (new accounts: "Flötet").
+2. The preview shows the pin in 3D. Drag it to turn it around; it also turns slowly by itself unless your system asks for reduced motion.
+3. Under **Layers, top to bottom** select a layer: it gets a light outline in the preview. Change its shape (9 choices), colour (48 swatches), size (Small, Medium, Large), **Rotation X** and **Rotation Y** (15° steps, no Z) and **Gap above**.
+4. **Add layer** (up to 3) and the ✕ button (at least 1 stays). The ▲ and ▼ buttons change the stacking order.
+5. **Reset to default** sets the editor back to Flötet. It is only a draft until you save.
+6. After any change the header shows "Unsaved changes" and **Save pin design** becomes available. Press it: "Pin design saved."
+7. Press **Close** with unsaved changes: "Discard changes?" appears. **Keep editing** stays; **Discard** closes and your saved design is not touched. Escape works the same way.
+8. Zoom the map to 7 or higher: all your spots now show the new design (spots that are copies of other users' pins would keep the default; none can exist yet).
+9. Reload the page and sign in again: the design is still there. Sign in as a second user: they have their own design (Flötet) and cannot read or change yours.
+If your browser cannot create a WebGL context, the preview shows "3D preview unavailable" and the editor still works and saves.
+
+## Pin Creator on mobile (layout)
+
+Open the Pin Creator on a phone (see "On a phone" above) and check:
+1. Portrait: the title and **Close** stay at the top, the 3D preview sits directly below and does not scroll, and the whole pin is visible in it.
+2. Portrait: only the area under the preview scrolls (layers and settings). The page behind does not scroll.
+3. Portrait: **Save pin design** and its message are pinned at the bottom and always reachable.
+4. Dragging a finger on the preview rotates the pin; dragging elsewhere scrolls the settings.
+5. Rotate to landscape (no reload): header and footer merge into one top toolbar with the title, a dot and "Unsaved" after a change, **Save**, **Close** and a collapse button. There is no bottom Save panel.
+6. Landscape: preview on the left stays fixed, settings on the right scroll. "Pin design saved." appears in the toolbar after saving.
+7. Landscape: the collapse button shrinks the toolbar to a thin bar with **Show toolbar** and the unsaved dot. Expanding brings Save and Close back. Collapsing never changes the design or marks it unsaved.
+8. Escape (or Close) with unsaved changes shows "Discard changes?" above everything, also while collapsed, and both buttons work in landscape. Rotating back to portrait shows the normal header and footer.
+
+Fullscreen and tap-to-select (task 19.5, phone only):
+1. A small **Enter fullscreen** button (icon) sits next to **Close** in portrait and in the expanded landscape toolbar (hidden when the toolbar is collapsed). It does not appear on desktop or in browsers without fullscreen support. Tap it: the Pin Creator fills the screen and the label becomes **Exit fullscreen**.
+2. In fullscreen the layout uses the whole screen (preview fixed, settings scroll, Save reachable) in both portrait and landscape.
+3. Leave fullscreen with the button, then enter again and leave with the phone's back gesture: the button label follows each time.
+4. Enter fullscreen, then press **Close** (or Discard): the page leaves fullscreen too.
+5. With unsaved changes, enter fullscreen and press Escape (or back): the browser leaves fullscreen first, the editor stays open and nothing is discarded. A second Escape then asks "Discard changes?".
+6. There is no "Drag the preview to rotate it..." text any more. Dragging the preview still rotates the pin and the selected layer still has a light outline.
+7. Tap a shape in the 3D preview: that layer is selected in the list and its values show in the open settings group. Tapping the empty background changes nothing, and a drag (even one that starts on a shape) rotates without selecting. Selecting never marks the design as unsaved.
+
+### Pin Creator v1 test status
+- PC: the owner approved the Pin Creator layout and functions (accordion, simplified layer list, saving, propagation to map pins).
+- Samsung Galaxy S22 (Chrome via USB and `adb reverse`): the owner approved the portrait and landscape layout, the fixed preview while scrolling, the compact toolbar with Save and Close, the collapsible toolbar, fullscreen mode and the removed hint text. Saving works. An earlier save error was caused by a loose USB cable breaking the connection to the local Supabase server, not by the app.
+- Accepted: the bottom shape can be partly outside the preview frame.
+- Selecting a layer by tapping/clicking its 3D shape is covered by automated tests. Full manual verification has not yet been explicitly reported by the owner.
+- Still open:
+  - No UI for changing the layer order. The up/down arrows were removed by owner decision; the internal reorder support remains. Drag-and-drop is a possible future solution.
+  - Direct rotation of individual shapes by dragging is not implemented.
+  - Popularity flames and the remaining parts of task 19.4.
+
+## Compare pin styles (temporary)
+The owner prefers style C (tested on the Galaxy S22). The switch stays temporary until style C is finalised (softer lighting, static padlock) in a separate task; the default is still style A.
+
+Temporary switch for task 19.4, read once at page load (`src/pins/renderer/pinStyle.ts`). Remove it after the owner has chosen. Sign in, have a few spots, zoom to 7 or higher, and open each URL (on the phone use the PC's LAN address instead of `localhost`):
+- `http://localhost:5173/?pinStyle=a` : current static pins (also the default without the parameter).
+- `http://localhost:5173/?pinStyle=b` : pins tilted 25° toward the viewer, static.
+- `http://localhost:5173/?pinStyle=c` : style B plus a slow spin (about 25°/s) around each pin's own vertical axis, drawn at about 12 fps only on the pin overlay.
+- `http://localhost:5173/?pinStyle=d` : style A (original tilt and lighting) with the same slow rotation.
+
+What to look at on PC and on the Galaxy S22:
+1. Appearance: does the top face read well, do the pins still look anchored to their spot, is the colour/lighting good?
+2. Idle battery and heat: leave the map still for a minute or two (C is the only style that draws while idle).
+3. Smoothness while panning and zooming, and whether tapping a pin still opens it.
+4. C stops spinning when the tab is in the background or the system asks for reduced motion (then it looks like B).

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { useMapContext } from '../../components/MapContext'
 import { FLOTET_V1 } from '../../pin-design/defaults'
+import { useOwnDesign } from '../../pin-creator/OwnDesignContext'
 import type { PermitRequired } from '../../supabase/backend'
 import { useOwnPins } from '../OwnPinsContext'
 import { usePlacementState } from '../placement/PlacementStateContext'
@@ -28,6 +29,7 @@ export default function PinLayer() {
   const { map, mapView } = useMapContext()
   const flat = useFlatMapMode(map)
   const { pins } = useOwnPins()
+  const { design: ownDesign } = useOwnDesign()
   const { placing } = usePlacementState()
   const [renderer, setRenderer] = useState<PinRenderer | null>(null)
   const [selected, setSelected] = useState<PinHit | null>(null)
@@ -79,12 +81,15 @@ export default function PinLayer() {
         id: p.id,
         lng: p.longitude,
         lat: p.latitude,
-        // Seam: the user's own design from user_pin_designs replaces the default later.
-        design: FLOTET_V1,
+        // Normal pins show the user's own design (Requirement 8.5). Only own pins are listed, so
+        // get_pin_owner_info (other users' designs) is not needed yet.
+        // TODO: a favourite copy must show the design snapshot stored with the copy (Requirement 8.6);
+        // until that is read, copies keep Flötet. Do not use the personal design for them.
+        design: p.pinType === 'normal' ? ownDesign : FLOTET_V1,
         isPrivate: p.visibility === 'private',
         popularity: 0,
       })),
-    [pins],
+    [pins, ownDesign],
   )
 
   // Feed pins and the enabled state to the renderer.

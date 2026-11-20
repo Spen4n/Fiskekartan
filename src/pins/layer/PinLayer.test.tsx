@@ -4,9 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import AuthProvider from '../../auth/AuthProvider'
 import { MapContext } from '../../components/MapContext'
-import type { AuthBackend, AuthUser, OwnPin, PinsBackend } from '../../supabase/backend'
+import type { AuthBackend, AuthUser, OwnPin, PinDesignBackend, PinsBackend } from '../../supabase/backend'
 import { fakeWebGL, resetFakeWebGL } from '../../test/fakeWebGL'
 import { MockMap, resetMaplibreMock } from '../../test/maplibreMock'
+import { FLOTET_V1 } from '../../pin-design/defaults'
+import type { PinDesign } from '../../pin-design/types'
+import { useOwnDesign } from '../../pin-creator/OwnDesignContext'
+import OwnDesignProvider from '../../pin-creator/OwnDesignProvider'
 import OwnPinsProvider from '../OwnPinsProvider'
 import { useOwnPins } from '../OwnPinsContext'
 import PlacementStateProvider from '../placement/PlacementStateProvider'
@@ -94,6 +98,25 @@ function pinGroups(): number {
   return scene ? scene.children.filter((c) => c.type === 'Group').length : 0
 }
 
+interface Node3 {
+  type: string
+  children: Node3[]
+}
+
+/** Number of shape meshes of each pin in the scene (the padlock is a Group, not a Mesh). */
+function meshCounts(): number[] {
+  const scene = fakeWebGL.instances[0]?.render.mock.calls.at(-1)?.[0] as Node3 | undefined
+  if (!scene) return []
+  return scene.children
+    .filter((c) => c.type === 'Group')
+    .map((wrapper) => wrapper.children[0].children[0].children[0].children.filter((m) => m.type === 'Mesh').length)
+}
+
+const designOf = (shapes: number): PinDesign => ({
+  ...FLOTET_V1,
+  shapes: Array.from({ length: shapes }, () => ({ shape: 'cube', color: 5, size: 'M', rotX: 0, rotY: 0, gapAbove: 0 })),
+})
+
 function click(map: MockMap, x: number, y: number) {
   fireEvent.pointerDown(document.body, { clientX: x, clientY: y })
   act(() =>
@@ -113,6 +136,55 @@ afterEach(() => {
   resetMaplibreMock()
   resetFakeWebGL()
   vi.restoreAllMocks()
+})
+
+function SaveButton({ design }: { design: PinDesign }) {
+  const { save } = useOwnDesign()
+  return (
+    <button type="button" onClick={() => void save(design)}>
+      save-design
+    </button>
+  )
+}
+
+describe('PinLayer own design', () => {
+  async function setupDesign(pins: OwnPin[], stored: PinDesign) {
+    const map = new MockMap()
+    map.zoom = 12
+    const auth = fakeAuth(ANN)
+    const pinsBackend: PinsBackend = {
+      createPin: vi.fn(),
+      listOwnPins: vi.fn(async () => ({ pins, error: null })),
+    }
+    const designBackend: PinDesignBackend = {
+      getOwnDesign: vi.fn(async () => ({ design: stored as unknown, error: null })),
+      saveOwnDesign: vi.fn(async () => ({ error: null })),
+    }
+    render(
+      <AuthProvider backend={auth.backend}>
+        <OwnDesignProvider backend={designBackend}>
+          <OwnPinsProvider backend={pinsBackend}>
+            <PlacementStateProvider>
+              <MapContext.Provider value={{ map: map as unknown as MapLibreMap, mapView: true }}>
+                <PinLayer />
+                <SaveButton design={designOf(2)} />
+              </MapContext.Provider>
+            </PlacementStateProvider>
+          </OwnPinsProvider>
+        </OwnDesignProvider>
+      </AuthProvider>,
+    )
+  }
+
+  it('draws normal pins with the own design, keeps Flötet for favourite copies and updates after a save', async () => {
+    await setupDesign(
+      [spot('a', 'Alpha', 400, 300), spot('b', 'Copy', 200, 200, { pinType: 'favorite' })],
+      designOf(1),
+    )
+    await waitFor(() => expect([...meshCounts()].sort()).toEqual([1, 3]))
+    fireEvent.click(screen.getByText('save-design'))
+    await waitFor(() => expect([...meshCounts()].sort()).toEqual([2, 3]))
+  })
 })
 
 describe('PinLayer', () => {

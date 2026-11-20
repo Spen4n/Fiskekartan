@@ -4,6 +4,7 @@ import BackgroundScene from './components/BackgroundScene'
 import MainMenuOverlay from './components/MainMenuOverlay'
 import MapLibreContainer from './components/MapLibreContainer'
 import { initialGlobeZoom } from './map/initialGlobeZoom'
+import OwnDesignProvider from './pin-creator/OwnDesignProvider'
 import OwnPinsProvider from './pins/OwnPinsProvider'
 import PinLayer from './pins/layer/PinLayer'
 import PlacementStateProvider from './pins/placement/PlacementStateProvider'
@@ -21,6 +22,7 @@ function App() {
   )
   return (
     <AuthProvider>
+      <OwnDesignProvider>
       <OwnPinsProvider>
         <PlacementStateProvider>
           {/* reducedMotion is wired to the real preference in task 11.1 */}
@@ -39,6 +41,7 @@ function App() {
           </MapLibreContainer>
         </PlacementStateProvider>
       </OwnPinsProvider>
+      </OwnDesignProvider>
     </AuthProvider>
   )
 }
