@@ -21,6 +21,7 @@ function spot(id: string, name: string, extra: Partial<OwnPin> = {}): OwnPin {
     name,
     latitude: 59.5,
     longitude: 18.25,
+    permitRequired: 'unknown',
     visibility: 'private',
     pinType: 'normal',
     createdAt: '2026-01-01T00:00:00Z',

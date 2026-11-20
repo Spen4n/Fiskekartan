@@ -59,6 +59,7 @@ export interface OwnPin {
   name: string
   latitude: number
   longitude: number
+  permitRequired: PermitRequired
   visibility: PinVisibility
   /** `favorite` is a private copy of another user's public pin. */
   pinType: 'normal' | 'favorite'

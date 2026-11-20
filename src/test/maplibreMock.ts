@@ -75,6 +75,18 @@ export class MockMap {
   jumpTo = vi.fn()
   stop = vi.fn(() => this)
   remove = vi.fn()
+  /** Container with a fixed size (jsdom has no layout). Tests may redefine clientWidth/clientHeight. */
+  container = (() => {
+    const el = document.createElement('div')
+    Object.defineProperty(el, 'clientWidth', { value: 800, configurable: true })
+    Object.defineProperty(el, 'clientHeight', { value: 600, configurable: true })
+    return el
+  })()
+  canvas = document.createElement('canvas')
+  getContainer = vi.fn(() => this.container)
+  getCanvas = vi.fn(() => this.canvas)
+  /** Identity projection by default: lng is the pixel x and lat the pixel y. Override per test. */
+  project = vi.fn((lngLat: [number, number]) => ({ x: lngLat[0], y: lngLat[1] }))
   setProjection = vi.fn()
   addControl = vi.fn()
   /** Sources by id; tests may add entries. */

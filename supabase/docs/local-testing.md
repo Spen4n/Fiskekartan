@@ -59,11 +59,34 @@ Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.
 6. Press **My Fishing Spots**. The spots you saved are listed, newest first. Select one: the map flies to it (zoom 12) and the list closes.
 7. Open **My Profile** and sign out. The list and any open form disappear at once. Sign in as a second user: the first user's spots are not shown.
 8. Optional: save more than 30 spots within 24 hours. The form then says "You have reached the limit for new fishing spots. Try again later."
-Only private spots can be created in this version; there is no visibility choice yet. Spots appear in the list only (no pin symbols on the map yet).
+Only private spots can be created in this version; there is no visibility choice yet. Since H3, saved spots also appear as 3D pins on the map (see the next section).
+
+## Try 3D pins (H3)
+Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.env` set, `npm run dev`). The pin look is the spike S1 test design (every pin uses the default "Flötet" shapes plus a padlock, because all spots are private). It is not the final design.
+1. Sign in and zoom to 7 or higher. Create a spot (**+**, then click the map, or right-click). After **Save fishing spot** the 3D pin appears at that point.
+2. Pan, zoom and rotate the map: the pin stays on its spot and the map still pans and zooms when you drag over a pin.
+3. Click (computer) or tap (phone) the pin: a card shows the place name and "Fishing permit: Yes / No / Don't know". Close it with **Close**, Escape, a click on an empty map area, or by moving the map. On a computer the cursor becomes a pointer over a pin.
+4. Press **+** (placement mode) and click on an existing pin: the create form opens, not the pin card. Right-click is unchanged.
+5. Zoom out below 7: the pins disappear at once. Zoom back to 7 or higher: they return.
+6. Create more than 20 spots in view (or zoom out so many are in view): at most 20 pins are drawn, the ones nearest to the screen centre. They change as you pan.
+7. Sign out: the pins disappear. Sign in as another user: the first user's pins are not shown.
+
+### On a phone
+- Start the dev server so the LAN can reach it: `npm run dev -- --host`, then open the printed Network URL on the phone (same Wi-Fi).
+- The phone also needs the Supabase API. The Windows Firewall rule "Fiskekartan: block LAN access to local Supabase" blocks inbound TCP 54321 to 54324 on purpose, so `http://<PC-address>:54321` does not work from the phone. Do not weaken that rule for testing without the owner's approval.
+- **Recommended (no firewall change): USB port forwarding with `adb reverse`.** Enable USB debugging on the phone, connect it by USB, and run `adb reverse tcp:5173 tcp:5173` and `adb reverse tcp:54321 tcp:54321`. Then open `http://localhost:5173` on the phone (Chrome remote devices, `chrome://inspect/#devices`, shows it too). With `VITE_SUPABASE_URL=http://127.0.0.1:54321` in `.env` (the usual local value) the phone reaches the API through the reverse tunnel, so no `--host` is needed in this case.
+- Alternative: a temporary firewall exception for the phone's address, only with the owner's explicit approval, removed after the test.
+
+### H3 test status
+
+- Manual testing on PC: approved by the owner (3D pins at correct positions, pan/zoom, info cards, new pins appear after saving, persistence after reload, pins disappear on sign-out).
+- Manual mobile testing on Samsung Galaxy S22 (Chrome via USB and `adb reverse`): approved. Covered the mobile menu in portrait and landscape, globe proportions, map navigation, 3D pins and info cards.
+- Note: after a USB disconnect, run the `adb reverse` commands again. Saving after a reconnect without that was not investigated further and is not established as an app bug.
+- Still open in task 19.4: `renderPreview` for the Pin Creator, flames for popular pins, extraction of `computePinLayout` (task 19.1), and the user's own pin design (all pins use Flötet for now).
 
 ### H2 test status
 
 - Manual testing on PC: approved by the owner (right-click menu, + button, creating spots, cancel, drag guard, My Fishing Spots list, map navigation, persistence after reload, sign-out).
-- Manual mobile testing: still open.
+- Manual mobile testing: placement and the list were covered during the H3 mobile test on the Samsung Galaxy S22, where the owner approved the mobile UI in general.
 - Before own public pins are introduced, a server-side `list_own_pins` function is needed. The list currently queries `pins` with `visibility = 'private'` because `owner_id` is not granted to clients, so own public pins would not appear.
 - Later improvements: pagination of My Fishing Spots (there is no explicit limit; the API row cap applies) and a review of the error message texts (restricted area, session expired, invalid input).

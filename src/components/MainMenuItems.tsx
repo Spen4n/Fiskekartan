@@ -11,12 +11,14 @@ const MAIN_MENU_ITEMS: ReadonlyArray<{ id: MainMenuItemId; label: string }> = [
 
 export interface MainMenuItemsProps {
   onSelect?: (item: MainMenuItemId) => void
+  /** Items to leave out (the Map_View menu has no World Map entry). */
+  exclude?: readonly MainMenuItemId[]
 }
 
-export default function MainMenuItems({ onSelect }: MainMenuItemsProps) {
+export default function MainMenuItems({ onSelect, exclude = [] }: MainMenuItemsProps) {
   return (
     <ul className="main-menu-items">
-      {MAIN_MENU_ITEMS.map(({ id, label }) => (
+      {MAIN_MENU_ITEMS.filter(({ id }) => !exclude.includes(id)).map(({ id, label }) => (
         <li key={id}>
           <button
             type="button"

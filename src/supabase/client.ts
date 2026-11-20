@@ -1,5 +1,5 @@
 ﻿import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import type { AuthBackend, AuthUser, BackendError, PinVisibility, PinsBackend } from './backend'
+import type { AuthBackend, AuthUser, BackendError, PermitRequired, PinVisibility, PinsBackend } from './backend'
 
 /**
  * Only the public URL and the publishable (anon) key are ever used in the browser.
@@ -96,7 +96,7 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
       // that needs a server-side `list_own_pins` function (see the H2 report).
       const { data, error } = await client
         .from('pins')
-        .select('pin_id, name, latitude, longitude, visibility, pin_type, created_at')
+        .select('pin_id, name, latitude, longitude, permit_required, visibility, pin_type, created_at')
         .eq('visibility', 'private')
         .order('created_at', { ascending: false })
       if (error) return { pins: null, error: toBackendError(error) }
@@ -105,6 +105,7 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
         name: string
         latitude: number
         longitude: number
+        permit_required: PermitRequired
         visibility: PinVisibility
         pin_type: 'normal' | 'favorite'
         created_at: string
@@ -115,6 +116,7 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
           name: row.name,
           latitude: row.latitude,
           longitude: row.longitude,
+          permitRequired: row.permit_required,
           visibility: row.visibility,
           pinType: row.pin_type,
           createdAt: row.created_at,

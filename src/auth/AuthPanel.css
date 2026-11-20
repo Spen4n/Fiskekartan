@@ -1,4 +1,4 @@
-﻿.auth-panel {
+.auth-panel {
   position: fixed;
   top: 50%;
   left: 50%;
@@ -43,7 +43,7 @@
 .auth-panel__form { display: grid; gap: 12px; }
 .auth-panel label { display: grid; gap: 4px; }
 .auth-panel input {
-  min-height: 40px;
+  min-height: 44px;
   box-sizing: border-box;
   padding: 6px 10px;
   font: inherit;

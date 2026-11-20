@@ -292,19 +292,19 @@ This plan implements the World Map Foundation in TypeScript with React, Vite and
     - _Requirements: 4 AC-4, 8 AC-4_
 
 - [ ] 12. Responsive layout and mobile navigation (Checkpoint 3)
-  - [ ] 12.1 Create `src/components/MobileMenu.tsx`
+  - [x] 12.1 Create `src/components/MobileMenu.tsx`
     - Below 768 px, render one top-left hamburger button, collapsed by default, with `aria-label="Open navigation menu"`, `aria-expanded`, `aria-controls` and a tap area of at least 44 × 44 px
     - Main_Menu: the open overlay contains the four navigation items, the `ContinentShortcut` dropdown, and the disabled Trophies and News placeholders
     - Map_View: the same button opens Fish Compendium, My Profile and Options
     - Close on a second press or Escape and return focus to the button
     - _Requirements: 4 AC-3, 4 AC-4, 4 AC-5, 7 AC-15, 9 AC-1, 9 AC-3, 9 AC-5, 9 AC-6, 9 AC-7_
-  - [ ] 12.2 Apply responsive sizing and touch targets
+  - [x] 12.2 Apply responsive sizing and touch targets
     - Make the continent dropdown and all controls usable on mobile; every interactive control has a tap area of at least 44 × 44 px
     - _Requirements: 9 AC-3, 9 AC-4_
-  - [ ] 12.3 Remove horizontal overflow at 375 px
+  - [x] 12.3 Remove horizontal overflow at 375 px
     - Check at 375 px width in DevTools that nothing scrolls horizontally and the globe stays dominant
     - _Requirements: 9 AC-1, 9 AC-4_
-  - [ ] 12.4 Write unit tests for MobileMenu
+  - [x] 12.4 Write unit tests for MobileMenu
     - Assert: collapsed on first render; `aria-expanded` toggles; Escape closes and returns focus; placeholders are non-interactive; Map_View shows the map menu items
     - _Requirements: 9 AC-5, 9 AC-6, 9 AC-7_
   - [ ] 12.5 Checkpoint 3 review — stop for approval

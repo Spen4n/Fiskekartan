@@ -1,0 +1,177 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { MapMouseEvent } from 'maplibre-gl'
+import { useMapContext } from '../../components/MapContext'
+import { FLOTET_V1 } from '../../pin-design/defaults'
+import type { PermitRequired } from '../../supabase/backend'
+import { useOwnPins } from '../OwnPinsContext'
+import { usePlacementState } from '../placement/PlacementStateContext'
+import type { PinHit, PinRenderer, RenderPin } from '../renderer/PinRenderer'
+import { useFlatMapMode } from './flatMapMode'
+import '../pins.css'
+
+const PERMIT_TEXT: Record<PermitRequired, string> = {
+  yes: 'Yes',
+  no: 'No',
+  unknown: "Don't know",
+}
+
+/** The card sits above the pin; below it when there is no room above. */
+const CARD_MIN_SPACE_ABOVE = 150
+const CARD_GAP = 10
+
+/**
+ * Draws the signed-in user's own spots as 3D pins and shows an info card when one is clicked or
+ * tapped. The renderer module (and Three.js) is loaded on first use, so the globe and main menu do
+ * not pay for it. If the renderer cannot be created, nothing is drawn and the rest of the app works.
+ */
+export default function PinLayer() {
+  const { map, mapView } = useMapContext()
+  const flat = useFlatMapMode(map)
+  const { pins } = useOwnPins()
+  const { placing } = usePlacementState()
+  const [renderer, setRenderer] = useState<PinRenderer | null>(null)
+  const [selected, setSelected] = useState<PinHit | null>(null)
+  const placingRef = useRef(placing)
+  const failureLogged = useRef(false)
+  const active = Boolean(renderer) && flat && mapView
+
+  useEffect(() => {
+    placingRef.current = placing
+  }, [placing])
+
+  // Create the renderer once the map exists; dispose it with the map.
+  useEffect(() => {
+    if (!map) return
+    let cancelled = false
+    let created: PinRenderer | null = null
+    const fail = (error: unknown) => {
+      created?.dispose()
+      created = null
+      if (!failureLogged.current) {
+        failureLogged.current = true
+        console.error('3D pins are unavailable:', error)
+      }
+    }
+    import('../renderer/PinRenderer').then(
+      ({ createPinRenderer }) => {
+        if (cancelled) return
+        try {
+          created = createPinRenderer()
+          created.attach(map)
+          setRenderer(created)
+        } catch (error) {
+          fail(error)
+        }
+      },
+      fail,
+    )
+    return () => {
+      cancelled = true
+      created?.dispose()
+      created = null
+      setRenderer(null)
+    }
+  }, [map])
+
+  const renderPins = useMemo<RenderPin[]>(
+    () =>
+      pins.map((p) => ({
+        id: p.id,
+        lng: p.longitude,
+        lat: p.latitude,
+        // Seam: the user's own design from user_pin_designs replaces the default later.
+        design: FLOTET_V1,
+        isPrivate: p.visibility === 'private',
+        popularity: 0,
+      })),
+    [pins],
+  )
+
+  // Feed pins and the enabled state to the renderer.
+  useEffect(() => {
+    if (!renderer) return
+    if (active) {
+      renderer.setPins(renderPins)
+      renderer.setEnabled(true)
+    } else {
+      renderer.setEnabled(false)
+      renderer.setPins([])
+    }
+  }, [renderer, active, renderPins])
+
+  // The card only exists while pins are shown and no placement is going on.
+  if (selected && (!active || placing)) setSelected(null)
+
+  // Click or tap on a pin opens the card; a click elsewhere closes it. Placement mode owns clicks.
+  useEffect(() => {
+    if (!map || !renderer || !active) return
+    const onClick = (event: MapMouseEvent) => {
+      if (placingRef.current) return
+      setSelected(renderer.pickPin(event.point))
+    }
+    const onMoveStart = () => setSelected(null)
+    map.on('click', onClick)
+    map.on('movestart', onMoveStart)
+    return () => {
+      map.off('click', onClick)
+      map.off('movestart', onMoveStart)
+    }
+  }, [map, renderer, active])
+
+  // Desktop: pointer cursor over a pin (mousemove, throttled with requestAnimationFrame).
+  useEffect(() => {
+    if (!map || !renderer || !active || placing) return
+    const canvas = map.getCanvas()
+    let raf = 0
+    let last: { x: number; y: number } | null = null
+    let shown = false
+    const apply = () => {
+      raf = 0
+      if (!last) return
+      const over = renderer.pickPin(last) !== null
+      if (over !== shown) {
+        shown = over
+        canvas.style.cursor = over ? 'pointer' : ''
+      }
+    }
+    const onMove = (event: MapMouseEvent) => {
+      last = event.point
+      if (!raf) raf = requestAnimationFrame(apply)
+    }
+    map.on('mousemove', onMove)
+    return () => {
+      map.off('mousemove', onMove)
+      if (raf) cancelAnimationFrame(raf)
+      if (shown) canvas.style.cursor = ''
+    }
+  }, [map, renderer, active, placing])
+
+  // Escape closes the card.
+  const cardOpen = selected !== null
+  useEffect(() => {
+    if (!cardOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelected(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [cardOpen])
+
+  const pin = selected ? pins.find((p) => p.id === selected.id) : undefined
+  if (!selected || !pin) return null
+
+  const above = selected.y - selected.height >= CARD_MIN_SPACE_ABOVE
+  const style = above
+    ? { left: selected.x, top: selected.y - selected.height - CARD_GAP, transform: 'translate(-50%, -100%)' }
+    : { left: selected.x, top: selected.y + CARD_GAP, transform: 'translateX(-50%)' }
+
+  return (
+    <div className="pin-info" role="dialog" aria-label="Fishing spot" style={style}>
+      <h2 className="pin-info__title">{pin.name}</h2>
+      <p className="pin-info__row">Fishing permit: {PERMIT_TEXT[pin.permitRequired]}</p>
+      <button type="button" className="pin-panel__button" onClick={() => setSelected(null)}>
+        Close
+      </button>
+    </div>
+  )
+}

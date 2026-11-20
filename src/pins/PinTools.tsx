@@ -6,6 +6,7 @@ import CreatePinForm from './forms/CreatePinForm'
 import { useFlatMapMode } from './layer/flatMapMode'
 import MyFishingSpotsPanel from './MyFishingSpotsPanel'
 import type { OwnPin } from './api'
+import { usePlacementState } from './placement/PlacementStateContext'
 import { usePinPlacement } from './placement/usePinPlacement'
 import './pins.css'
 
@@ -36,6 +37,14 @@ export default function PinTools() {
   const closeList = useCallback(() => setListOpen(false), [])
   const menuItemRef = useRef<HTMLButtonElement>(null)
   const { menu, closeMenu } = placement
+
+  // Share placement mode with PinLayer (no click on a pin during placement).
+  const { setPlacing } = usePlacementState()
+  const placingNow = placement.placing
+  useEffect(() => {
+    setPlacing(placingNow)
+    return () => setPlacing(false)
+  }, [placingNow, setPlacing])
 
   const signedIn = auth.status === 'signed-in'
 

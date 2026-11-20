@@ -368,7 +368,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 19.3 Write the flame level property test
     - **Property 30: Flame level mapping**
     - **Validates: Requirements 26.2, 26.3**
-  - [ ] 19.4 Implement the shared Pin_Renderer
+  - [-] 19.4 Implement the shared Pin_Renderer
     - Implement the `PinRenderer` interface from design.md with approach B (separate Three.js canvas above MapLibre, owner decision after S1); `setPins`, `setEnabled`, `invalidate`, `renderPreview`, `dispose`; padlock for private pins and flames; redraw on demand only, no continuous loop; renderer failure falls back to a map without 3D pins
     - Approach B requirements: clicks and taps on 3D pins work (own hit testing); the canvas never blocks panning or zooming (`pointer-events: none`, input handled through the map); positions stay in sync with the map (`map.project()` in the `render` event); resizes, device pixel ratio and mobile layouts are handled; at most 20 visible pins; pins only at `zoom >= PROJECTION_TRANSITION_END` (7)
     - The S1 pin appearance is a test design only; follow-up: single long frames during fast zoom reversals with a cold tile cache (no map optimisation now)
@@ -515,7 +515,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - **Property 34: Pins and zone requests exist only in Flat_Map_Mode**
     - Unit tests of `isFlatMapMode` at zoom 0, 4.99, 6.99, 7 and 18 using the constant, and a mocked-map test that both map themes keep the projection expression
     - **Validates: Requirements 26.17, 27.6, 27.7, 27.8, 27.9**
-  - [-] 26.4 Build the pin forms
+  - [ ] 26.4 Build the pin forms
     - `src/pins/forms/`: create and edit, map-click placement and explicit GPS request only (no background tracking), visibility, permit fields, `restricted_area` and quota error messages, `PUBLICATION_NOTICE` shown when creating a public pin or changing a pin to public
     - _Requirements: 9.1, 9.2, 9.4, 9.5, 9.6, 9.7, 10.12, 13.1, 29.10_
   - [ ] 26.5 Build species autocomplete

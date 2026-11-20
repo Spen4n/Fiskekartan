@@ -35,3 +35,14 @@
 @media (max-width: 767px) {
   .menu-placeholders { display: none; }
 }
+
+/* Inside the Mobile_Menu: in the normal flow, visibly disabled. */
+.menu-placeholders.menu-placeholders--inline {
+  position: static;
+  width: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.menu-placeholders--inline .menu-placeholder { opacity: .55; }
+.menu-placeholders--inline .menu-placeholder__title { font-size: 17px; }

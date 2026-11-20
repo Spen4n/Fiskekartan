@@ -5,9 +5,9 @@ import './MenuPlaceholders.css'
  * Non-interactive Trophies and News panels (Req 4 AC-5).
  * Task 10.1 (RightPanels) adds the slide animation.
  */
-export default function MenuPlaceholders() {
+export default function MenuPlaceholders({ inline = false }: { inline?: boolean }) {
   return (
-    <div className="menu-placeholders">
+    <div className={inline ? 'menu-placeholders menu-placeholders--inline' : 'menu-placeholders'}>
       <div className="menu-placeholder menu-placeholder--disabled" aria-disabled="true">
         <WaveBorder className="ornament--wave-top" />
         <h2 className="menu-placeholder__title">Trophies</h2>

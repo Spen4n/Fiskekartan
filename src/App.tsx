@@ -1,35 +1,46 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { AuthProvider } from './auth'
 import BackgroundScene from './components/BackgroundScene'
 import MainMenuOverlay from './components/MainMenuOverlay'
 import MapLibreContainer from './components/MapLibreContainer'
+import { initialGlobeZoom } from './map/initialGlobeZoom'
 import OwnPinsProvider from './pins/OwnPinsProvider'
+import PinLayer from './pins/layer/PinLayer'
+import PlacementStateProvider from './pins/placement/PlacementStateProvider'
 import PinTools from './pins/PinTools'
 
 const STYLE_URL = `${import.meta.env.BASE_URL}map-styles/fiskekartan.json`
+const INITIAL_CENTER: [number, number] = [15, 30]
 
 function App() {
   // The underwater scene belongs to the globe/main menu; it hides in Map_View.
   const [mapView, setMapView] = useState(false)
+  // Sized once from the viewport: 1.5 on desktop, smaller on phones so the globe fits.
+  const [initialZoom] = useState(() =>
+    initialGlobeZoom(window.innerWidth, window.innerHeight, INITIAL_CENTER[1]),
+  )
   return (
     <AuthProvider>
       <OwnPinsProvider>
-        {/* reducedMotion is wired to the real preference in task 11.1 */}
-        <BackgroundScene reducedMotion={false} hidden={mapView} />
-        <MapLibreContainer
-          styleUrl={STYLE_URL}
-          initialTheme="archipelago"
-          initialCenter={[15, 30]}
-          initialZoom={1.5}
-          onMapViewChange={setMapView}
-        >
-          <MainMenuOverlay />
-          <PinTools />
-        </MapLibreContainer>
+        <PlacementStateProvider>
+          {/* reducedMotion is wired to the real preference in task 11.1 */}
+          <BackgroundScene reducedMotion={false} hidden={mapView} />
+          <MapLibreContainer
+            styleUrl={STYLE_URL}
+            initialTheme="archipelago"
+            initialCenter={INITIAL_CENTER}
+            initialZoom={initialZoom}
+            onMapViewChange={setMapView}
+          >
+            <PinTools />
+            <PinLayer />
+            {/* After PinLayer so the open Mobile_Menu stacks above the pin info card. */}
+            <MainMenuOverlay />
+          </MapLibreContainer>
+        </PlacementStateProvider>
       </OwnPinsProvider>
     </AuthProvider>
   )
 }
 
 export default App
-
