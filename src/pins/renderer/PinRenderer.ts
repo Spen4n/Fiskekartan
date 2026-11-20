@@ -1,20 +1,22 @@
 // Shared Pin_Renderer, approach B (owner decision after spike S1): a separate transparent Three.js
 // canvas above the MapLibre canvas. Pins are placed with map.project() in the map's 'render' event,
-// which fires in the frame in which MapLibre draws. There is no continuous loop: drawing happens on
-// map 'render', on 'resize', and once per requestAnimationFrame after setPins/invalidate.
+// which fires in the frame in which MapLibre draws. Drawing happens on map 'render', on 'resize', and
+// once per requestAnimationFrame after setPins/invalidate. While pins are visible a slow overlay-only
+// spin loop (about 12 fps, never map.triggerRepaint) also runs; see spinAllowed for when it stops.
+// Private pins get a screen-oriented 2D padlock sprite that is not part of the spinning model.
 import * as THREE from 'three'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { PinDesign } from '../../pin-design/types'
 import { isFlatMapMode } from '../layer/flatMapMode'
 import { addLights, buildPin } from './pinModel'
-import { PIN_SPIN_DEG_PER_S, PIN_SPIN_FPS, PIN_STYLE, PIN_STYLE_FLAGS, PIN_TILT_DEG, type PinStyle } from './pinStyle'
+import { PIN_SPIN_DEG_PER_S, PIN_SPIN_FPS, PIN_TILT_DEG } from './pinMotion'
 import { PinPreview, type PreviewHandle, type PreviewOptions } from './PinPreview'
 import { selectVisiblePins, type ProjectedPin } from './selectVisiblePins'
 
 /** Screen pixels per pin unit (a 3-shape pin is about 40 px tall). */
 export const PIN_PX = 16
-/** Radians: the top of the pin leans away so the viewer sees it. */
-export const VIEW_TILT = -0.45
+/** Size of the 2D padlock icon of private pins, CSS px. */
+export const PADLOCK_PX = 15
 /** Extra pixels around a pin's bounding box that still count as a hit (finger taps). */
 export const HIT_TOLERANCE_PX = 8
 /** The overlay canvas sits above the map canvas and below every app overlay (z-index 2 and up). */
@@ -26,7 +28,7 @@ export interface RenderPin {
   lat: number
   /** Validated Pin_Design, schemaVersion 1. */
   design: PinDesign
-  /** Padlock. */
+  /** Draws the 2D padlock icon (visibility 'private', also for favourite copies). */
   isPrivate: boolean
   /** Flame level source. Not drawn yet (flames stay open in task 19.4). */
   popularity: number
@@ -68,8 +70,10 @@ export interface PinRenderer extends PinRendererHost {
 interface Entry {
   key: string
   wrapper: THREE.Group
-  /** Inner group spun around the pin's own vertical axis (style C). */
+  /** Inner group spun around the pin's own vertical axis. */
   spin: THREE.Group
+  /** Screen-oriented padlock, a child of the scene (not of the spin group). Private pins only. */
+  lock: THREE.Sprite | null
   /** Bounding box around the anchor in screen pixels, y pointing up. */
   box: { minX: number; maxX: number; minY: number; maxY: number }
 }
@@ -102,11 +106,10 @@ export class ThreePinRenderer implements PinRenderer {
 
   private spinRaf = 0
   private lastFrame = 0
-  private readonly style: PinStyle
+  private lockMaterial: THREE.SpriteMaterial | null = null
 
-  constructor(style: PinStyle = PIN_STYLE) {
-    this.style = style
-    addLights(this.scene, PIN_STYLE_FLAGS[style].frontKeyLight)
+  constructor() {
+    addLights(this.scene, 'map')
   }
 
   attach(map: MapLibreMap): void {
@@ -153,7 +156,11 @@ export class ThreePinRenderer implements PinRenderer {
     }
     this.canvas?.removeEventListener('webglcontextrestored', this.onContextRestored)
     for (const id of [...this.entries.keys()]) this.removeEntry(id)
-    // Geometries and materials are shared module-wide and are never disposed here.
+    // Shape geometries and materials are shared module-wide and are never disposed here.
+    // The padlock texture and sprite material belong to this renderer.
+    this.lockMaterial?.map?.dispose()
+    this.lockMaterial?.dispose()
+    this.lockMaterial = null
     this.renderer?.dispose()
     this.renderer?.forceContextLoss?.()
     this.canvas?.remove()
@@ -291,12 +298,20 @@ export class ThreePinRenderer implements PinRenderer {
     const selected = selectVisiblePins(projected, this.width, this.height)
     const byId = new Map(this.pins.map((p) => [p.id, p]))
 
-    for (const entry of this.entries.values()) entry.wrapper.visible = false
+    for (const entry of this.entries.values()) {
+      entry.wrapper.visible = false
+      if (entry.lock) entry.lock.visible = false
+    }
     const placed: Placed[] = []
     for (const s of selected) {
       const entry = this.ensureEntry(byId.get(s.id)!)
       entry.wrapper.position.set(s.x, -s.y, 0)
       entry.wrapper.visible = true
+      if (entry.lock) {
+        // Upper-right corner of the pin's screen box; fixed on screen, so it never spins.
+        entry.lock.position.set(s.x + entry.box.maxX, -s.y + entry.box.maxY, 1)
+        entry.lock.visible = true
+      }
       entry.spin.rotation.y = this.spinAngle()
       placed.push({ id: s.id, x: s.x, y: s.y, box: entry.box })
     }
@@ -306,17 +321,30 @@ export class ThreePinRenderer implements PinRenderer {
     this.syncSpin()
   }
 
-  // ---- Style C: overlay-only spin loop. Never touches the map (no triggerRepaint). ----
+  // ---- Overlay-only spin loop. Never touches the map (no triggerRepaint). ----
+
+  private reducedMotion(): boolean {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
 
   private spinAngle(): number {
-    return PIN_STYLE_FLAGS[this.style].spin ? THREE.MathUtils.degToRad(PIN_SPIN_DEG_PER_S) * (performance.now() / 1000) : 0
+    if (this.reducedMotion()) return 0
+    return THREE.MathUtils.degToRad(PIN_SPIN_DEG_PER_S) * (performance.now() / 1000)
   }
 
   private spinAllowed(): boolean {
-    if (!PIN_STYLE_FLAGS[this.style].spin || !this.enabled || !this.map || this.placed.length === 0) return false
+    if (!this.enabled || !this.map || this.placed.length === 0) return false
     if (document.visibilityState !== 'visible') return false
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
-    return true
+    return !this.reducedMotion()
+  }
+
+  private getLockMaterial(): THREE.SpriteMaterial {
+    if (!this.lockMaterial) {
+      const texture = new THREE.CanvasTexture(drawPadlockCanvas())
+      texture.colorSpace = THREE.SRGBColorSpace
+      this.lockMaterial = new THREE.SpriteMaterial({ map: texture, depthTest: false, depthWrite: false, transparent: true })
+    }
+    return this.lockMaterial
   }
 
   private syncSpin(): void {
@@ -354,21 +382,31 @@ export class ThreePinRenderer implements PinRenderer {
     const wrapper = new THREE.Group()
     wrapper.scale.setScalar(PIN_PX)
     const tilt = new THREE.Group()
-    tilt.rotation.x = PIN_STYLE_FLAGS[this.style].tilt === 'away' ? VIEW_TILT : THREE.MathUtils.degToRad(PIN_TILT_DEG)
+    tilt.rotation.x = THREE.MathUtils.degToRad(PIN_TILT_DEG)
     const spin = new THREE.Group()
-    spin.add(buildPin(pin.design, { padlock: pin.isPrivate }))
+    spin.add(buildPin(pin.design))
     tilt.add(spin)
     wrapper.add(tilt)
-    // Box from the tilted group; for C the union of two spin angles so the hit area covers the rotation.
+    // Box from the tilted model only (the padlock is not part of it): the union of two spin angles
+    // so the hit area covers the rotation.
     const b = new THREE.Box3()
-    for (const a of PIN_STYLE_FLAGS[this.style].spin ? [0, Math.PI / 2] : [0]) {
+    for (const a of [0, Math.PI / 2]) {
       spin.rotation.y = a
       wrapper.updateMatrixWorld(true)
       b.union(new THREE.Box3().setFromObject(wrapper))
     }
     spin.rotation.y = 0
     wrapper.updateMatrixWorld(true)
-    const entry: Entry = { key, wrapper, spin, box: { minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y } }
+    let lock: THREE.Sprite | null = null
+    if (pin.isPrivate) {
+      lock = new THREE.Sprite(this.getLockMaterial())
+      lock.name = 'padlock'
+      lock.scale.set(PADLOCK_PX, PADLOCK_PX, 1)
+      lock.renderOrder = 10
+      lock.visible = false
+      this.scene.add(lock)
+    }
+    const entry: Entry = { key, wrapper, spin, lock, box: { minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y } }
     this.scene.add(wrapper)
     this.entries.set(pin.id, entry)
     return entry
@@ -378,8 +416,52 @@ export class ThreePinRenderer implements PinRenderer {
     const entry = this.entries.get(id)
     if (!entry) return
     this.scene.remove(entry.wrapper)
+    if (entry.lock) this.scene.remove(entry.lock)
     this.entries.delete(id)
   }
+}
+
+/** Draws the padlock icon once: ivory shackle, bronze body, dark outline for contrast on water and land. */
+function drawPadlockCanvas(): HTMLCanvasElement {
+  const size = 64
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return canvas
+  const outline = '#0b1a22'
+  ctx.lineCap = 'round'
+  // Shackle: dark wide stroke first, then the ivory stroke on top.
+  const shackle = () => {
+    ctx.beginPath()
+    ctx.moveTo(20, 30)
+    ctx.lineTo(20, 22)
+    ctx.arc(32, 22, 12, Math.PI, 0)
+    ctx.lineTo(44, 30)
+  }
+  shackle()
+  ctx.strokeStyle = outline
+  ctx.lineWidth = 12
+  ctx.stroke()
+  shackle()
+  ctx.strokeStyle = '#f3ead7'
+  ctx.lineWidth = 6
+  ctx.stroke()
+  // Body.
+  ctx.beginPath()
+  ctx.roundRect(11, 29, 42, 31, 6)
+  ctx.fillStyle = '#b08d57'
+  ctx.fill()
+  ctx.lineWidth = 5
+  ctx.strokeStyle = outline
+  ctx.stroke()
+  // Keyhole.
+  ctx.fillStyle = outline
+  ctx.beginPath()
+  ctx.arc(32, 41, 4, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillRect(30, 41, 4, 10)
+  return canvas
 }
 
 export function createPinRenderer(): PinRenderer {

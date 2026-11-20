@@ -100,7 +100,7 @@ export class PinPreview implements PreviewHandle {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.setClearColor(0x000000, 0)
-    addLights(this.scene)
+    addLights(this.scene, 'preview')
     this.scene.add(this.pivot)
 
     canvas.addEventListener('pointerdown', this.onPointerDown)
@@ -159,7 +159,7 @@ export class PinPreview implements PreviewHandle {
   /** Builds the pin group for the current design and frames it. */
   private rebuild(): void {
     if (this.pin) this.pivot.remove(this.pin)
-    const pin = buildPin(this.design, { padlock: false })
+    const pin = buildPin(this.design)
     const top = (pin.userData.height as number) ?? 1
     pin.position.y = -top / 2
     // Tag the layer meshes (the first children, bottom to top) so a tap can be mapped back to a layer.

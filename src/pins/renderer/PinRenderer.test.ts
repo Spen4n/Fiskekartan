@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { FLOTET_V1 } from '../../pin-design/defaults'
 import { MockMap } from '../../test/maplibreMock'
 import { fakeWebGL, resetFakeWebGL } from '../../test/fakeWebGL'
-import { CANVAS_Z_INDEX, ThreePinRenderer, type RenderPin } from './PinRenderer'
+import * as THREE from 'three'
+import { CANVAS_Z_INDEX, HIT_TOLERANCE_PX, ThreePinRenderer, type RenderPin } from './PinRenderer'
 
 vi.mock('three', async (importOriginal) =>
   (await import('../../test/fakeWebGL')).withFakeWebGL(await importOriginal<object>()),
@@ -27,10 +28,14 @@ function setup(zoom = 12) {
   map.zoom = zoom
   const renderer = new ThreePinRenderer()
   renderer.attach(map as unknown as MapLibreMap)
+  baseCreated.push(renderer)
   return { map, renderer, gl: fakeWebGL.instances[0] }
 }
 
+const baseCreated: ThreePinRenderer[] = []
+
 beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   resetFakeWebGL()
   rafQueue = []
   vi.stubGlobal('requestAnimationFrame', (cb: () => void) => rafQueue.push(cb))
@@ -40,6 +45,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // Detach document listeners (visibilitychange) so renderers do not leak into later tests.
+  baseCreated.splice(0).forEach((r) => r.dispose())
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -119,6 +126,8 @@ describe('ThreePinRenderer', () => {
   })
 
   it('adds a pin when setPins receives a new one, via one coalesced animation frame', () => {
+    // Reduced motion: no spin loop, so only the invalidate frames are counted.
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const { renderer, gl } = setup()
     renderer.setEnabled(true)
     renderer.setPins([pin('a', 100, 100)])
@@ -192,19 +201,30 @@ describe('ThreePinRenderer', () => {
   })
 })
 
-// Temporary pin-style comparison (?pinStyle=a|b|c|d).
-describe('pin styles B and C', () => {
+describe('map pins (style C, permanent)', () => {
   let now: number
   const created: ThreePinRenderer[] = []
-  function setupStyle(style: 'a' | 'b' | 'c' | 'd') {
+
+  function setup() {
     const map = new MockMap()
     map.zoom = 12
     const triggerRepaint = vi.fn()
     ;(map as unknown as { triggerRepaint: () => void }).triggerRepaint = triggerRepaint
-    const renderer = new ThreePinRenderer(style)
+    const renderer = new ThreePinRenderer()
     renderer.attach(map as unknown as MapLibreMap)
     created.push(renderer)
     return { map, renderer, gl: fakeWebGL.instances[fakeWebGL.instances.length - 1], triggerRepaint }
+  }
+  function scene(gl: { render: { mock: { calls: unknown[][] } } }): THREE.Scene {
+    return gl.render.mock.calls.at(-1)![0] as THREE.Scene
+  }
+  function sprites(s: THREE.Scene): THREE.Sprite[] {
+    return s.children.filter((c): c is THREE.Sprite => c instanceof THREE.Sprite)
+  }
+  /** The spinning group of the first pin wrapper: wrapper > tilt > spin. */
+  function groups(s: THREE.Scene) {
+    const wrappers = s.children.filter((c) => c.type === 'Group')
+    return wrappers.map((w) => ({ wrapper: w, tilt: w.children[0], spin: w.children[0].children[0] }))
   }
   function tick(ms = 100) {
     now += ms
@@ -218,6 +238,7 @@ describe('pin styles B and C', () => {
   beforeEach(() => {
     now = 1000
     vi.spyOn(performance, 'now').mockImplementation(() => now)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     setHidden(false)
   })
   afterEach(() => {
@@ -225,8 +246,27 @@ describe('pin styles B and C', () => {
     setHidden(false)
   })
 
-  it.each(['c', 'd'] as const)('%s redraws only the overlay at a low rate, never repaints the map, and stops on every failed condition', (style) => {
-    const { map, renderer, gl, triggerRepaint } = setupStyle(style)
+  it('tilts 25 degrees toward the viewer and spins by default, whatever the URL says', () => {
+    window.history.replaceState(null, '', '/?pinStyle=a')
+    const { renderer, gl } = setup()
+    renderer.setPins([pin('a', 400, 300)])
+    renderer.setEnabled(true)
+    const g = groups(scene(gl))[0]
+    expect(g.tilt.rotation.x).toBeCloseTo((25 * Math.PI) / 180)
+    const before = g.spin.rotation.y
+    tick(200)
+    expect(g.spin.rotation.y).toBeGreaterThan(before)
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('no longer exports a style parser', async () => {
+    const motion = (await import('./pinMotion')) as Record<string, unknown>
+    expect(motion.parsePinStyle).toBeUndefined()
+    expect(motion.PIN_STYLE).toBeUndefined()
+  })
+
+  it('redraws only the overlay at a low rate, never repaints the map, and stops on every failed condition', () => {
+    const { map, renderer, gl, triggerRepaint } = setup()
     renderer.setPins([pin('a', 400, 300)])
     renderer.setEnabled(true)
     const renders = vi.fn()
@@ -251,34 +291,89 @@ describe('pin styles B and C', () => {
     renderer.setEnabled(false)
     expect(rafQueue).toHaveLength(0)
     renderer.setEnabled(true)
+    map.zoom = 6.9
+    map.emit('render') // below PROJECTION_TRANSITION_END
+    expect(rafQueue).toHaveLength(0)
+    map.zoom = 12
     renderer.setPins([])
     flushRaf() // the invalidate draw finds no pins
     tick(100)
     expect(rafQueue).toHaveLength(0)
+    expect(triggerRepaint).not.toHaveBeenCalled()
+  })
 
+  it('under prefers-reduced-motion the pins stay static (tilted, not spinning) with no loop', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const { renderer, gl } = setup()
     renderer.setPins([pin('a', 400, 300)])
-    flushRaf()
+    renderer.setEnabled(true)
+    const g = groups(scene(gl))[0]
+    expect(g.tilt.rotation.x).toBeCloseTo((25 * Math.PI) / 180)
+    expect(g.spin.rotation.y).toBe(0)
     expect(rafQueue).toHaveLength(0)
   })
 
-  it('A and B never start a loop while idle', () => {
-    for (const style of ['a', 'b'] as const) {
-      const { renderer } = setupStyle(style)
-      renderer.setPins([pin('a', 400, 300)])
-      renderer.setEnabled(true)
-      expect(rafQueue).toHaveLength(0)
-    }
+  it('draws the padlock sprite only for private pins, at the upper right of the pin box', () => {
+    const { renderer, gl } = setup()
+    renderer.setPins([pin('priv', 400, 300), pin('pub', 100, 100, { isPrivate: false })])
+    renderer.setEnabled(true)
+    const s = scene(gl)
+    const locks = sprites(s)
+    expect(locks).toHaveLength(1)
+    const hit = renderer.pickPin({ x: 400, y: 300 })!
+    expect(locks[0].position.y).toBeCloseTo(-300 + hit.height)
+    expect(locks[0].position.x).toBeGreaterThan(400)
+    expect(locks[0].position.x).toBeLessThan(400 + 40)
+    expect(locks[0].visible).toBe(true)
+    // Shared material and one texture for all padlocks.
+    renderer.setPins([pin('priv', 400, 300), pin('priv2', 200, 300)])
+    flushRaf()
+    expect(new Set(sprites(scene(gl)).map((l) => l.material)).size).toBe(1)
+    // A pin that becomes public loses its padlock.
+    renderer.setPins([pin('priv', 400, 300, { isPrivate: false })])
+    flushRaf()
+    expect(sprites(scene(gl))).toHaveLength(0)
   })
 
-  it('B tilts toward the viewer yet keeps the base anchored at the projected point', () => {
-    const { renderer } = setupStyle('b')
+  it('keeps the padlock out of the spin group, unaffected by spin, and out of hit testing', () => {
+    const { renderer, gl } = setup()
     renderer.setPins([pin('a', 400, 300)])
     renderer.setEnabled(true)
-    const hit = renderer.pickPin({ x: 400, y: 300 })
-    expect(hit).toMatchObject({ id: 'a', x: 400, y: 300 })
-    expect(hit!.height).toBeGreaterThan(10)
-    expect(renderer.pickPin({ x: 400, y: 300 - hit!.height + 2 })?.id).toBe('a')
-    expect(renderer.pickPin({ x: 400, y: 300 - hit!.height - 20 })).toBeNull()
+    const s = scene(gl)
+    const lock = sprites(s)[0]
+    const g = groups(s)[0]
+    let inSpin = false
+    g.spin.traverse((o) => {
+      if (o === lock) inSpin = true
+    })
+    expect(inSpin).toBe(false)
+    expect(lock.parent).toBe(s)
+    const q1 = lock.getWorldQuaternion(new THREE.Quaternion()).toArray()
+    const p1 = lock.position.toArray()
+    tick(500)
+    const q2 = lock.getWorldQuaternion(new THREE.Quaternion()).toArray()
+    expect(g.spin.rotation.y).toBeGreaterThan(0)
+    expect(q2).toEqual(q1)
+    expect(lock.position.toArray()).toEqual(p1)
+
+    // Hit boxes come from the model only: same as a public pin, and the padlock area adds no hit area.
+    const priv = renderer.pickPin({ x: 400, y: 300 })!
+    renderer.setPins([pin('a', 400, 300, { isPrivate: false })])
+    const pub = renderer.pickPin({ x: 400, y: 300 })!
+    expect(priv.height).toBe(pub.height)
+    const px = lock.position.x + HIT_TOLERANCE_PX + 1
+    expect(renderer.pickPin({ x: px, y: 300 - priv.height })).toBeNull()
+  })
+
+  it('disposes the shared padlock texture and material with the renderer', () => {
+    const { renderer, gl } = setup()
+    renderer.setPins([pin('a', 400, 300)])
+    renderer.setEnabled(true)
+    const material = sprites(scene(gl))[0].material
+    const disposeMaterial = vi.spyOn(material, 'dispose')
+    const disposeTexture = vi.spyOn(material.map!, 'dispose')
+    renderer.dispose()
+    expect(disposeMaterial).toHaveBeenCalledTimes(1)
+    expect(disposeTexture).toHaveBeenCalledTimes(1)
   })
 })

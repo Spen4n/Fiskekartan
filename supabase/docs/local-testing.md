@@ -1,4 +1,4 @@
-# Local testing notes
+﻿# Local testing notes
 
 ## Creating users
 
@@ -135,17 +135,18 @@ Fullscreen and tap-to-select (task 19.5, phone only):
   - Direct rotation of individual shapes by dragging is not implemented.
   - Popularity flames and the remaining parts of task 19.4.
 
-## Compare pin styles (temporary)
-The owner prefers style C (tested on the Galaxy S22). The switch stays temporary until style C is finalised (softer lighting, static padlock) in a separate task; the default is still style A.
 
-Temporary switch for task 19.4, read once at page load (`src/pins/renderer/pinStyle.ts`). Remove it after the owner has chosen. Sign in, have a few spots, zoom to 7 or higher, and open each URL (on the phone use the PC's LAN address instead of `localhost`):
-- `http://localhost:5173/?pinStyle=a` : current static pins (also the default without the parameter).
-- `http://localhost:5173/?pinStyle=b` : pins tilted 25° toward the viewer, static.
-- `http://localhost:5173/?pinStyle=c` : style B plus a slow spin (about 25°/s) around each pin's own vertical axis, drawn at about 12 fps only on the pin overlay.
-- `http://localhost:5173/?pinStyle=d` : style A (original tilt and lighting) with the same slow rotation.
+## Map 3D pins (style C)
+Style C is the permanent look of map pins (owner decision; the temporary `?pinStyle` switch is removed):
+- Each pin is tilted 25° toward the viewer, pivoting at its base, and spins slowly (about 25°/s) around its own vertical axis. Only the pin overlay is redrawn (about 12 fps while the map is idle); the map itself is never repainted for it.
+- Private pins show a small static padlock icon (bronze and ivory, dark outline) at the upper right of the pin. It is a flat screen-facing icon: it does not spin and does not change the clickable area.
+- Map pins use softer lighting (lighter undersides). The Pin Creator preview lighting is unchanged.
+- The spin stops when the tab is hidden, below zoom 7, or when the system asks for reduced motion (pins then stay tilted and still).
 
-What to look at on PC and on the Galaxy S22:
-1. Appearance: does the top face read well, do the pins still look anchored to their spot, is the colour/lighting good?
-2. Idle battery and heat: leave the map still for a minute or two (C is the only style that draws while idle).
-3. Smoothness while panning and zooming, and whether tapping a pin still opens it.
-4. C stops spinning when the tab is in the background or the system asks for reduced motion (then it looks like B).
+Visual check on the PC and on the Galaxy S22 (sign in, have a few spots including at least one private, zoom to 7 or higher; on the phone use the PC's LAN address instead of `localhost`):
+1. The pins lean toward you and turn slowly, and they stay anchored to their spots while you pan and zoom.
+2. Undersides and dark colours are readable, black stays black and light colours do not look blown out.
+3. Private pins show the padlock at the upper right; it stays upright and does not turn with the pin.
+4. Tapping or clicking a pin (also near the padlock) opens its card; dragging over a pin still pans the map.
+5. Leave the map idle for a minute or two: battery and heat are acceptable on the phone.
+6. Switch to another tab or turn on reduced motion in the system: the spin stops (pins stay tilted and still); zoom out below 7 and the pins disappear.

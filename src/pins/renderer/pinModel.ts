@@ -1,6 +1,7 @@
 // Shared 3D pin model. Layout comes from the pure computePinLayout (pinLayout.ts), geometries from
 // the shared geometry cache (at most 9) and materials from the shared material cache (at most 48),
 // so no pin allocates its own geometry or material. Map pins and the Pin Creator preview use the same code.
+// The padlock of private pins is not part of the model: the map renderer draws it as a 2D sprite.
 import * as THREE from 'three'
 import type { PinDesign } from '../../pin-design/types'
 import { getShapeGeometry } from './geometryCache'
@@ -8,36 +9,12 @@ import { getPinMaterial } from './materialCache'
 import { computePinLayout } from './pinLayout'
 
 export interface BuildPinOptions {
-  /** Padlock for private pins. */
-  padlock: boolean
   /** Flame level 0 to 3 (placeholder look). Optional, defaults to none; flames are not wired up yet. */
   flame?: number
 }
 
-/** Palette indexes of the padlock parts: amber body, light grey shackle. */
-const PADLOCK_BODY = 20
-const PADLOCK_SHACKLE = 3
-
-/**
- * Small padlock built from shared geometries only: a flattened rounded cube for the body and a torus
- * whose lower half sits hidden inside the body for the shackle (about 880 triangles in total).
- * Origin: bottom centre of the body, which is 0.36 wide, 0.28 high and 0.2 deep.
- */
-function buildPadlock(): THREE.Group {
-  const lock = new THREE.Group()
-  lock.name = 'padlock'
-  const body = new THREE.Mesh(getShapeGeometry('cube'), getPinMaterial(PADLOCK_BODY))
-  body.scale.set(0.45, 0.35, 0.25)
-  body.position.y = 0.14
-  const shackle = new THREE.Mesh(getShapeGeometry('torus'), getPinMaterial(PADLOCK_SHACKLE))
-  shackle.scale.setScalar(0.3)
-  shackle.position.y = 0.28
-  lock.add(body, shackle)
-  return lock
-}
-
 /** Builds one pin: shapes stacked bottom-up on the Y axis, base at y = 0 (see computePinLayout). */
-export function buildPin(design: PinDesign, opts: BuildPinOptions): THREE.Group {
+export function buildPin(design: PinDesign, opts: BuildPinOptions = {}): THREE.Group {
   const flame = opts.flame ?? 0
   const layout = computePinLayout(design)
   const group = new THREE.Group()
@@ -50,11 +27,6 @@ export function buildPin(design: PinDesign, opts: BuildPinOptions): THREE.Group 
     group.add(mesh)
   })
   const top = layout.height
-  if (opts.padlock) {
-    const lock = buildPadlock()
-    lock.position.set(0.55, top, 0)
-    group.add(lock)
-  }
   if (flame > 0) {
     const f = new THREE.Mesh(getShapeGeometry('cone'), getPinMaterial(flame === 3 ? 37 : 13))
     f.scale.set(0.35, 0.3 + flame * 0.15, 0.35)
@@ -65,16 +37,22 @@ export function buildPin(design: PinDesign, opts: BuildPinOptions): THREE.Group 
   return group
 }
 
+export type LightVariant = 'map' | 'preview'
+
 /**
- * Soft three-point lighting for the dark aquatic map: a cool sky / deep-teal ground hemisphere fill,
- * a warm key light from the upper left front and a cyan rim light from the right back that outlines
- * the silhouette against the dark water.
+ * Soft three-point lighting for the dark aquatic look: a cool sky hemisphere fill, a warm key light
+ * and a cyan rim light from the right back that outlines the silhouette against the dark water.
+ *
+ * 'preview' (Pin Creator) is the original lighting and must not change.
+ * 'map' has a more frontal key light so the tilted top faces read, and a lighter hemisphere ground
+ * colour so undersides are about half as dark (see pinModel.test.ts for the numbers). The sky colour,
+ * key and rim are unchanged, so top faces and whites keep their brightness.
  */
-export function addLights(scene: THREE.Scene, keyFromFront = false): void {
-  scene.add(new THREE.HemisphereLight(0xdbe9ff, 0x1d3b47, 1.5))
+export function addLights(scene: THREE.Scene, variant: LightVariant = 'preview'): void {
+  const map = variant === 'map'
+  scene.add(new THREE.HemisphereLight(0xdbe9ff, map ? 0xb4c8d4 : 0x1d3b47, 1.5))
   const key = new THREE.DirectionalLight(0xfff1dc, 2.0)
-  // Temporary pin-style comparison (B/C): key light higher and more frontal so the top face reads.
-  if (keyFromFront) key.position.set(-0.4, 1.3, 1.2)
+  if (map) key.position.set(-0.4, 1.3, 1.2)
   else key.position.set(-0.5, 0.9, 1)
   scene.add(key)
   const rim = new THREE.DirectionalLight(0x6fd3ff, 1.4)

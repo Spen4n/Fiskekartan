@@ -103,7 +103,7 @@ interface Node3 {
   children: Node3[]
 }
 
-/** Number of shape meshes of each pin in the scene (the padlock is a Group, not a Mesh). */
+/** Number of shape meshes of each pin in the scene (the padlock is a separate 2D sprite). */
 function meshCounts(): number[] {
   const scene = fakeWebGL.instances[0]?.render.mock.calls.at(-1)?.[0] as Node3 | undefined
   if (!scene) return []
@@ -129,6 +129,8 @@ function click(map: MockMap, x: number, y: number) {
 }
 
 beforeEach(() => {
+  // jsdom has no 2D canvas; the renderer draws its padlock icon into one.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   resetMaplibreMock()
   resetFakeWebGL()
 })
