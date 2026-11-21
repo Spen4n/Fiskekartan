@@ -9,6 +9,8 @@ import type {
   PinPopupBackend,
   PinVisibility,
   PinsBackend,
+  ProfileBackend,
+  ProfileImage,
   Species,
   SpeciesBackend,
 } from './backend'
@@ -103,14 +105,19 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
       if (error) return { pinId: null, error: toBackendError(error) }
       return { pinId: typeof data === 'string' ? data : null, error: null }
     },
-    async listOwnPins() {
+    async listOwnPins(filter) {
       // `pins.owner_id` is not granted to API roles, so "own" cannot be filtered by column.
       // `list_own_pins` (security definer) returns the caller's own pins, public and private,
       // keyset-paginated by pin_id (at most 500 per page).
       const rows: OwnPinRow[] = []
       let after: string | null = null
       for (let page = 0; page < MAX_OWN_PIN_PAGES; page++) {
-        const { data, error } = await client.rpc('list_own_pins', { p_limit: OWN_PINS_PAGE, p_after: after })
+        const { data, error } = await client.rpc('list_own_pins', {
+          p_limit: OWN_PINS_PAGE,
+          p_after: after,
+          p_visibility: filter?.visibility ?? 'all',
+          p_type: filter?.type ?? 'all',
+        })
         if (error) return { pins: null, error: toBackendError(error) }
         const batch = (data ?? []) as OwnPinRow[]
         rows.push(...batch)
@@ -126,6 +133,10 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
         visibility: row.visibility,
         pinType: row.pin_type,
         createdAt: row.created_at,
+        isFavorite: row.is_favorite,
+        originalPinId: row.original_pin_id,
+        favoriteCount: row.favorite_count,
+        publishedAt: row.published_at,
       }))
       // Newest first (the RPC pages by pin_id).
       pins.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
@@ -150,6 +161,10 @@ interface OwnPinRow {
   visibility: PinVisibility
   pin_type: 'normal' | 'favorite'
   created_at: string
+  is_favorite: boolean
+  original_pin_id: string | null
+  favorite_count: number | null
+  published_at: string | null
 }
 
 /** Body of a non-2xx Edge Function answer, or null when it is not JSON. */
@@ -172,6 +187,19 @@ function bodyErrorCode(body: unknown): string | undefined {
 
 const SIGNED_URL_SECONDS = 600
 const STORAGE_NAME_RE = /^[0-9a-f-]{36}\.webp$/i
+
+/** Signs known `pin-images` object paths with ONE `createSignedUrls` call (600 s). Result is keyed by path. */
+export async function signStoragePaths(
+  client: SupabaseClient,
+  paths: string[],
+): Promise<{ urls: Record<string, string> | null; error: BackendError | null }> {
+  if (paths.length === 0) return { urls: {}, error: null }
+  const { data, error } = await client.storage.from('pin-images').createSignedUrls(paths, SIGNED_URL_SECONDS)
+  if (error) return { urls: null, error: { code: 'storage_failed', message: error.message } }
+  const urls: Record<string, string> = {}
+  for (const d of data ?? []) if (d.path && d.signedUrl) urls[d.path] = d.signedUrl
+  return { urls, error: null }
+}
 
 /**
  * Pin images on the shared client. Uploads go through the `request-upload` and `process-upload`
@@ -243,14 +271,11 @@ export function createSupabasePinImagesBackend(client: SupabaseClient): PinImage
       if (names.some((n) => n.failed)) return { urls: null, error: { code: 'storage_failed' } }
       const found = names.filter((n): n is { id: string; path: string; failed: boolean } => n.path !== null)
       if (found.length === 0) return { urls: {}, error: null }
-      const { data, error } = await client.storage
-        .from('pin-images')
-        .createSignedUrls(found.map((n) => n.path), SIGNED_URL_SECONDS)
-      if (error) return { urls: null, error: { code: 'storage_failed', message: error.message } }
-      const byPath = new Map((data ?? []).map((d) => [d.path, d.signedUrl] as const))
+      const signed = await signStoragePaths(client, found.map((n) => n.path))
+      if (!signed.urls) return { urls: null, error: signed.error }
       const urls: Record<string, string> = {}
       for (const n of found) {
-        const url = byPath.get(n.path)
+        const url = signed.urls[n.path]
         if (url) urls[n.id] = url
       }
       return { urls, error: null }
@@ -374,7 +399,7 @@ export function createSupabasePinPopupBackend(client: SupabaseClient): PinPopupB
     async getPinDetails(pinId) {
       const { data, error } = await client
         .from('pins')
-        .select('pin_id, name, description, permit_required, permit_info, visibility, pin_type')
+        .select('pin_id, name, description, permit_required, permit_info, visibility, pin_type, latitude, longitude')
         .eq('pin_id', pinId)
         .maybeSingle()
       if (error) return { pin: null, error: toBackendError(error) }
@@ -387,9 +412,13 @@ export function createSupabasePinPopupBackend(client: SupabaseClient): PinPopupB
         permit_info: string | null
         visibility: PinVisibility
         pin_type: 'normal' | 'favorite'
+        latitude: number
+        longitude: number
       }
       return {
         pin: {
+          latitude: row.latitude,
+          longitude: row.longitude,
           id: row.pin_id,
           name: row.name,
           description: row.description,
@@ -409,9 +438,22 @@ export function createSupabasePinPopupBackend(client: SupabaseClient): PinPopupB
         owner_username: string | null
         design_data: unknown
         is_own: boolean
+        owner_id: string | null
+        favorite_count: number | null
+        published_at: string | null
       }>).find((r) => r.pin_id === pinId)
       if (!row) return { info: null, error: null }
-      return { info: { ownerUsername: row.owner_username, design: row.design_data, isOwn: row.is_own }, error: null }
+      return {
+        info: {
+          ownerUsername: row.owner_username,
+          design: row.design_data,
+          isOwn: row.is_own,
+          ownerId: row.owner_id,
+          favoriteCount: row.favorite_count,
+          publishedAt: row.published_at,
+        },
+        error: null,
+      }
     },
     async getPrivateNote(pinId) {
       const { data, error } = await client.from('pin_private_notes').select('note').eq('pin_id', pinId).maybeSingle()
@@ -444,6 +486,106 @@ export function createSupabasePinPopupBackend(client: SupabaseClient): PinPopupB
     async setPinSpecies(pinId, speciesIds) {
       const { error } = await client.rpc('set_pin_species', { p_pin_id: pinId, p_species: speciesIds })
       return { error: error ? toBackendError(error) : null }
+    },
+  }
+}
+
+interface ImageRow {
+  image_id: string
+  pin_id: string
+  pin_name: string
+  pin_type?: 'normal' | 'favorite'
+  sort_order: number
+  storage_path: string
+}
+
+/** Maps image rows and signs all their paths with ONE batch call (no per-image storage.list). */
+async function toProfileImages(
+  client: SupabaseClient,
+  rows: ImageRow[],
+): Promise<{ images: ProfileImage[] | null; error: BackendError | null }> {
+  const signed = await signStoragePaths(client, rows.map((r) => r.storage_path))
+  if (!signed.urls) return { images: null, error: signed.error }
+  const urls = signed.urls
+  return {
+    images: rows.map((r) => ({
+      imageId: r.image_id,
+      pinId: r.pin_id,
+      pinName: r.pin_name,
+      ...(r.pin_type ? { pinType: r.pin_type } : {}),
+      sortOrder: r.sort_order,
+      storagePath: r.storage_path,
+      url: urls[r.storage_path] ?? null,
+    })),
+    error: null,
+  }
+}
+
+/** Profile reads on the shared client. All RPCs are keyed by user id and need no secret key. */
+export function createSupabaseProfileBackend(client: SupabaseClient): ProfileBackend {
+  return {
+    async getPublicProfileByUsername(username) {
+      const { data, error } = await client.rpc('get_public_profile', { p_username: username })
+      if (error) return { profile: null, error: toBackendError(error) }
+      const row = ((data ?? []) as Array<{ username: string; design_data: unknown; user_id: string }>)[0]
+      if (!row) return { profile: null, error: null }
+      return { profile: { userId: row.user_id, username: row.username, design: row.design_data }, error: null }
+    },
+    async getProfileFavoriteTotal(userId) {
+      const { data, error } = await client.rpc('get_profile_favorite_total', { p_user_id: userId })
+      if (error) return { total: null, error: toBackendError(error) }
+      const row = ((data ?? []) as Array<{ favorite_total: number }>)[0]
+      return { total: row ? row.favorite_total : 0, error: null }
+    },
+    async listProfilePins(userId, sort, page) {
+      const { data, error } = await client.rpc('list_profile_pins', {
+        p_user_id: userId,
+        p_sort: sort,
+        p_limit: page.limit,
+        p_after_published_at: page.afterPublishedAt ?? null,
+        p_after_pin_id: page.afterPinId ?? null,
+      })
+      if (error) return { pins: null, error: toBackendError(error) }
+      const rows = (data ?? []) as Array<{
+        pin_id: string
+        name: string
+        latitude: number
+        longitude: number
+        created_at: string
+        published_at: string
+        popularity: number
+      }>
+      return {
+        pins: rows.map((r) => ({
+          id: r.pin_id,
+          name: r.name,
+          latitude: r.latitude,
+          longitude: r.longitude,
+          createdAt: r.created_at,
+          publishedAt: r.published_at,
+          popularity: r.popularity,
+        })),
+        error: null,
+      }
+    },
+    async listProfileImages(userId, page) {
+      const { data, error } = await client.rpc('list_profile_images', {
+        p_user_id: userId,
+        p_after_pin_id: page.afterPinId ?? null,
+        p_after_sort_order: page.afterSortOrder ?? null,
+        p_limit: page.limit,
+      })
+      if (error) return { images: null, error: toBackendError(error) }
+      return toProfileImages(client, (data ?? []) as ImageRow[])
+    },
+    async listOwnImages(page) {
+      const { data, error } = await client.rpc('list_own_images', {
+        p_after_pin_id: page.afterPinId ?? null,
+        p_after_sort_order: page.afterSortOrder ?? null,
+        p_limit: page.limit,
+      })
+      if (error) return { images: null, error: toBackendError(error) }
+      return toProfileImages(client, (data ?? []) as ImageRow[])
     },
   }
 }
@@ -489,4 +631,9 @@ export function createDefaultPinPopupBackend(): PinPopupBackend | null {
 export function createDefaultPinDesignBackend(): PinDesignBackend | null {
   const client = getDefaultClient()
   return client ? createSupabasePinDesignBackend(client) : null
+}
+
+export function createDefaultProfileBackend(): ProfileBackend | null {
+  const client = getDefaultClient()
+  return client ? createSupabaseProfileBackend(client) : null
 }

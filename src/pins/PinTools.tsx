@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AuthPanel, useAuth } from '../auth'
 import { useMapContext } from '../components/MapContext'
-import { PROJECTION_TRANSITION_END } from '../config/mapConstants'
+import { flyToSpot, SPOT_ZOOM } from '../map/MapNavigationContext'
 import CreatePinForm from './forms/CreatePinForm'
 import { useFlatMapMode } from './layer/flatMapMode'
 import MyFishingSpotsPanel from './MyFishingSpotsPanel'
@@ -14,8 +14,7 @@ export const ZOOM_HINT = 'Zoom in to place a fishing spot'
 export const SIGN_IN_HINT = 'Sign in to add a fishing spot'
 export const PLACEMENT_HINT = 'Tap the map to place your fishing spot'
 
-/** Zoom used when flying to one of the user's own spots (above PROJECTION_TRANSITION_END). */
-export const SPOT_ZOOM = PROJECTION_TRANSITION_END + 5
+export { SPOT_ZOOM }
 
 const MENU_WIDTH = 220
 const MENU_HEIGHT = 64
@@ -89,12 +88,7 @@ export default function PinTools() {
   }
 
   function onSelectSpot(pin: OwnPin) {
-    if (map) {
-      map.flyTo({
-        center: [pin.longitude, pin.latitude],
-        zoom: Math.max(map.getZoom(), SPOT_ZOOM),
-      })
-    }
+    if (map) flyToSpot(map, pin.latitude, pin.longitude)
     setListOpen(false)
   }
 

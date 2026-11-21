@@ -13,11 +13,16 @@ import PinPopupProvider from './pins/popup/PinPopupProvider'
 import PlacementStateProvider from './pins/placement/PlacementStateProvider'
 import PinTools from './pins/PinTools'
 import SpeciesProvider from './species/SpeciesProvider'
+import MapNavigationProvider, { MapNavigationBridge } from './map/MapNavigationProvider'
+import { ProfileBackendContext } from './profile/ProfileBackendContext'
+import ProfileNavigationProvider from './profile/ProfileNavigationProvider'
+import { createDefaultProfileBackend } from './supabase/client'
 
 const STYLE_URL = `${import.meta.env.BASE_URL}map-styles/fiskekartan.json`
 const INITIAL_CENTER: [number, number] = [15, 30]
 
 function App() {
+  const [profileBackend] = useState(() => createDefaultProfileBackend())
   // The underwater scene belongs to the globe/main menu; it hides in Map_View.
   const [mapView, setMapView] = useState(false)
   // Sized once from the viewport: 1.5 on desktop, smaller on phones so the globe fits.
@@ -32,6 +37,10 @@ function App() {
         <SpeciesProvider>
         <PinImagesProvider>
         <PlacementStateProvider>
+        <ProfileBackendContext.Provider value={profileBackend}>
+        {/* No renderView yet: the profile view is M3, so no profile link is rendered anywhere. */}
+        <ProfileNavigationProvider>
+        <MapNavigationProvider>
         <PinPopupProvider>
           {/* reducedMotion is wired to the real preference in task 11.1 */}
           <BackgroundScene reducedMotion={false} hidden={mapView} />
@@ -42,6 +51,7 @@ function App() {
             initialZoom={initialZoom}
             onMapViewChange={setMapView}
           >
+            <MapNavigationBridge />
             <PinTools />
             <PinLayer />
             {/* After PinLayer so the open Mobile_Menu stacks above the pin info card. */}
@@ -50,6 +60,9 @@ function App() {
           {/* The one global fullscreen control. Last in the DOM, above every modal. */}
           <FullscreenButton />
         </PinPopupProvider>
+        </MapNavigationProvider>
+        </ProfileNavigationProvider>
+        </ProfileBackendContext.Provider>
         </PlacementStateProvider>
         </PinImagesProvider>
         </SpeciesProvider>

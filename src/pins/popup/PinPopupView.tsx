@@ -31,8 +31,12 @@ export interface PinPopupViewProps {
   permitInfo: string | null
   visibility: 'private' | 'public'
   pinType: 'normal' | 'favorite'
-  /** Plain text (no profile page yet). */
+  /** Plain text unless `onOpenCreatorProfile` is given. */
   creatorName: string | null
+  /** The creator name becomes a link ONLY when given (owner id known and a profile view exists). */
+  onOpenCreatorProfile?: () => void
+  /** "View on Map" button, rendered only when given (spot coordinates known and the map available). */
+  onViewOnMap?: () => void
   design: PinDesign
   /** Rendered at the top right only when not null (and the pin is public). */
   favouriteCount: number | null
@@ -111,13 +115,25 @@ export default function PinPopupView(props: PinPopupViewProps) {
                 <>
                   {props.creatorName && (
                     <p className="pin-popup__creator">
-                      Created by <strong>{props.creatorName}</strong>
+                      Created by{' '}
+                      {props.onOpenCreatorProfile ? (
+                        <button type="button" className="pin-popup__link" onClick={props.onOpenCreatorProfile}>
+                          {props.creatorName}
+                        </button>
+                      ) : (
+                        <strong>{props.creatorName}</strong>
+                      )}
                     </p>
                   )}
                   <p className="pin-popup__permit">
                     Fishing permit: {permit}
                     {props.permitInfo ? ` · ${props.permitInfo}` : ''}
                   </p>
+                  {props.onViewOnMap && (
+                    <button type="button" className="pin-popup__link" onClick={props.onViewOnMap}>
+                      View on Map
+                    </button>
+                  )}
                 </>
               )}
             </div>

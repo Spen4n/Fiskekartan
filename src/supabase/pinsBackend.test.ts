@@ -22,7 +22,7 @@ describe('createSupabasePinsBackend.listOwnPins', () => {
     const from = vi.fn()
     const backend = createSupabasePinsBackend({ rpc, from } as unknown as SupabaseClient)
     const result = await backend.listOwnPins()
-    expect(rpc).toHaveBeenCalledWith('list_own_pins', { p_limit: 500, p_after: null })
+    expect(rpc).toHaveBeenCalledWith('list_own_pins', { p_limit: 500, p_after: null, p_visibility: 'all', p_type: 'all' })
     expect(from).not.toHaveBeenCalled()
     expect(result.pins?.map((p) => [p.id, p.visibility])).toEqual([
       ['b', 'public'],

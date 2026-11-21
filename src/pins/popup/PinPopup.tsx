@@ -1,5 +1,8 @@
 /** Container: wires the data/logic hook to the presentational view (D-48). */
 import { useEffect, useRef } from 'react'
+import { useAuth } from '../../auth'
+import { useViewOnMap } from '../../map/MapNavigationContext'
+import { useProfileNavigation } from '../../profile/ProfileNavigationContext'
 import SpeciesDetail from '../../species/SpeciesDetail'
 import EditPinForm from '../forms/EditPinForm'
 import type { KnownPinFields } from './PinPopupContext'
@@ -37,6 +40,20 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [confirmingDelete, deleting, galleryOpen, galleryIndex, editing, cancelDelete, closeGallery, showGalleryGrid, onClose])
 
+  // The creator is a link only when the id is known AND a profile view exists (never a dead link).
+  const { userId } = useAuth()
+  const { profileViewAvailable, openProfile, openOwnProfile } = useProfileNavigation()
+  const { available: mapAvailable, viewOnMap } = useViewOnMap()
+  const { creatorId, creatorName } = data
+  const openCreator =
+    profileViewAvailable && creatorId && creatorName
+      ? () => {
+          onClose()
+          if (creatorId === userId) openOwnProfile()
+          else openProfile(creatorId, creatorName)
+        }
+      : undefined
+
   const editOpen = editing && data.canEdit
   return (
     <div ref={rootRef}>
@@ -50,6 +67,12 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
         visibility={data.visibility}
         pinType={data.pinType}
         creatorName={data.creatorName}
+        onOpenCreatorProfile={openCreator}
+        onViewOnMap={
+          mapAvailable && data.location && data.status === 'ready'
+            ? () => viewOnMap({ ...data.location!, pinId })
+            : undefined
+        }
         design={data.design}
         favouriteCount={data.showFavouriteCount ? data.favouriteCount : null}
         images={data.images}

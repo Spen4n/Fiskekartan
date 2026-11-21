@@ -121,9 +121,17 @@ ordered, max 15) and visibility. Position and photos are not edited here.
 - **Favourite / un-favourite**: `favorite_pin` and `toggle_own_favorite` exist, but other users' pins are not reachable
   on the map yet (no `get_map_zones`, Z1 pending). Add the button when popups open for other users' pins.
 - **Report**: the report flow (step F) does not exist.
-- **Creator profile link**: no profile page yet; the name is plain text.
-- **Favourite count**: `pin_registry.favorite_count` has no client privileges and no RPC returns it for one pin
-  (`list_profile_pins` returns it as `popularity` per profile and needs the owner's username). The layout slot
-  (heart + number, public pins only) exists but is rendered only when the hook passes a number, which it cannot yet
-  (`showFavouriteCount` is false, `favouriteCount` is null). No placeholder heart is shown. To enable it, add a
-  readable source (a new RPC, which needs a migration) and set the two hook values.
+- **Creator profile link** (`onOpenCreatorProfile`): rendered as a link only when `get_pin_owner_info` gave the owner id
+  AND a profile view is registered (`useProfileNavigation().profileViewAvailable`, true once M3 passes `renderView` to
+  `ProfileNavigationProvider`). Until then the name is plain text.
+
+## Favourite count and View on Map (M2)
+
+- **Favourite count**: `usePinPopupData` reads `favorite_count` from the existing `get_pin_owner_info` call (no extra
+  request). `showFavouriteCount` is true for public Normal_Pins only (0 is shown); it is false for private pins and
+  Favorite_Copies (the RPC returns null for copies).
+- **View on Map** (`onViewOnMap`): shown when the pin coordinates are known and the map has registered with
+  `MapNavigationProvider` (`src/map/`). It closes the popup and the profile view, then flies to the spot with
+  `flyToSpot` (zoom `max(current, SPOT_ZOOM)`, `SPOT_ZOOM = PROJECTION_TRANSITION_END + 5`). Crossing the Map_View
+  threshold switches the app to Map_View by itself. It receives only coordinates the caller can already read. Other
+  users' pins are not drawn on the main map yet (map zones, task 25 / Z1, are pending), but the fly-to works.

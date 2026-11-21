@@ -72,6 +72,20 @@ export interface OwnPin {
   /** `favorite` is a private copy of another user's public pin. */
   pinType: 'normal' | 'favorite'
   createdAt: string
+  /** Self-favourite flag of a Normal_Pin of the caller (`list_own_pins.is_favorite`). */
+  isFavorite?: boolean
+  /** For a Favorite_Copy: the pin it was copied from (null once the original is gone). */
+  originalPinId?: string | null
+  /** Favorite_Copies of a Normal_Pin (null for copies). */
+  favoriteCount?: number | null
+  /** First time a Normal_Pin became public (D-49), null otherwise. */
+  publishedAt?: string | null
+}
+
+/** Server-side filters of `list_own_pins`. Omitted means `all`. */
+export interface OwnPinsFilter {
+  visibility?: 'all' | PinVisibility
+  type?: 'all' | 'normal' | 'favorite'
 }
 
 /**
@@ -129,6 +143,9 @@ export interface PinDetails {
   permitInfo: string | null
   visibility: PinVisibility
   pinType: 'normal' | 'favorite'
+  /** Granted columns; the popup uses them for View on Map. */
+  latitude?: number
+  longitude?: number
 }
 
 /** `get_pin_owner_info` row for one pin. `design` is the stored design, unvalidated. */
@@ -137,6 +154,11 @@ export interface PinOwnerInfo {
   ownerUsername: string | null
   design: unknown
   isOwn: boolean
+  /** Stable owner id (`owner_id`); the key for profile navigation. */
+  ownerId?: string | null
+  /** Favorite_Copies of a Normal_Pin; null for copies. */
+  favoriteCount?: number | null
+  publishedAt?: string | null
 }
 
 /** Reads and the delete action of the large pin popup (D-48). Never rejects on database errors. */
@@ -167,7 +189,7 @@ export interface PinsBackend {
   /** Resolves with the new pin id, or an error (the call never rejects on database errors). */
   createPin(input: NewPinInput): Promise<{ pinId: string | null; error: BackendError | null }>
   /** The caller's own pins (private and public, normal and favourite copies), via `list_own_pins`. */
-  listOwnPins(): Promise<{ pins: OwnPin[] | null; error: BackendError | null }>
+  listOwnPins(filter?: OwnPinsFilter): Promise<{ pins: OwnPin[] | null; error: BackendError | null }>
   /** `set_pin_visibility`: the only path for visibility changes. Never rejects on database errors. */
   setPinVisibility(pinId: string, visibility: PinVisibility): Promise<{ error: BackendError | null }>
 }
@@ -209,4 +231,68 @@ export interface PinImagesBackend {
    * `createSignedUrls` call. Images the caller cannot read are missing from the result.
    */
   getImageUrls(imageIds: string[]): Promise<{ urls: Record<string, string> | null; error: BackendError | null }>
+}
+
+// ---------------------------------------------------------------------------
+// Profiles (mission M2). Everything is keyed by the stable user id; the username is only the entry key
+// of `get_public_profile`. There is no read of a profile by user id (see useProfileData).
+// ---------------------------------------------------------------------------
+
+export interface PublicProfile {
+  userId: string
+  username: string
+  /** Stored design, unvalidated. */
+  design: unknown
+}
+
+/** A public Normal_Pin of a profile. `popularity` is its favourite count. */
+export interface ProfilePin {
+  id: string
+  name: string
+  latitude: number
+  longitude: number
+  createdAt: string
+  publishedAt: string
+  popularity: number
+}
+
+/** Keyset of `list_profile_pins` ('published' sort). */
+export interface ProfilePinsPage {
+  limit: number
+  afterPublishedAt?: string | null
+  afterPinId?: string | null
+}
+
+/** Keyset of the image listings: `(pin_id, sort_order)`. */
+export interface ProfileImagesPage {
+  limit: number
+  afterPinId?: string | null
+  afterSortOrder?: number | null
+}
+
+export interface ProfileImage {
+  imageId: string
+  pinId: string
+  pinName: string
+  /** Own images only. */
+  pinType?: 'normal' | 'favorite'
+  sortOrder: number
+  storagePath: string
+  /** Signed read URL (600 s) from one batch call per page; null when it could not be signed. */
+  url: string | null
+}
+
+export interface ProfileBackend {
+  /** Exact username lookup; `profile: null` without an error when there is no visitable profile. */
+  getPublicProfileByUsername(username: string): Promise<{ profile: PublicProfile | null; error: BackendError | null }>
+  getProfileFavoriteTotal(userId: string): Promise<{ total: number | null; error: BackendError | null }>
+  /** 'popular': use limit 3 for the top three. 'published': oldest first with keyset. */
+  listProfilePins(
+    userId: string,
+    sort: 'popular' | 'published',
+    page: ProfilePinsPage,
+  ): Promise<{ pins: ProfilePin[] | null; error: BackendError | null }>
+  listProfileImages(userId: string, page: ProfileImagesPage): Promise<{ images: ProfileImage[] | null; error: BackendError | null }>
+  /** The caller's own images (private, public, copies). Signed in only. */
+  listOwnImages(page: ProfileImagesPage): Promise<{ images: ProfileImage[] | null; error: BackendError | null }>
 }

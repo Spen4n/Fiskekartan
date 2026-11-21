@@ -44,6 +44,10 @@ export interface PinPopupData {
   pinType: 'normal' | 'favorite'
   /** Plain text. Null when there is no username (own favourite copy). */
   creatorName: string | null
+  /** Stable owner id from `get_pin_owner_info`; null while unknown or for own favourite copies. */
+  creatorId: string | null
+  /** Coordinates for "View on Map", or null while unknown. */
+  location: { latitude: number; longitude: number } | null
   design: PinDesign
   species: Species[]
   images: PopupImage[]
@@ -56,7 +60,7 @@ export interface PinPopupData {
   canSeeNotes: boolean
   canDelete: boolean
   canToggleVisibility: boolean
-  /** Always false for now: no client-readable source of favorite_count exists (see README). */
+  /** Public Normal_Pin whose `favorite_count` came with `get_pin_owner_info` (0 included). */
   showFavouriteCount: boolean
   favouriteCount: number | null
 
@@ -239,6 +243,13 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
     if (checked.ok) design = checked.value
   }
 
+  // Coordinates the caller can already read (own pin row, or the granted columns of a readable pin).
+  const lat = ownPin?.latitude ?? details?.latitude
+  const lng = ownPin?.longitude ?? details?.longitude
+  const location = typeof lat === 'number' && typeof lng === 'number' ? { latitude: lat, longitude: lng } : null
+  // Public Normal_Pins only; 0 is shown. Never for private pins or Favorite_Copies.
+  const favouriteCount = visibility === 'public' && pinType === 'normal' ? (loaded.info?.favoriteCount ?? null) : null
+
   const canDelete = isOwner
   const canToggleVisibility = isOwner && pinType === 'normal' && Boolean(ownPin)
   const noteReady = loaded.note !== undefined
@@ -295,6 +306,8 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
     visibility,
     pinType,
     creatorName: loaded.info?.ownerUsername ?? null,
+    creatorId: loaded.info?.ownerId ?? null,
+    location,
     design,
     species: loaded.species ?? [],
     images: loaded.images ?? [],
@@ -304,8 +317,8 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
     canSeeNotes: isOwner,
     canDelete,
     canToggleVisibility,
-    showFavouriteCount: false,
-    favouriteCount: null,
+    showFavouriteCount: favouriteCount !== null,
+    favouriteCount,
     speciesId: nav.view.kind === 'detail' ? nav.view.speciesId : null,
     openSpecies: nav.openSpecies,
     back: nav.back,
