@@ -152,7 +152,7 @@ describe('authentication flow (task 4.12)', () => {
       await sql`update auth.users set email_confirmed_at = now() where email = ${email}`
       const rows = (await (await rpc(username)).json()) as Record<string, unknown>[]
       expect(rows).toHaveLength(1)
-      expect(Object.keys(rows[0]).sort()).toEqual(['design_data', 'username'])
+      expect(Object.keys(rows[0]).sort()).toEqual(['design_data', 'user_id', 'username'])
       expect(JSON.stringify(rows)).not.toContain(email)
 
       // Signing in now works; a duplicate username is rejected at sign-up.

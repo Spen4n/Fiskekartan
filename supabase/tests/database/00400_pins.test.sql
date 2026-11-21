@@ -77,10 +77,10 @@ select tests.clear_auth();
 
 -- Profile pin RPCs (Property 35, pin part)
 select tests.as_anon();
-select is((select favorite_total from public.get_profile_favorite_total('PIN_OWNER')), 0, 'favourite total of a visitable profile');
-select is((select array_agg(pin_id) from public.list_profile_pins('pin_owner')), array[:'pub'::uuid], 'profile lists public normal pins only');
-select is_empty($$select * from public.list_profile_pins('unverified')$$, 'an unverified account lists nothing');
-select is_empty($$select * from public.get_profile_favorite_total('nobody_here')$$, 'unknown profile has no total');
+select is((select favorite_total from public.get_profile_favorite_total(:'o')), 0, 'favourite total of a visitable profile');
+select is((select array_agg(pin_id) from public.list_profile_pins(:'o')), array[:'pub'::uuid], 'profile lists public normal pins only');
+select is_empty(format('select * from public.list_profile_pins(%L)', :'unv'), 'an unverified account lists nothing');
+select is_empty($$select * from public.get_profile_favorite_total(gen_random_uuid())$$, 'unknown profile has no total');
 select is((select count(*)::int from public.get_pin_owner_info(array[:'pub'::uuid, :'priv'::uuid])), 1, 'owner info only for readable pins');
 select is((select owner_username from public.get_pin_owner_info(array[:'pub'::uuid])), 'pin_owner', 'owner info returns the username for a public pin');
 select throws_ok($$select * from public.get_pin_owner_info((select array_agg(gen_random_uuid()) from generate_series(1, 51)))$$, '22023', 'too_many_ids', 'more than 50 ids is rejected');

@@ -116,8 +116,8 @@ select tests.authenticate_as(:'x');
 select is((select count(*)::int from public.list_own_pins()), 0, 'a user without pins gets nothing and no public pin of others');
 select tests.as_anon();
 select throws_ok('select * from public.list_own_pins()', '42501', null, 'a Guest cannot call list_own_pins');
-select is(pg_get_function_result('public.list_own_pins(integer,uuid)'::regprocedure),
-          'TABLE(pin_id uuid, pin_type text, visibility text, name text, latitude double precision, longitude double precision, permit_required text, created_at timestamp with time zone)',
+select is(pg_get_function_result('public.list_own_pins(integer,uuid,text,text)'::regprocedure),
+          'TABLE(pin_id uuid, pin_type text, visibility text, name text, latitude double precision, longitude double precision, permit_required text, created_at timestamp with time zone, is_favorite boolean, original_pin_id uuid, favorite_count integer, published_at timestamp with time zone)',
           'list_own_pins returns only pin columns, no owner id, note or other user data');
 select tests.authenticate_as(:'o');
 
@@ -171,8 +171,8 @@ select is((select count(*)::int from public.storage_alerts where detail ~* '[0-9
           'no alert detail contains a raw path {uploader_id}/{image_id}');
 
 -- list_own_pins privileges ---------------------------------------------------------------------------------------------------------
-select ok(has_function_privilege('authenticated', 'public.list_own_pins(integer,uuid)', 'execute')
-      and not has_function_privilege('anon', 'public.list_own_pins(integer,uuid)', 'execute'), 'list_own_pins is for authenticated only');
+select ok(has_function_privilege('authenticated', 'public.list_own_pins(integer,uuid,text,text)', 'execute')
+      and not has_function_privilege('anon', 'public.list_own_pins(integer,uuid,text,text)', 'execute'), 'list_own_pins is for authenticated only');
 select ok(has_function_privilege('authenticated', 'public.delete_own_pin(uuid)', 'execute')
       and not has_function_privilege('anon', 'public.delete_own_pin(uuid)', 'execute')
       and to_regprocedure('public.delete_own_pin(uuid,boolean)') is null, 'delete_own_pin has one parameter and is for authenticated only');

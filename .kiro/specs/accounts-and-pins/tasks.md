@@ -536,9 +536,10 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 26.7 Build the favourites UI
     - `src/pins/favorites/`: favourite and unfavourite, confirmation before removing a copy, "My favourites" list of copies and self-favourites, report action for pins and images
     - _Requirements: 14.10, 14.14, 15.4, 23.9_
-  - [ ] 26.8 Build the profile and settings UI
+  - [-] 26.8 Build the profile and settings UI
     - `src/profile/`: public profile via the profile RPCs (username, personal pin, public pins, favourite total, link from each public pin), username change, settings (default visibility, map style Original/Classic, background theme lake and deep_sea drawn dark and subdued)
     - _Requirements: 4.1, 4.2, 4.8, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
+    - M1 backend done: published_at (D-49), profile pin/image/favourite RPCs; M2 data layer and navigation, M3 profile UI with placeholder card areas (D-50), M4 mini-maps after Beautifier, M5 favourites panel and gallery UI remain.
   - [ ] 26.9 Build the notifications UI
     - `src/notifications/`: bell with unread count, list, mark as read; text built from `kind`, `reason_code`, `pin_count` and `pin_name_snapshot`; the snapshot is rendered only as a plain text node; add a lint rule forbidding `dangerouslySetInnerHTML` in this folder
     - **Property 38: Pin-name snapshot rules** (rendering part: any snapshot string, including markup, appears as literal text)
@@ -547,7 +548,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 26.10 Write the frontend component tests
     - With a mocked Supabase client: auth forms and verification notice, pin forms and the exact publication notice, species autocomplete, gallery states, favourites confirmation, profile and settings, notification bell, user-facing text in English
     - _Requirements: 29.10, 10.12, 3.6, 14.10, 17.12_
-  - [-] 26.11 Build the reusable pin popup (D-48)
+  - [ ] 26.11 Build the reusable pin popup (D-48)
     - `src/pins/popup/`: data/logic hook `usePinPopupData(pinId)` plus presentational `PinPopupView` and sub-views (header, 3D pin slot, info, notes, gallery strip, fish row, species view) with plain props; one stylesheet with CSS custom properties; short README (presentation files, logic files, dependencies, integration points)
     - Layout per product spec §10: animated owner pin left, text right, owner-only private note, gallery (max seven) with larger view, fish cards switching to species view with back button, favourite count for public pins; desktop hover preview and click, mobile tap preview then tap to open, outside tap closes preview, X closes popup, mobile landscape works
     - Reuse `renderPreview`, `FishCard`, `SpeciesDetail`, `useSpeciesNavigation`, `PinImagesProvider`, `PhotoViewer`, `PinVisibilityControl`, OwnDesign context, `get_pin_owner_info`, `delete_own_pin`; owner-only edit and delete controls with explicit delete confirmation (D-41); no placeholder controls
