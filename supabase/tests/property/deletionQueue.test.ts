@@ -412,7 +412,9 @@ describe('step E reconciler property (task 18.10)', () => {
           const sanitized = (await tx`select private.sanitize_alert_detail(d) as d from unnest(${[...unknown]}::text[]) d`).map((r) => r.d as string)
           const unknownAlerts = first.alerts.filter((a) => a.startsWith('|')).map((a) => a.slice(1)).sort()
           expect(unknownAlerts).toEqual([...sanitized].sort())
-          const missingAlerts = first.alerts.filter((a) => !a.startsWith('|'))
+          // Only this test's own images: committed leftover images from other runs also raise
+          // missing-file alerts, and they are not part of this fixture.
+          const missingAlerts = first.alerts.filter((a) => !a.startsWith('|') && byId.has(a.split('|')[0]))
           expect(missingAlerts.map((a) => a.split('|')[0]).sort()).toEqual(missing)
           expect(missingAlerts.every((a) => a.split('|')[1].startsWith('missing_file:'))).toBe(true)
           for (const i of imgs) {

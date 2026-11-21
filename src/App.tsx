@@ -10,6 +10,7 @@ import OwnPinsProvider from './pins/OwnPinsProvider'
 import PinLayer from './pins/layer/PinLayer'
 import PlacementStateProvider from './pins/placement/PlacementStateProvider'
 import PinTools from './pins/PinTools'
+import SpeciesProvider from './species/SpeciesProvider'
 
 const STYLE_URL = `${import.meta.env.BASE_URL}map-styles/fiskekartan.json`
 const INITIAL_CENTER: [number, number] = [15, 30]
@@ -26,6 +27,7 @@ function App() {
     <AuthProvider>
       <OwnDesignProvider>
       <OwnPinsProvider>
+        <SpeciesProvider>
         <PlacementStateProvider>
           {/* reducedMotion is wired to the real preference in task 11.1 */}
           <BackgroundScene reducedMotion={false} hidden={mapView} />
@@ -44,6 +46,7 @@ function App() {
           {/* The one global fullscreen control. Last in the DOM, above every modal. */}
           <FullscreenButton />
         </PlacementStateProvider>
+        </SpeciesProvider>
       </OwnPinsProvider>
       </OwnDesignProvider>
     </AuthProvider>

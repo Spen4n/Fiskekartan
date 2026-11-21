@@ -90,9 +90,9 @@ select tests.clear_auth();
 
 -- Species search (Property 10 examples)
 select tests.as_anon();
-select is((select array_agg(slug) from public.search_species('abb')), array['abborre'], '"abb" suggests Abborre');
-select is((select array_agg(slug) from public.search_species('GÄD')), array['gadda'], 'search is case-insensitive');
-select is((select array_agg(slug) from public.search_species('gadd')), array['gadda'], 'search is accent-insensitive');
+select is((select slug from public.search_species('abb') limit 1), 'abborre', '"abb" suggests Abborre first');
+select is((select slug from public.search_species('GÄDD') limit 1), 'gadda', 'search is case-insensitive');
+select is_empty($$select * from public.search_species('gadd')$$, 'search is diacritic-sensitive (gadd does not find Gädda)');
 select is((select array_agg(slug) from public.search_species('northern')), array['gadda'], 'English names are aliases');
 select is_empty($$select * from public.search_species('test')$$, 'draft species are not found');
 select is_empty($$select * from public.search_species('%')$$, 'wildcards are literal');

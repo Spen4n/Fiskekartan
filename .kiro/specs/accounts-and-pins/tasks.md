@@ -1,4 +1,4 @@
-# Implementation Plan: Accounts and Pins
+﻿# Implementation Plan: Accounts and Pins
 
 ## Overview
 
@@ -375,7 +375,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - Install nothing new beyond the Three.js already approved
     - Style C made permanent (owner decision); softer map lighting; static screen-space padlock; temporary switch removed.
     - _Requirements: 27.1, 27.2, 27.5, 27.11, 27.12, 27.13, 8.7, 8.8, 7.9_
-  - [-] 19.5 Implement the Pin Creator v1 editor
+  - [ ] 19.5 Implement the Pin Creator v1 editor
     - Create `src/pin-creator/`: nine shapes, 48 palette colours, 1 to 3 shapes, sizes S/M/L, X and Y rotation in 15 degree steps (no Z), stacking order change, gap choice, rotatable preview using the shared renderer
     - Open: no UI for changing the stacking order (up/down arrows removed by owner decision; internal support remains; drag-and-drop possible later). Tap-to-select of 3D shapes has automated tests; full manual verification pending.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.7, 7.8, 7.9, 7.11_
@@ -419,6 +419,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7, 25.9, 30.8, 30.9, 30.10, 30.13_
   - [ ] 20.10 Implement account deletion
     - `private.prepare_account_deletion` (one transaction: record `deletion_requested_at`, total removal of the user's uploaded images with reason `account_deleted`, delete pins and copies, purge activity log, clear reporter and admin references, keep `pin_registry` rows with `owner_id` cleared); `delete-account` Edge Function (password `amr` entry at most 300 s old per the PV-2 result, `reauthentication_required`, then `auth.admin.deleteUser`); hourly retry cron job; no administrative notification
+    - Required before public launch (D-45); see also task 30.5. Local development accounts and a bounded test demo are exempt until then
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.7, 22.8, 22.9, 16.5_
   - [ ] 20.11 Write the report and guest ticket tests
     - **Property 29: Guest report tickets are single-use, expiring and rate-limited**
@@ -520,8 +521,9 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 26.4 Build the pin forms
     - `src/pins/forms/`: create and edit, map-click placement and explicit GPS request only (no background tracking), visibility, permit fields, `restricted_area` and quota error messages, `PUBLICATION_NOTICE` shown when creating a public pin or changing a pin to public
     - _Requirements: 9.1, 9.2, 9.4, 9.5, 9.6, 9.7, 10.12, 13.1, 29.10_
-  - [ ] 26.5 Build species autocomplete
+  - [x] 26.5 Build species autocomplete
     - `src/pins/species/` using `search_species`, maximum 15 chips
+    - Seam (Fish Compendium foundation): `src/species/` holds the reusable `FishCard` (+ `FishIllustration` image slot), `SpeciesDetail` and `useSpeciesNavigation`, and the `FishCompendium` panel. A pin's species are referenced by `species_id` only. The big pin popup is not built yet; it will reuse `FishCard`, and `SpeciesDetail` with `useSpeciesNavigation` to switch its content to a species detail with a back button.
     - _Requirements: 12.3, 12.5_
   - [ ] 26.6 Build the image gallery
     - `src/pins/gallery/`: client-side decode, orientation and downscale to at most 2048 px before upload (the full-size original is never uploaded), including HEIC decoded in the browser (natively in Safari, otherwise a lazily loaded WASM decoder); slots 0 to 6, local preview of pending uploads, "processing" slots for the owner, failed state, remove reference, "Delete image everywhere" confirmation, batch signed read URLs with 10-minute validity, delete-pin choice about shared photos
@@ -557,6 +559,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 28.1 Prepare the GDPR review document
     - Create `docs/gdpr-review.md` with an inventory derived from the implemented schema: personal data stored, Favorite_Copies retained after the original owner deletes content or the account, image handling, account deletion, retention periods (notification pin-name snapshots up to 30 days after reading, IP hashes 24 hours, guest contact emails 30 days after closing)
     - Mark the review as an owner task that must be completed before public deployment with real users' personal data; it does not block local development; the current solution stays until the review says otherwise
+    - Also review the preliminary D-44 retention periods (completed deletion jobs 30 days, resolved storage alerts 90 days, closed reports 90 days, moderation logs 12 months, image tombstones 30 days) and the D-41 to D-47 outcomes for security, data protection and legal obligations (task 30)
     - _Requirements: 22.10, 22.11, 16.8_
 
 - [ ] 29. Final checkpoint: full test pass, STOP for owner approval
@@ -567,6 +570,43 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - Open from step E: decide and implement an upload quota or other abuse limit for request_upload before public launch (no upload quota exists today)
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: all_
+
+- [ ] 30. Deletion and retention alignment (D-41 to D-47)
+  - Added after the approval of D-41 to D-47. Existing task numbers and checkbox states are unchanged. See design.md, section Deletion and Retention Decisions (D-41 to D-47), for the current implementation deviations. Each sub-task changes code or migrations only after the owner starts it.
+  - Priority high, with the coming image-handling work
+  - [ ] 30.1 Make delete_own_pin remove images everywhere (D-41)
+    - Drop the p_delete_images_everywhere parameter and its keep-images semantics; deleting an original pin retires its images through Total_Removal, deletes the files and leaves Favorite_Copies with text, position and species only; update the Web_Client confirmation text (no extra photo choice) and the tests that assume the old behaviour
+    - _Requirements: 9.14, 16.9, 19.14, 14.15_
+  - [ ] 30.2 Restrict private.can_read_image to readable original pins (D-42)
+    - Require that the image's original pin is readable by the caller, so owners of Favorite_Copies lose access when the original is private or deleted and regain it when the original is public again; keep the Storage policy on the same function; add pgTAP tests for the owner, a copy owner, a Guest and the public-private-public cycle
+    - _Requirements: 14.15, 16.10, 21.9, 21.2_
+  - [ ] 30.3 Clear uploader_id on image retirement where safe (D-43)
+    - In private.retire_image, clear images.uploader_id once deletion no longer needs it (keep it while the administrator notification of Requirement 30 needs it); add tests
+    - _Requirements: 19.15_
+  - [ ] 30.4 Strip user ids from storage_alerts.detail (D-44)
+    - Remove {uploader_id} and other personal data from alert and log texts raised by the storage functions; keep {image_id}; add a test that scans produced alert details
+    - _Requirements: 20.13, 20.21_
+  - Priority medium, with account deletion and moderation (step F)
+  - [ ] 30.5 Complete account deletion per D-45 (linked to task 20.10)
+    - Implement together with 20.10: after account deletion no image stays ctive, no image file stays reachable and Favorite_Copies and technical references follow D-41 to D-44; verify with the account deletion tests of 20.16
+    - _Requirements: 22.12, 22.13, 22.3, 22.9, 16.5_
+  - [ ] 30.6 Add a safety-net job for active images without slots
+    - Scheduled job that retires ctive images without any slot after a grace period longer than the activation window, with an alert on each hit; add a test
+    - _Requirements: 22.12, 19.3_
+  - [ ] 30.7 Clear registry owner_id at deletion and define registry tombstones (D-43)
+    - Clear pin_registry.owner_id when a pin is deleted (not only at account deletion); reduce the row to id, deleted_at and admin_removed_at as the minimal tombstone; add tests
+    - _Requirements: 16.12, 22.14, 16.6_
+  - [ ] 30.8 Add retention for reports and moderation logs (D-44)
+    - Cron jobs: delete closed reports 90 days after closing and minimised moderation log data after 12 months; never touch open cases; moderation logs stay protected against unauthorised change or manipulation (Requirement 2.18 still rejects any other update or delete); the only exception is narrow, tested and usable solely by the controlled, scheduled purge after the decided retention period (D-44), with regard to any legal obligation to retain longer, and is not a general exception to the log's immutability (check of task 20.12 updated)
+    - _Requirements: 23.16, 24.13_
+  - Priority lower, before public launch
+  - [ ] 30.9 Purge image tombstones and registry rows with dependency checks (D-43)
+    - Purge deleted image rows after 30 days (preliminary, verified against the upload window, lease, final pass and 24-hour reconciler filter) only when no open job, file or dependency needs them; add a narrow exception to images_forward_only; purge unused pin_registry rows in the correct foreign-key order; add tests for each blocking dependency
+    - _Requirements: 19.16, 19.17, 16.12_
+  - [ ] 30.10 Add retention jobs for deletion jobs and storage alerts (D-44)
+    - Delete completed storage_deletion_queue rows after 30 days and resolved storage_alerts after 90 days; never delete open jobs or unresolved alerts; add tests
+    - _Requirements: 20.13, 19.15_
+  - The D-44 periods are reviewed in task 28.1 (GDPR review) before public launch.
 
 ## Notes
 
@@ -622,7 +662,13 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     { "id": 32, "tasks": ["26.10", "27.1"] },
     { "id": 33, "tasks": ["27.2"] },
     { "id": 34, "tasks": ["27.3"] },
-    { "id": 35, "tasks": ["28.1"] }
+    { "id": 35, "tasks": ["28.1"] },
+    { "id": 36, "tasks": ["30.1", "30.2"] },
+    { "id": 37, "tasks": ["30.3", "30.4"] },
+    { "id": 38, "tasks": ["30.5", "30.6"] },
+    { "id": 39, "tasks": ["30.7", "30.8"] },
+    { "id": 40, "tasks": ["30.9"] },
+    { "id": 41, "tasks": ["30.10"] }
   ]
 }
 ```

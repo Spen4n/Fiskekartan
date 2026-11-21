@@ -1,4 +1,4 @@
-# Requirements Document
+﻿# Requirements Document
 
 ## Introduction
 
@@ -123,6 +123,16 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
   - `process-upload` makes at most one automatic retry after a transient function failure. The lease and retry rules are in Requirement 17.23 to 17.28.
   - Local processing times do not prove that the hosted 2 s CPU limit is met. Cloud CPU and memory verification is postponed until before publishing.
 
+Date label for decisions D-41 to D-47: "Deletion and retention review". The decisions supersede the keep-forever and keep-images rules of Baseline 4.1, 4.3 and 4.7 and of the criteria marked "superseded by D-4x". Deviations of the current implementation are listed in design.md.
+
+- **D-41**: Delete Permanently. Deleting an original pin permanently removes the pin and its images. Files are deleted from Storage, images are no longer reachable through other users' Favorite_Copies, and there is no extra "Delete these photos everywhere" choice. Technical metadata may remain temporarily as needed to perform and verify the deletion. Favorite_Copies keep their private snapshot of text, position and species (D-4). Exception: administrative removal for rule violations also deletes the affected Favorite_Copies (Requirement 16.2).
+- **D-42**: Private original. When a public pin becomes private, other users, including owners of Favorite_Copies, immediately lose access to its images, enforced in the backend and in Storage. The owner keeps access. Copies keep frozen text and position. If the pin becomes public again, the images are accessible again under the access rules.
+- **D-43**: Tombstones replace keep-forever. Images: unnecessary personal links (for example uploader_id) are removed as soon as safe deletion no longer needs them. Finally deleted image rows may be purged after 30 days (preliminary; technical suitability to be verified; the period must exceed the upload window, the lease, the final pass and the reconciler's 24-hour filter), only when no open job, remaining file or dependency needs the row. pin_registry: owner_id is not kept longer than needed after deletion. Rows may be purged when no image, Favorite_Copy or other valid dependency needs them. A minimal technical tombstone (id, deleted_at, admin_removed_at) stays as long as referential integrity and security need it. This supersedes "never deleted" in Requirements 14.7, 16.7, 19.2 and 22.4.
+- **D-44**: Retention (preliminary; to be reviewed for security, data protection and legal obligations before public launch, task 28.1): completed deletion jobs 30 days; resolved storage alerts 90 days; closed reports 90 days after closing; moderation logs at most 12 months for minimised data; activity logs keep the existing 30 days. Open cases and unresolved technical problems are never purged automatically. Log and alert texts avoid user ids and other personal data unless necessary.
+- **D-45**: Account deletion. Complete, safe account deletion is required before Fiskekartan opens to real users in a public service: own pins and private data follow the deletion rules, image files are not left publicly reachable, images are not left active after the owner account is gone, and remaining Favorite_Copies and technical references follow these decisions and data-protection requirements. Local development accounts and a bounded test demo are exempt for now. Task 20.10 stays open until implemented and verified.
+- **D-46**: Username reuse. In v1 a username may be reused after the previous account is deleted. User ids stay stable and unique, and a new account never inherits data, permissions or relations of an earlier account. Protection against impersonation may be investigated separately.
+- **D-47**: Existing local test debris (orphaned image, queue and registry rows) is left untouched for now. Tests were fixed to clean up after themselves. No one-off cleanup is made.
+
 ## Requirements
 
 ### Requirement 1: Local development environment and secret handling
@@ -212,6 +222,7 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 10. THE Database SHALL keep email addresses, private pins, Favorite_Copies, private notes, settings that are not explicitly public and all other protected account data unreadable through a Visitable_Profile.
 11. THE Database SHALL hold no `profiles.avatar_path` column, because the personal 3D pin is the only profile picture in v1.
 12. THE Database SHALL provide profile data to other users and Guests only through server functions with an exact key and not through publicly readable views, and SHALL apply no special rate limit to individual profile lookups in v1.
+13. WHEN an account is deleted, THE Platform MAY let a new account use the username of the deleted account, and THE Database SHALL keep user ids stable and unique and SHALL NOT let the new account inherit data, permissions or relations of the earlier account (D-46).
 
 ### Requirement 5: User settings
 
@@ -312,6 +323,7 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 11. THE Pin_Service SHALL create pins only through RPCs that apply the quota rules and the restricted-area rules.
 12. THE Platform SHALL structure pin creation and editing so that a server-side proximity validation step can be added later without redesigning the pin system.
 13. THE Platform SHALL keep the 200 m water-proximity check inactive in this version, because the rule is deferred until after the MVP.
+14. WHEN a user deletes an original Normal_Pin, THE Web_Client SHALL show a confirmation that the pin and its images are removed permanently, with no extra choice for photos (D-41).
 
 ### Requirement 10: Publication and restricted areas
 
@@ -358,8 +370,8 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 
 1. THE Database SHALL hold the species register in `species` and allow only migrations to create or change species.
 2. THE Database SHALL expose only species with status `approved` to users.
-3. WHEN a user types a prefix of a species name or alias in the species input, THE Web_Client SHALL suggest matching species using prefix search on the normalised alias (for example "abb" suggests "Abborre").
-4. THE Database SHALL treat alias search as case-insensitive and accent-insensitive and store every official name also as an alias.
+3. WHEN a user types part of a species name or alias in the species input, THE Web_Client SHALL suggest matching species using case-insensitive, diacritic-sensitive substring search on names and aliases (å, ä and ö are distinct letters; for example "abb" or "borre" suggests "Abborre", "gädda" finds "Gädda" and "Näbbgädda" but "gadda" finds nothing; owner decision, task 26.5), showing each suggestion with the specific name that matched (an established name or the alias text) as headline, with the scientific name underneath.
+4. THE Database SHALL treat alias search as case-insensitive and diacritic-sensitive and store every official name also as an alias.
 5. THE Database SHALL accept at most 15 species per pin, including Favorite_Copies, and a unique sort order 0–14 per pin.
 6. THE Platform SHALL not treat species mentioned only in the description as structured species and SHALL not include them in geographic aggregations.
 7. WHEN a Favorite_Copy is created, THE Pin_Service SHALL copy the species relations of the Original_Pin.
@@ -412,6 +424,7 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 12. THE Platform SHALL not treat Favorite_Copies as public fishing spots.
 13. THE Database SHALL make a Favorite_Copy readable only by its owner, so that other users cannot see or report the copy as a pin.
 14. THE Platform SHALL allow an image shown in a Favorite_Copy to be reported as an image through the report flow in Requirement 23.
+15. WHEN the original of a Favorite_Copy is deleted or private, THE Database SHALL NOT let the copy owner read the original's images, and the copy SHALL keep its frozen text, position and species (D-41, D-42).
 
 ### Requirement 15: Self-favourites
 
@@ -445,6 +458,10 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 6. WHEN an Original_Pin is voluntarily deleted, THE Database SHALL keep its `pin_registry` row without content.
 7. THE Database SHALL never delete rows in `pin_registry`.
 8. THE Platform SHALL keep the retention of Favorite_Copies after the original owner deletes content or the account as currently specified until the GDPR review in Requirement 22 says otherwise.
+9. WHEN an Original_Pin is deleted by its owner, THE Platform SHALL delete the pin and its images permanently and SHALL keep each Favorite_Copy's private snapshot of text, position and species without the images of the original (D-41).
+10. WHEN an Original_Pin is made private, THE Platform SHALL keep each Favorite_Copy's frozen text and position and SHALL deny the copy owner access to the original's images (D-42).
+11. WHEN an Admin removes a whole Original_Pin for a rule violation, THE Moderation_Service SHALL also delete the affected Favorite_Copies (D-41, existing criterion 16.2).
+12. THE Database SHALL keep for a deleted Original_Pin only a minimal technical pin_registry tombstone (id, deleted_at, admin_removed_at) for as long as referential integrity and security need it, SHALL NOT keep owner_id longer than needed after deletion, and SHALL purge the row when no image, Favorite_Copy or other valid dependency needs it (D-43).
 
 ### Requirement 17: Image upload and sanitisation
 
@@ -522,6 +539,10 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 11. WHEN an image is blocked, THE Platform SHALL not allow any new reference to that image.
 12. IF a user attempts to reference an image that is not active, THEN THE Pin_Service SHALL reject the request with the error code `image_unavailable`.
 13. WHEN the Platform removes an image from all pins, THE Platform SHALL use one common retirement mechanism for ordinary reference removal, uploader removal, administrator removal, privacy removal and account deletion.
+14. WHEN an original Normal_Pin is deleted by its owner, THE Image_Pipeline SHALL retire all images uploaded to that pin everywhere, delete their files from Storage and make them unreachable through Favorite_Copies (D-41).
+15. WHEN an image is retired, THE Database SHALL remove personal links such as uploader_id as soon as safe deletion no longer needs them (D-43).
+16. WHEN 30 days have passed since an image row reached status deleted (preliminary, D-43), THE scheduled cleanup job SHALL purge the row if no open deletion job, remaining file or dependency needs it, and THE Database SHALL allow this purge through a narrow exception to the forward-only rule.
+17. THE Platform SHALL choose the purge period of criterion 19.16 so that it exceeds the upload window, the processing lease, the final pass and the 24-hour filter of the reconciler.
 
 ### Requirement 20: Storage cleanup and reconciliation
 
@@ -551,6 +572,7 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 18. THE Platform SHALL send no email and no push notification and provide no real-time monitoring for Storage_Alerts.
 19. THE Platform SHALL provide the storage-alert overview before public launch and SHALL NOT let its implementation delay the pin system.
 20. THE Platform SHALL set a Storage_Alert to resolved (`resolved_at`) only through a verified system process and SHALL provide no Admin function that marks an alert as resolved.
+21. THE Platform SHALL NOT include user ids or other personal data in Storage_Alert details or storage log texts unless they are necessary to handle the alert (D-44).
 
 ### Requirement 21: Image access and privacy in storage
 
@@ -568,6 +590,7 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 6. THE Platform SHALL issue signed read URLs with a validity of 10 minutes, fetch them in batches and upload files with `Cache-Control: max-age=600`.
 7. THE Platform SHALL document the limitation that signed URLs already issued and cached copies may remain usable for about 10 minutes after an image is blocked, and that browser caches and screenshots cannot be revoked (see Known Limitations).
 8. THE Platform SHALL never make private image content public through Storage permissions.
+9. WHEN a public Original_Pin becomes private, THE Database and the Storage policies SHALL deny every user except the owner read access to its images immediately, including owners of Favorite_Copies, and SHALL make the images accessible again under the access rules of criterion 21.2 if the pin becomes public again (D-42).
 
 ### Requirement 22: Account deletion
 
@@ -588,6 +611,9 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 9. WHEN an account is deleted, THE Platform SHALL keep the remaining place data of other users' Favorite_Copies that referenced the deleted user's photos.
 10. THE Platform SHALL complete a documented GDPR review as a separate task before public launch with real users' personal data, covering personal data, Favorite_Copies retained after the original owner deletes content or the account, image handling, account deletion and relevant retention periods.
 11. THE Platform SHALL keep the current solution until that review says otherwise and SHALL NOT let the review block local development.
+12. THE Platform SHALL complete safe account deletion before Fiskekartan opens to real users in a public service (D-45), so that the user's own pins and private data follow the deletion rules, no image file stays publicly reachable, no image stays ctive after the owner account is gone and remaining Favorite_Copies and technical references follow D-41 to D-44 and the data-protection requirements.
+13. THE Platform SHALL exempt local development accounts and a bounded test demo from criterion 22.12 until public launch.
+14. WHEN a Normal_Pin is deleted by account deletion, THE Database SHALL clear owner_id in its pin_registry row and SHALL purge the row under the rules of Requirement 16.12 (D-43).
 
 ### Requirement 23: Reports
 
@@ -612,6 +638,7 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 13. THE Moderation_Service SHALL represent IP addresses only as salted hashes and SHALL store no IP address in plain form.
 14. THE Moderation_Service SHALL delete the rows that hold these IP hashes 24 hours after their creation.
 15. THE Moderation_Service SHALL NOT apply these IP limits to logged-in users.
+16. WHEN 90 days have passed since a report was closed, THE scheduled cleanup job SHALL delete that report (D-44, preliminary), and THE Platform SHALL never delete an open report automatically.
 
 ### Requirement 24: Administrator role and moderation actions
 
@@ -633,6 +660,7 @@ Date label for decision D-40: "E0 follow-up review". It resolves PV-14.
 10. THE Database SHALL keep moderation logs after the target content is deleted and SHALL never update or delete those logs.
 11. THE Database SHALL allow only Admins to read reports and moderation logs, through RPCs.
 12. WHEN an Admin removes a pin, removes an image or dismisses a report, THE Moderation_Service SHALL create Notifications only as specified in Requirement 30, and the rules of this requirement remain unchanged.
+13. THE Database SHALL delete the minimised data of a moderation log entry at the latest 12 months after its creation (D-44, preliminary, subject to the review in Requirement 22.10), and SHALL never delete an entry that belongs to an open case. Moderation logs remain protected against unauthorised change or manipulation; this deletion is a narrow exception usable only by the controlled, scheduled purge after the decided retention period (D-44), with regard to any legal obligation to retain longer, and is not a general exception to the log's immutability (Requirement 2.18 still rejects any other update or delete).
 
 ### Requirement 25: Bulk privatisation of pins in restricted areas
 

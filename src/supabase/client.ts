@@ -7,6 +7,8 @@ import type {
   PinDesignBackend,
   PinVisibility,
   PinsBackend,
+  Species,
+  SpeciesBackend,
 } from './backend'
 
 /**
@@ -92,6 +94,7 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
         p_longitude: input.longitude,
         p_permit_required: input.permitRequired,
         p_visibility: input.visibility,
+        p_species: input.species ?? [],
       })
       if (error) return { pinId: null, error: toBackendError(error) }
       return { pinId: typeof data === 'string' ? data : null, error: null }
@@ -129,6 +132,85 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
           pinType: row.pin_type,
           createdAt: row.created_at,
         })),
+        error: null,
+      }
+    },
+  }
+}
+
+interface SpeciesRow {
+  species_id: number
+  slug: string
+  scientific_name: string
+  name_en: string
+  name_sv: string
+  /** Only returned by `search_species`. */
+  matched_lang?: string | null
+  matched_name?: string | null
+}
+
+const SPECIES_COLUMNS = 'species_id, slug, scientific_name, name_en, name_sv'
+
+function toSpecies(row: SpeciesRow): Species {
+  return {
+    id: row.species_id,
+    slug: row.slug,
+    scientificName: row.scientific_name,
+    nameEn: row.name_en,
+    nameSv: row.name_sv,
+  }
+}
+
+/** A `search_species` row: the species plus the matched language and name when the server sent them. */
+function toSearchResult(row: SpeciesRow): Species {
+  const species = toSpecies(row)
+  if (row.matched_lang) {
+    species.matchedLang = row.matched_lang
+    species.matchedName = row.matched_name ?? null
+  }
+  return species
+}
+
+/**
+ * Species on the shared client. Reads go through row-level security: anon and signed-in users see
+ * approved species only, and `pin_species` rows only for pins they can see.
+ */
+export function createSupabaseSpeciesBackend(client: SupabaseClient): SpeciesBackend {
+  return {
+    async listSpecies() {
+      const { data, error } = await client
+        .from('species')
+        .select(SPECIES_COLUMNS)
+        .eq('status', 'approved')
+        .order('name_en', { ascending: true })
+      if (error) return { species: null, error: toBackendError(error) }
+      return { species: ((data ?? []) as SpeciesRow[]).map(toSpecies), error: null }
+    },
+    async getSpecies(id) {
+      const { data, error } = await client
+        .from('species')
+        .select(SPECIES_COLUMNS)
+        .eq('species_id', id)
+        .eq('status', 'approved')
+        .maybeSingle()
+      if (error) return { species: null, error: toBackendError(error) }
+      return { species: data ? toSpecies(data as SpeciesRow) : null, error: null }
+    },
+    async searchSpecies(query) {
+      const { data, error } = await client.rpc('search_species', { p_query: query })
+      if (error) return { species: null, error: toBackendError(error) }
+      return { species: ((data ?? []) as SpeciesRow[]).map(toSearchResult), error: null }
+    },
+    async listPinSpecies(pinId) {
+      const { data, error } = await client
+        .from('pin_species')
+        .select(`sort_order, species:species (${SPECIES_COLUMNS})`)
+        .eq('pin_id', pinId)
+        .order('sort_order', { ascending: true })
+      if (error) return { species: null, error: toBackendError(error) }
+      const rows = (data ?? []) as unknown as Array<{ species: SpeciesRow | null }>
+      return {
+        species: rows.flatMap((row) => (row.species ? [toSpecies(row.species)] : [])),
         error: null,
       }
     },
@@ -183,6 +265,11 @@ export function createDefaultBackend(): AuthBackend | null {
 export function createDefaultPinsBackend(): PinsBackend | null {
   const client = getDefaultClient()
   return client ? createSupabasePinsBackend(client) : null
+}
+
+export function createDefaultSpeciesBackend(): SpeciesBackend | null {
+  const client = getDefaultClient()
+  return client ? createSupabaseSpeciesBackend(client) : null
 }
 
 export function createDefaultPinDesignBackend(): PinDesignBackend | null {

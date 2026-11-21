@@ -3,6 +3,7 @@ import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 import { validDesignArb } from '../../../src/pin-design/arbitraries.ts'
 import { LOCAL_DB_URL, asUser, clearAuth, createUser, expectError, sql, withRollback, type Tx } from './harness.ts'
+import { cleanupTestRows } from './testCleanup.ts'
 
 afterAll(async () => {
   await sql.end()
@@ -294,8 +295,8 @@ describe('step D concurrency (task 11.7)', () => {
     return { cr, fan, orig, img }
   }
   const cleanup = async (users: string[]) => {
-    await sql`delete from public.pin_images where pin_id in (select pin_id from public.pins where owner_id = any(${users}::uuid[]))`
-    await sql`delete from public.pins where owner_id = any(${users}::uuid[])`
+    // Images, queue rows and registry rows first (they can no longer be attributed once the users are gone).
+    await cleanupTestRows(users)
     await sql`delete from auth.users where id = any(${users}::uuid[])`
   }
 

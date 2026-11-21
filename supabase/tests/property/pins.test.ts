@@ -98,16 +98,19 @@ describe('step C database properties', () => {
     )
   })
 
-  // Feature: accounts-and-pins, Property 10: Species prefix search
+  // Feature: accounts-and-pins, Property 10: Species substring search (owner decision, task 26.5)
+  // Case-insensitive, diacritic-sensitive: å, ä and ö are distinct letters.
   // Validates: Requirements 12.2, 12.3, 12.4
-  it('Property 10: search returns exactly approved species with an alias starting with the normalised prefix', async () => {
+  it('Property 10: search returns exactly approved species with a name or alias containing the case-folded query', async () => {
+    // Digits only, so a letter query can never match the suffix by chance.
+    const sfx = String(Date.now())
     const species = [
-      { slug: 'abborre', sv: 'Abborre', en: 'European perch', status: 'approved' },
-      { slug: 'gadda', sv: 'Gädda', en: 'Northern pike', status: 'approved' },
-      { slug: 'oring', sv: 'Öring', en: 'Brown trout', status: 'approved' },
-      { slug: 'asp', sv: 'Asp', en: 'Asp', status: 'draft' },
+      { slug: `abborre-t${sfx}`, sv: 'Abborre', en: 'European perch', status: 'approved' },
+      { slug: `gadda-t${sfx}`, sv: 'Gädda', en: 'Northern pike', status: 'approved' },
+      { slug: `oring-t${sfx}`, sv: 'Öring', en: 'Brown trout', status: 'approved' },
+      { slug: `asp-t${sfx}`, sv: 'Asp', en: 'Asp', status: 'draft' },
     ]
-    const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    const norm = (s: string) => s.normalize('NFC').toLowerCase()
     const prefixArb = fc.oneof(
       fc.constantFrom(...species.flatMap((s) => [s.sv, s.en])).chain((name) =>
         fc.integer({ min: 1, max: name.length }).map((n) => name.slice(0, n))),
@@ -116,8 +119,10 @@ describe('step C database properties', () => {
     await fc.assert(
       fc.asyncProperty(prefixArb, async (prefix) => {
         await withRollback(async (tx) => {
-          // Replace the seed with a known set inside the rolled-back transaction.
-          await tx`delete from public.species`
+          // Take the seeded register out of the result set inside the rolled-back transaction
+          // (draft species are never returned) without deleting rows that pins may reference,
+          // then add a known set with unique slugs.
+          await tx`update public.species set status = 'draft'`
           for (const s of species) {
             const [{ species_id }] = await tx`insert into public.species (slug, scientific_name, name_sv, name_en, status)
               values (${s.slug}, ${'Sci ' + s.slug}, ${s.sv}, ${s.en}, ${s.status}) returning species_id`
@@ -127,7 +132,7 @@ describe('step C database properties', () => {
           const rows = await tx`select slug from public.search_species(${prefix})`
           const q = norm(prefix.trim())
           const expected = q === '' ? [] : species
-            .filter((s) => s.status === 'approved' && [s.sv, s.en].some((a) => norm(a).startsWith(q)))
+            .filter((s) => s.status === 'approved' && [s.sv, s.en, 'Sci ' + s.slug].some((a) => norm(a).includes(q)))
             .map((s) => s.slug)
           expect(rows.map((r) => r.slug).sort()).toEqual(expected.sort())
         })

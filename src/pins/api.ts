@@ -17,6 +17,9 @@ export const RESTRICTED_AREA_MESSAGE =
   "Public fishing spots can't be placed in this restricted area. You can keep the spot private."
 export const SESSION_MESSAGE = 'Your session has expired or you are signed out. Sign in and try again.'
 export const INVALID_INPUT_MESSAGE = "Some details aren't valid. Check the form and try again."
+export const TOO_MANY_SPECIES_MESSAGE = 'You can add up to 15 species.'
+export const INVALID_SPECIES_MESSAGE =
+  "One of the selected fish species isn't available. Remove it and try again."
 export const GENERIC_PIN_ERROR_MESSAGE =
   "The fishing spot couldn't be saved. Check your connection and try again."
 
@@ -24,6 +27,8 @@ export const GENERIC_PIN_ERROR_MESSAGE =
 export function describePinError(error: BackendError | null | undefined): string {
   const code = (error?.code ?? '').toLowerCase()
   const text = `${code} ${error?.message ?? ''}`.toLowerCase()
+  if (text.includes('too_many_species')) return TOO_MANY_SPECIES_MESSAGE
+  if (text.includes('unknown_species') || text.includes('duplicate_species')) return INVALID_SPECIES_MESSAGE
   if (code === 'fk001' || text.includes('quota_exceeded')) return QUOTA_MESSAGE
   if (code === 'fk003' || text.includes('restricted_area')) return RESTRICTED_AREA_MESSAGE
   if (

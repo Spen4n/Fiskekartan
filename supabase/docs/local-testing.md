@@ -154,3 +154,12 @@ Visual check on the PC and on the Galaxy S22 (sign in, have a few spots includin
 4. Tapping or clicking a pin (also near the padlock) opens its card; dragging over a pin still pans the map.
 5. Leave the map idle for a minute or two: battery and heat are acceptable on the phone.
 6. Switch to another tab or turn on reduced motion in the system: the spin stops (pins stay tilted and still); zoom out below 7 and the pins disappear.
+
+## Try Fish Compendium and species
+Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.env` set, `npm run dev`; for a phone, see "On a phone"). The species register has 27 approved species. Illustrations and facts come later: the detail view shows a placeholder fish and "Information coming later."
+
+1. **Signed out:** open **Fish Compendium** in the menu (sidebar on PC, hamburger menu on a phone). The list shows all species (English name and scientific name in italics). Type `gadd`, `pike` or `esox`: the list filters. Select **Northern pike**: the detail shows the name, the scientific name, "Swedish name: Gädda" and "Information coming later." **Back to list** returns to the list. Escape or **Close** closes the panel. On a phone the panel fills the screen and the fullscreen button stays reachable.
+2. **Species on a spot:** sign in, zoom to 7 or higher, place a spot (**+**). In **Fish species (optional)** type `abb` and wait a moment: select **European perch**. Add **Northern pike** and **Arctic char** the same way. The chips keep the order; use the **‹** and **›** buttons to move a species earlier or later, and **×** to remove one. Save the spot.
+3. **Read back:** click or tap the new pin. The small card shows the species in the saved order. Select one: the Fish Compendium opens on that species, and **Back to list** shows the full list.
+4. **Limit:** add species until there are 15. The search box is then disabled and the form says "You can add up to 15 species." Remove one to continue.
+5. **Privacy (optional):** sign out or sign in as another user: the spot (and its species) is not shown. The Fish Compendium itself stays available.

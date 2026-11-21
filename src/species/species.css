@@ -1,0 +1,167 @@
+/* Fish cards, species picker and Fish Compendium. Style matches AuthPanel.css / pins.css. */
+
+.fish-illustration { display: inline-flex; flex: none; color: #b79f6c; }
+.fish-illustration svg { width: 100%; height: auto; }
+.fish-illustration--compact { width: 32px; }
+.fish-illustration--regular { width: 48px; }
+.fish-illustration--large { width: 140px; margin: 0 auto; }
+
+.fish-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 4px 10px;
+  color: #ead5a5;
+  background: linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5);
+  border: 1px solid #7d6a40;
+  border-radius: 8px 3px;
+  font: 400 15px / 1.25 Georgia, serif;
+  text-align: left;
+}
+.fish-card--regular { width: 100%; padding: 6px 12px; font-size: 16px; }
+.fish-card--button { cursor: pointer; border-color: #a58a53; }
+.fish-card--button:hover { border-color: #ffe5aa; color: #fff; }
+.fish-card--button:focus-visible { outline: 3px solid #ffe4a1; outline-offset: 2px; }
+.fish-card__text { display: grid; min-width: 0; }
+.fish-card__name { overflow-wrap: anywhere; }
+.fish-card__scientific { color: #b79f6c; font-size: 13px; overflow-wrap: anywhere; }
+
+/* Species picker */
+.species-picker { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.species-picker legend { padding: 0; margin-bottom: 4px; }
+.species-picker__search {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  font: inherit;
+  color: #f4e6c4;
+  background: #04140f;
+  border: 1px solid #7d6a40;
+  border-radius: 6px;
+}
+.species-picker__search:focus-visible { outline: 3px solid #ffe4a1; outline-offset: 2px; }
+.species-picker__search[disabled] { opacity: .6; }
+.species-picker__note { margin: 0; color: #b79f6c; font-size: 14px; }
+.species-picker__note--error { color: #ffb4a0; }
+.species-picker__results, .species-picker__chips { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.species-picker__results { max-height: 180px; overflow: auto; }
+.species-picker__results .fish-card, .species-picker__chips .fish-card { width: 100%; }
+.species-picker__chip {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid #5b4d2e;
+  border-radius: 8px 3px;
+  background: #04140f80;
+}
+.species-picker__chip-actions { display: flex; gap: 6px; }
+.species-picker__action {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font: 400 20px / 1 Georgia, serif;
+  color: #ead5a5;
+  background: linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5);
+  border: 1px solid #a58a53;
+  border-radius: 8px 3px;
+  cursor: pointer;
+}
+.species-picker__action:hover:not([disabled]) { border-color: #ffe5aa; color: #fff; }
+.species-picker__action[disabled] { opacity: .45; cursor: default; }
+.species-picker__action:focus-visible { outline: 3px solid #ffe4a1; outline-offset: 2px; }
+
+/* Fish Compendium panel: centred panel on desktop, full-screen sheet on phones. */
+.fish-compendium {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(92vw, 480px);
+  height: min(86vh, 640px);
+  padding: 18px 20px 14px;
+  color: #dfc38a;
+  background: linear-gradient(160deg, #123c33f2, #061e19f5);
+  border: 1px solid #a48954;
+  border-radius: 14px 5px;
+  box-shadow: inset 0 0 0 3px #071e1980, 0 6px 24px #021711cc;
+  font: 400 16px / 1.4 Georgia, serif;
+}
+.fish-compendium:focus { outline: none; }
+.fish-compendium__title {
+  margin: 0;
+  text-align: center;
+  color: #ffe2a2;
+  font: 500 24px / 1.2 Georgia, serif;
+}
+.fish-compendium__body { flex: 1; min-height: 0; overflow: auto; display: grid; gap: 10px; align-content: start; }
+.fish-compendium__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fish-compendium__list .fish-card { width: 100%; }
+.fish-compendium__note { margin: 0; color: #b79f6c; }
+.fish-compendium__note--error { color: #ffb4a0; }
+.fish-compendium__button {
+  min-height: 44px;
+  padding: 6px 14px;
+  font: inherit;
+  color: #ead5a5;
+  background: linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5);
+  border: 1px solid #a58a53;
+  border-radius: 8px 3px;
+  cursor: pointer;
+}
+.fish-compendium__button:hover { border-color: #ffe5aa; color: #fff; }
+.fish-compendium__button:focus-visible, .fish-compendium__search:focus-visible {
+  outline: 3px solid #ffe4a1;
+  outline-offset: 2px;
+}
+.fish-compendium__search {
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  font: inherit;
+  color: #f4e6c4;
+  background: #04140f;
+  border: 1px solid #7d6a40;
+  border-radius: 6px;
+}
+.fish-compendium__footer { display: flex; justify-content: center; }
+
+.species-detail { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.species-detail__name { margin: 0; color: #ffe2a2; font: 500 26px / 1.2 Georgia, serif; }
+.species-detail__scientific { margin: 0; color: #b79f6c; }
+.species-detail__row { margin: 0; }
+.species-detail__later { margin: 8px 0 0; color: #b79f6c; }
+.species-detail__back { justify-self: start; }
+
+@media (max-width: 767px) {
+  .fish-compendium {
+    top: 0;
+    left: 0;
+    transform: none;
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    /* Clear of the top-left menu button and the top-right fullscreen button. */
+    padding-top: 64px;
+  }
+}
+
+/* Compact species row of the pin info card */
+.pin-info__species {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0 0 4px;
+  display: flex;
+  gap: 6px;
+  max-height: 64px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.pin-info__species li { flex: none; }

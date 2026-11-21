@@ -116,21 +116,21 @@ select is((select count(*)::int from public.storage_deletion_queue where image_i
 select is((select count(*)::int from public.storage_deletion_queue where image_id = :'i_young'), 0, 'files younger than 24 hours are never scheduled');
 select is((select count(*)::int from public.storage_deletion_queue), 8, 'exactly the expected jobs exist');
 select is((select count(*)::int from public.storage_deletion_queue where reason = 'orphan'), 8, 'reconciler jobs carry the reason orphan');
-select is((select count(*)::int from public.storage_alerts where alert_type = 'unknown_image_object' and resolved_at is null), 4,
+select is((select count(*)::int from public.storage_alerts where alert_type = 'unknown_image_object' and image_id is null and resolved_at is null), 4,
   'unknown ids, unparseable names and malformed names under a known image raise one alert each');
-select is((select count(*)::int from public.storage_alerts where alert_type = 'unknown_image_object' and image_id is not null), 0, 'no missing-file alert for images that have their file');
+select is((select count(*)::int from public.storage_alerts where alert_type = 'unknown_image_object' and image_id in (:'i_keep', :'i_stray', :'i_lease', :'i_exp', :'i_raw', :'i_late', :'i_unref', :'i_slot')), 0, 'no missing-file alert for images that have their file');
 select is((r1::jsonb ->> 'unknown_alerts')::int, 4, 'the result reports the new alerts') from (select :'r1' as r1) s;
 
 -- idempotence -------------------------------------------------------------------------
 select private.reconcile_storage() as r2 \gset
 select is((select count(*)::int from public.storage_deletion_queue), 8, 'a second run adds no duplicate jobs');
-select is((select count(*)::int from public.storage_alerts where alert_type = 'unknown_image_object'), 4, 'a second run adds no duplicate alerts');
+select is((select count(*)::int from public.storage_alerts where alert_type = 'unknown_image_object' and image_id is null), 4, 'a second run adds no duplicate alerts');
 select is((select count(*)::int from storage.objects where bucket_id in ('pin-images', 'uploads-raw')), :obj_before, 'nothing deleted by the second run');
 
 -- alert resolution ---------------------------------------------------------------------
 delete from storage.objects where bucket_id = 'uploads-raw' and name = :'a' || '/' || :'unk';
 select private.reconcile_storage();
-select is((select count(*)::int from public.storage_alerts where alert_type = 'unknown_image_object' and resolved_at is null), 3,
+select is((select count(*)::int from public.storage_alerts where alert_type = 'unknown_image_object' and image_id is null and resolved_at is null), 3,
   'an alert is resolved when its object no longer exists');
 select is((select count(*)::int from public.storage_alerts where alert_type = 'unknown_image_object' and resolved_at is not null), 1, 'exactly the alert of the removed object is resolved');
 

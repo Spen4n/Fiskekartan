@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth'
 import { describePinError, SESSION_MESSAGE, type PermitRequired, type PinVisibility } from '../api'
+import { useSpeciesBackend } from '../../species/SpeciesContext'
 import { useOwnPins } from '../OwnPinsContext'
+import SpeciesPicker from '../species/SpeciesPicker'
 import { PUBLICATION_NOTICE } from './publicationNotice'
 import { formatPosition, validatePinForm } from './validation'
 import '../pins.css'
@@ -32,6 +34,8 @@ export default function CreatePinForm({
 }: CreatePinFormProps) {
   const auth = useAuth()
   const { backend, reload } = useOwnPins()
+  const speciesBackend = useSpeciesBackend()
+  const [speciesIds, setSpeciesIds] = useState<number[]>([])
   const panelRef = useRef<HTMLDivElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
@@ -83,6 +87,7 @@ export default function CreatePinForm({
         longitude,
         permitRequired: permit,
         visibility,
+        ...(speciesIds.length > 0 ? { species: speciesIds } : {}),
       })
       if (result.error) failure = describePinError(result.error)
     } catch {
@@ -145,6 +150,7 @@ export default function CreatePinForm({
               </label>
             ))}
           </fieldset>
+          {speciesBackend && <SpeciesPicker value={speciesIds} onChange={setSpeciesIds} />}
           {visibility === 'public' && <p className="pin-form__notice">{PUBLICATION_NOTICE}</p>}
           <div className="pin-form__actions">
             <button type="submit" className="pin-panel__button" disabled={saving}>

@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { useMapContext } from '../../components/MapContext'
 import { FLOTET_V1 } from '../../pin-design/defaults'
 import { useOwnDesign } from '../../pin-creator/OwnDesignContext'
 import type { PermitRequired } from '../../supabase/backend'
+import FishCard from '../../species/FishCard'
+import FishCompendium from '../../species/FishCompendium'
+import { useSpeciesBackend } from '../../species/SpeciesContext'
+import type { Species } from '../../supabase/backend'
 import { useOwnPins } from '../OwnPinsContext'
 import { usePlacementState } from '../placement/PlacementStateContext'
 import type { PinHit, PinRenderer, RenderPin } from '../renderer/PinRenderer'
@@ -33,6 +37,11 @@ export default function PinLayer() {
   const { placing } = usePlacementState()
   const [renderer, setRenderer] = useState<PinRenderer | null>(null)
   const [selected, setSelected] = useState<PinHit | null>(null)
+  const speciesBackend = useSpeciesBackend()
+  const [pinSpecies, setPinSpecies] = useState<{ pinId: string; species: Species[] } | null>(null)
+  // Species opened from the card; the Fish Compendium shows their detail.
+  const [compendiumSpeciesId, setCompendiumSpeciesId] = useState<number | null>(null)
+  const closeCompendium = useCallback(() => setCompendiumSpeciesId(null), [])
   const placingRef = useRef(placing)
   const failureLogged = useRef(false)
   const active = Boolean(renderer) && flat && mapView
@@ -151,19 +160,41 @@ export default function PinLayer() {
     }
   }, [map, renderer, active, placing])
 
-  // Escape closes the card.
+  // Escape closes the card (an open Fish Compendium takes the Escape first).
   const cardOpen = selected !== null
+  const compendiumOpen = compendiumSpeciesId !== null
   useEffect(() => {
-    if (!cardOpen) return
+    if (!cardOpen || compendiumOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setSelected(null)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [cardOpen])
+  }, [cardOpen, compendiumOpen])
 
+  // Species of the open card, loaded when it opens. A response for another pin is ignored.
+  const selectedId = selected?.id ?? null
+  useEffect(() => {
+    if (!speciesBackend || selectedId === null) return
+    let current = true
+    speciesBackend.listPinSpecies(selectedId).then(
+      (result) => {
+        if (current && !result.error && result.species) setPinSpecies({ pinId: selectedId, species: result.species })
+      },
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [speciesBackend, selectedId])
+
+  const compendium =
+    compendiumSpeciesId !== null ? (
+      <FishCompendium initialSpeciesId={compendiumSpeciesId} onClose={closeCompendium} />
+    ) : null
   const pin = selected ? pins.find((p) => p.id === selected.id) : undefined
-  if (!selected || !pin) return null
+  if (!selected || !pin) return compendium
+  const shownSpecies = pinSpecies && pinSpecies.pinId === pin.id ? pinSpecies.species : []
 
   const above = selected.y - selected.height >= CARD_MIN_SPACE_ABOVE
   const style = above
@@ -171,12 +202,24 @@ export default function PinLayer() {
     : { left: selected.x, top: selected.y + CARD_GAP, transform: 'translateX(-50%)' }
 
   return (
-    <div className="pin-info" role="dialog" aria-label="Fishing spot" style={style}>
-      <h2 className="pin-info__title">{pin.name}</h2>
-      <p className="pin-info__row">Fishing permit: {PERMIT_TEXT[pin.permitRequired]}</p>
-      <button type="button" className="pin-panel__button" onClick={() => setSelected(null)}>
-        Close
-      </button>
-    </div>
+    <>
+      <div className="pin-info" role="dialog" aria-label="Fishing spot" style={style}>
+        <h2 className="pin-info__title">{pin.name}</h2>
+        <p className="pin-info__row">Fishing permit: {PERMIT_TEXT[pin.permitRequired]}</p>
+        {shownSpecies.length > 0 && (
+          <ul className="pin-info__species" aria-label="Fish species">
+            {shownSpecies.map((s) => (
+              <li key={s.id}>
+                <FishCard species={s} size="compact" onSelect={setCompendiumSpeciesId} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <button type="button" className="pin-panel__button" onClick={() => setSelected(null)}>
+          Close
+        </button>
+      </div>
+      {compendium}
+    </>
   )
 }

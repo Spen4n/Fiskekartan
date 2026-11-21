@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 import { LOCAL_DB_URL, asUser, clearAuth, createUser, expectError, sql, withRollback, type Tx } from './harness.ts'
+import { cleanupTestRows } from './testCleanup.ts'
 
 // Committed users created by the concurrency scripts; removed in afterAll even when a test fails.
 const committedUsers = new Set<string>()
@@ -9,9 +10,8 @@ const committedUsers = new Set<string>()
 async function removeCommitted(users: string[]) {
   if (users.length === 0) return
   const ids = users as string[]
-  await sql`delete from public.pin_images where pin_id in (select pin_id from public.pins where owner_id = any(${ids}::uuid[]))`
-  await sql`delete from public.pins where owner_id = any(${ids}::uuid[])`
-  await sql`delete from public.storage_deletion_queue where image_id in (select image_id from public.images where uploader_id = any(${ids}::uuid[]))`
+  // Images, queue rows and registry rows first (they can no longer be attributed once the users are gone).
+  await cleanupTestRows(ids)
   await sql`delete from auth.users where id = any(${ids}::uuid[])`
   for (const id of ids) committedUsers.delete(id)
 }

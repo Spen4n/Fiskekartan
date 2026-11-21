@@ -1,4 +1,4 @@
-# Design Document
+﻿# Design Document
 
 ## Overview
 
@@ -189,7 +189,7 @@ Caller roles: `anon` (A), `authenticated` (U), `authenticated` + admin + MFA (AD
 
 | Function | Caller | Purpose and behaviour | Errors | Requirements |
 |---|---|---|---|---|
-| `search_species(p_query text, p_lang text default null)` | A, U | Prefix search on `species_aliases.alias_norm`, approved species only, limit 10 | none | 12.2, 12.3, 12.4, 12.8 |
+| `search_species(p_query text, p_lang text default null)` | A, U | Case-insensitive, diacritic-sensitive substring search (å, ä, ö are distinct letters; folding is `lower(normalize(x, NFC))`) on `name_en`, `name_sv`, `scientific_name` and the alias text (owner decision, task 26.5); prefix matches first; approved species only, limit 10; also returns `matched_lang` and `matched_name` so the client shows the matched name (an established name or the alias text) as headline | none | 12.2, 12.3, 12.4, 12.8 |
 | `get_map_zones(...)` (working name, PV-11) | A, U | Map representatives; signature and exact role depend on the method chosen after Z1, see "Map Zones" | none | 26.x |
 | `get_public_profile`, `get_profile_favorite_total`, `list_profile_pins`, `get_pin_owner_info` | A, U | See "Profile Access Mechanism" | none | 4.1, 4.7 to 4.10, 8.9 to 8.12 |
 | `submit_report(p_pin_id, p_image_id, p_reason, p_description, p_contact_email, p_ticket uuid default null)` | A, U | Insert report with status `open`; returns receipt `(report_id, received_at)`. For a Guest: only reasons `illegal`/`privacy`, contact email required, and the ticket is consumed atomically in the same transaction | `invalid_ticket` (extension X11) | 23.x, 2.2, 2.10 |
@@ -197,7 +197,7 @@ Caller roles: `anon` (A), `authenticated` (U), `authenticated` + admin + MFA (AD
 | `create_pin(p_name, p_latitude, p_longitude, p_permit_required, p_permit_info, p_description, p_visibility default null, p_species int[] default '{}', p_note default null)` returns uuid | U | Per-user lock, quota, restricted-area trigger, insert registry + pin + species + note + activity log | `quota_exceeded`, `restricted_area` | 9.1 to 9.5, 9.11, 10.1, 13.x |
 | `set_pin_species(p_pin_id uuid, p_species int[])` | U | Owner only; at most 15; contiguous `sort_order` 0..n-1 | `not_owner` | 12.5 |
 | `set_pin_visibility(p_pin_id, p_visibility)` | U | Owner of a normal pin; private to public consumes publish quota; trigger enforces restricted areas; rejects favourite copies | `not_owner`, `quota_exceeded`, `restricted_area` | 10.1, 10.4, 13.1, 14.7 |
-| `delete_own_pin(p_pin_id uuid, p_delete_images_everywhere boolean default false)` | U | Locks pin `FOR UPDATE`; retires references (ordinary) or total removal of own images if the flag is set; deletes pin; registry `deleted_at`; counters via trigger; creates no notification. Also used to remove a favourite copy | `not_owner` | 9.8, 9.10, 14.10, 16.1, 16.6, 18.6 |
+| `delete_own_pin(p_pin_id uuid, p_delete_images_everywhere boolean default false)` | U | Locks pin `FOR UPDATE`; retires references (ordinary) or total removal of own images if the flag is set; deletes pin; registry `deleted_at`; counters via trigger; creates no notification. Also used to remove a favourite copy | `not_owner` | 9.8, 9.10, 14.10, 16.1, 16.6, 18.6 | (superseded by D-41: opt-in parameter and keep-images semantics are dropped)
 | `favorite_pin(p_original_id uuid)` returns uuid | U | Baseline 6.2 | `own_pin_use_toggle`, `quota_exceeded`, `image_unavailable` | 14.x, 13.3, 13.4 |
 | `toggle_own_favorite(p_pin_id uuid)` returns boolean | U | Baseline 6.3 | `not_owner` | 15.x, 2.15 |
 | `request_upload(p_pin_id, p_content_type, p_byte_size)` returns `(image_id, object_path)` | U | Baseline 6.4 step 1; reserves the slot, the client then obtains the signed upload URL for `object_path` | `not_owner`, `image_limit_reached` | 17.1 to 17.3, 17.14, 18.x |
@@ -556,7 +556,7 @@ create policy pin_images_read on storage.objects for select to anon, authenticat
 -- no select policy for anon/authenticated on uploads-raw
 ```
 
-`private.can_read_image(name)` returns true when the image is `active`, the path is `{image_id}/{token}.webp` equal to `images.storage_path`, and at least one active `pin_images` row belongs to a pin that `private.can_read_pin` allows (public normal pin for Guests; own pins; own favourite copies). Uploads to `uploads-raw` happen only through signed upload URLs for `uploads-raw/{uid}/{image_id}`. Signed read URLs last 10 minutes, are requested in batches and files use `Cache-Control: max-age=600` (Requirement 21.6). The residual window after blocking is a documented Known Limitation (Requirement 21.7).
+`private.can_read_image(name)` returns true when the image is `active`, the path is `{image_id}/{token}.webp` equal to `images.storage_path`, and at least one active `pin_images` row belongs to a pin that `private.can_read_pin` allows (public normal pin for Guests; own pins; own favourite copies). Uploads to `uploads-raw` happen only through signed upload URLs for `uploads-raw/{uid}/{image_id}`. Signed read URLs last 10 minutes, are requested in batches and files use `Cache-Control: max-age=600` (Requirement 21.6). The residual window after blocking is a documented Known Limitation (Requirement 21.7). (amended by D-42: the original pin must also be readable by the caller; not yet implemented)
 
 ### Pin Design JSON, Palette v1 and "Flötet" (Baseline 3.15, 7)
 
@@ -700,7 +700,7 @@ sequenceDiagram
     C->>E: delete request with JWT
     E->>E: amr method=password, age <= 300 s (else reauthentication_required)
     E->>D: private.prepare_account_deletion(uid) one transaction
-    Note over D: deletion_requested_at, retire_image(account_deleted) for uploaded images, delete pins and copies, purge activity log, null reporter/admin refs, notifications cascade with the user, no administrative notification created
+    Note over D: deletion_requested_at, retire_image(account_deleted) for uploaded images, delete pins and copies, purge activity log, null reporter/admin refs, notifications cascade with the user, no administrative notification created (D-45: final design of complete account deletion is task 20.10 and task 30.5)
     E->>A: auth.admin.deleteUser(uid)
     alt failure
         Note over E: hourly retry job for profiles.deletion_requested_at
@@ -889,7 +889,7 @@ Prework reflection: criteria on infrastructure wiring (function grants, bucket s
 
 ### Property 10: Species prefix search
 
-*For any* species register and any prefix of an approved species' official name or alias (any letter case, with or without accents), `search_species` returns that species, and it never returns species with status `draft`.
+*For any* species register and any prefix of an approved species' official name or alias (any letter case, accents kept as typed), `search_species` returns that species, and it never returns species with status `draft`.
 
 **Validates: Requirements 12.2, 12.3, 12.4**
 
@@ -997,7 +997,7 @@ Prework reflection: criteria on infrastructure wiring (function grants, bucket s
 
 ### Property 28: Account deletion outcome
 
-*For any* user with pins, favourite copies, uploaded images referenced by other users' copies, notifications and activity log rows, account deletion removes the user's pins, copies, notifications and activity rows, blocks the user's images with reason `account_deleted` and removes them from all pins, keeps other users' copies with their remaining place data, keeps `pin_registry` rows with `owner_id` cleared and keeps moderation logs.
+*For any* user with pins, favourite copies, uploaded images referenced by other users' copies, notifications and activity log rows, account deletion removes the user's pins, copies, notifications and activity rows, blocks the user's images with reason `account_deleted` and removes them from all pins, keeps other users' copies with their remaining place data, keeps `pin_registry` rows with `owner_id` cleared and keeps moderation logs. (partly superseded by D-43 and D-45: registry owner_id is cleared and the row purged when unused; images are not left ctive)
 
 **Validates: Requirements 16.5, 16.6, 16.7, 22.3, 22.4, 22.6, 22.8, 22.9**
 
@@ -1240,6 +1240,24 @@ The S1 fallback rule: if real 3D pins miss the targets, the owner decides about 
 | 29 Verification | Testing Strategy, Properties 11, 19, 21, 26, 35 to 42 |
 | 30 Notifications (30.1 to 30.34) | Notifications and Bulk Groups, flows, Properties 36 to 42 |
 
+## Deletion and Retention Decisions (D-41 to D-47)
+
+These decisions supersede the keep-forever and keep-images rules of Baseline 4.1, 4.3 and 4.7. Migrations through `20261120110000` do not implement them yet. This section lists the decided rule and the current implementation deviation per data type. The work is in tasks.md, task 30.
+
+| Data type | Decided rule | Current implementation deviation |
+|---|---|---|
+| Original pin deleted by owner (D-41) | Pin and images removed permanently, files deleted from Storage, no opt-in choice. Copies keep text, position and species | `delete_own_pin` dereferences images (`retire_image` with `reference`) unless `p_delete_images_everywhere` is true, so copies keep the images |
+| Image access for copies (D-42) | Public to private: only the owner keeps image access. Public again: access returns | `private.can_read_image` allows reads through any active slot, so copies keep seeing images after the original goes private |
+| `images` rows (D-43) | Drop `uploader_id` when no longer needed; purge `deleted` rows after 30 days (preliminary) when nothing depends on them | `images` keep `uploader_id`; `images_forward_only` blocks all DELETE; no purge |
+| `pin_registry` rows (D-43) | `owner_id` cleared after deletion; purge when unused; minimal tombstone (`id`, `deleted_at`, `admin_removed_at`) while needed | Rows are kept and `owner_id` stays until account deletion |
+| `storage_deletion_queue`, `storage_alerts` (D-44) | Completed jobs 30 days, resolved alerts 90 days; no user ids in alert text | No retention; `storage_alerts.detail` may contain `{uploader_id}` and `{image_id}` |
+| Reports and moderation logs (D-44) | Closed reports 90 days after closing; moderation logs at most 12 months, minimised; activity log keeps 30 days | Moderation logs are never deleted (24.10 superseded); report purge not implemented |
+| Account deletion (D-45) | Complete and safe before public launch; no active images or reachable files after the owner is gone | Not implemented (task 20.10). Deleting an auth user cascades the pins away but leaves images `active` with `uploader_id` null and files in Storage |
+| Username reuse (D-46) | Allowed after account deletion; ids unique; nothing inherited | Consistent with the implementation (no username reservation) |
+| Local test debris (D-47) | Left untouched; tests clean up after themselves | Orphaned image, queue and registry rows exist in local databases only |
+
+Preliminary periods (30 days, 90 days, 12 months) are reviewed in the GDPR review (task 28). Open cases and unresolved technical problems are never purged automatically.
+
 ## Baseline Extensions and Changes
 
 `architecture-baseline.md` stays unchanged as the original approved baseline (D-38) and is not edited. This table records every deviation. X1 to X14 were proposed in the first design and approved by the owner in design review round 3 with the changes noted; X15 onward were approved in the final design review round (D-34 to D-38) or recorded as stated.
@@ -1268,6 +1286,12 @@ The S1 fallback rule: if real 3D pins miss the targets, the owner decides about 
 | X20 | Future review of the globe-to-flat transition implementation recorded as outside this spec, belongs to `world-map-foundation`, changes nothing now | D-32 | Recorded |
 | X21 | Client-side downscaling replaces server downscaling (Baseline 6.4 resized on the server): the Web_Client decodes, orients and scales to at most 2048 px, including HEIC in the browser; `process-upload` rejects longest side above 2048 px (`image_too_large`, FK014) and corrupt files (`image_invalid`, FK015) and no longer scales. E0 library versions (spike `spikes/image-processing/REPORT.md`): jSquash jpeg 1.6.0, png 3.1.1, webp 1.5.0, resize 2.1.1; libheif-js 1.23.5 (LGPL-3.0, noted for the pre-launch legal/GDPR review). In production `process-upload` loads codecs lazily and bundles and pins the WASM | D-39 (E0 review); Requirement 17.5, 17.15 to 17.22; PV-1, PV-14 | Approved (D-39) |
 | X22 | Processing lease shortened from 10 to 3 minutes; new service-role RPC `release_image_processing(image_id, token)`; `claim_image_processing` returns `claimed`, `processing_in_progress`, `already_active` or a failed result; `fail_image` only for permanent errors; at most one automatic client retry (see "Processing Lease and Retry") | D-40; Requirement 17.23 to 17.28; PV-14 | Approved (D-40) |
+| X23 | Delete Permanently: delete_own_pin removes an original pin's images everywhere; the opt-in parameter p_delete_images_everywhere is dropped | D-41; Requirements 9.14, 16.9, 19.14 | Decided, implementation pending (task 30.1) |
+| X24 | private.can_read_image also requires the image's original pin to be readable by the caller; private originals hide images from copies | D-42; Requirements 14.15, 16.10, 21.9 | Decided, implementation pending (task 30.2) |
+| X25 | Tombstones: uploader_id cleared on retirement; image-row purge after 30 days with a narrow exception in images_forward_only; pin_registry reduced to a minimal tombstone and purged without dependencies | D-43; Requirements 16.12, 19.15 to 19.17, 22.14 | Decided, implementation pending (tasks 30.3, 30.7, 30.8) |
+| X26 | Retention jobs: completed deletion jobs 30 days, resolved storage alerts 90 days, closed reports 90 days, moderation logs 12 months; no user ids in storage_alerts.detail | D-44; Requirements 23.16, 24.13 | Preliminary, GDPR review in task 28 (tasks 30.4, 30.9, 30.10) |
+| X27 | Complete account deletion required before public launch; safety-net job for active images without slots | D-45; Requirements 22.12, 22.13 | Decided, implementation pending (tasks 20.10, 30.5, 30.6) |
+| X28 | Username reuse after account deletion | D-46; Requirement 4.13 | Decided |
 
 ## Decisions Recorded and Open Items
 
