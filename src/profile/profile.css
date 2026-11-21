@@ -1,0 +1,166 @@
+/* Profile view (M3). All visual decisions are here; change tokens first, rules second.
+   Class names are listed in README.md. */
+.pf-backdrop {
+  /* Design tokens */
+  --pf-bg-top: #123c33;
+  --pf-bg-bottom: #061e19;
+  --pf-backdrop: #021711b3;
+  --pf-text: #dfc38a;
+  --pf-text-strong: #ffe2a2;
+  --pf-text-muted: #b79f6c;
+  --pf-accent: #a48954;
+  --pf-accent-bright: #ffe4a1;
+  --pf-danger: #ffb4a0;
+  --pf-box-bg: #0a2a22;
+  --pf-card-bg: #0d332a;
+  --pf-map-bg: #06231c; /* reserved mini-map area (D-50) */
+  --pf-placeholder-border: #7d6a40;
+  --pf-radius: 14px;
+  --pf-radius-small: 8px;
+  --pf-space: 16px;
+  --pf-space-small: 8px;
+  --pf-font: Georgia, serif;
+  --pf-font-size: 16px;
+  --pf-font-size-title: 28px;
+  --pf-font-size-small: 14px;
+  --pf-panel-width: min(96vw, 960px);
+  --pf-panel-max-height: min(92vh, 720px);
+  --pf-pin-column: minmax(180px, 34%);
+  --pf-target: 44px;
+  --pf-card-map-height: 84px; /* height of the mini-map area of a card */
+  --pf-list-max-height: 440px; /* about six cards */
+  --pf-fade-duration: 160ms;
+  --pf-z: 5; /* above the menus, below the Pin Creator (6), the pin popup (8) and fullscreen (10) */
+
+  position: fixed;
+  inset: 0;
+  z-index: var(--pf-z);
+  display: grid;
+  place-items: center;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  background: var(--pf-backdrop);
+  font: 400 var(--pf-font-size) / 1.4 var(--pf-font);
+  color: var(--pf-text);
+  animation: pf-fade var(--pf-fade-duration) ease-out;
+}
+@keyframes pf-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.pf {
+  box-sizing: border-box;
+  width: var(--pf-panel-width);
+  max-height: var(--pf-panel-max-height);
+  overflow: auto;
+  display: grid;
+  gap: var(--pf-space);
+  padding: var(--pf-space);
+  background: linear-gradient(160deg, var(--pf-bg-top), var(--pf-bg-bottom));
+  border: 1px solid var(--pf-accent);
+  border-radius: var(--pf-radius);
+  box-shadow: inset 0 0 0 3px #071e1980, 0 8px 32px #021711e6;
+}
+.pf:focus { outline: none; }
+.pf button:focus-visible { outline: 3px solid var(--pf-accent-bright); outline-offset: 2px; }
+
+.pf-header { display: flex; align-items: flex-start; gap: var(--pf-space-small); }
+.pf-header__who { flex: 1; min-width: 0; }
+.pf-title { margin: 0; color: var(--pf-text-strong); font: 500 var(--pf-font-size-title) / 1.2 var(--pf-font); overflow-wrap: anywhere; }
+.pf-favs { margin: 2px 0 0; color: var(--pf-text-strong); }
+.pf-favs strong { font-size: 1.15em; }
+.pf-favs__label { color: var(--pf-text-muted); font-size: var(--pf-font-size-small); }
+
+.pf-button {
+  min-height: var(--pf-target); padding: 0 var(--pf-space); background: #04140f; color: var(--pf-text-strong);
+  border: 1px solid var(--pf-accent); border-radius: var(--pf-radius-small); font: inherit; cursor: pointer;
+}
+.pf-button:hover:not(:disabled) { border-color: var(--pf-accent-bright); }
+.pf-button:disabled { opacity: 0.6; cursor: default; }
+.pf-button[aria-pressed='true'] { background: var(--pf-card-bg); border-color: var(--pf-accent-bright); }
+.pf-button--icon { flex: none; min-width: var(--pf-target); padding: 0; font-size: 24px; line-height: 1; }
+
+.pf__body { display: grid; grid-template-columns: var(--pf-pin-column) minmax(0, 1fr); gap: var(--pf-space); align-items: start; }
+/* Stable size, independent of the list height. The canvas is out of flow, so its backing-store size
+   (set by PinPreview's ResizeObserver) can never feed back into the column height. */
+.pf__pin {
+  --pf-pin-height: clamp(220px, 42vh, 340px);
+  position: sticky; top: 0; align-self: start; height: var(--pf-pin-height); min-width: 0; display: grid; box-sizing: border-box;
+  padding: var(--pf-space-small);
+  border: 1px solid var(--pf-placeholder-border); border-radius: var(--pf-radius-small); background: var(--pf-box-bg);
+}
+.pf__pin canvas { position: absolute; inset: var(--pf-space-small); width: calc(100% - 2 * var(--pf-space-small)); height: calc(100% - 2 * var(--pf-space-small)); display: block; touch-action: none; }
+.pf__main { min-width: 0; display: grid; gap: var(--pf-space); align-content: start; }
+.pf__actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-small); }
+
+.pf-section { display: grid; gap: var(--pf-space-small); min-width: 0; }
+.pf-section__title { margin: 0; font: 400 var(--pf-font-size-small) / 1.3 var(--pf-font); color: var(--pf-text-muted); }
+
+.pf-top { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pf-space-small); }
+.pf-top > li { min-width: 0; display: grid; }
+
+.pf-card {
+  box-sizing: border-box; width: 100%; min-height: var(--pf-target); display: grid; gap: 4px; align-content: start; padding: 6px;
+  background: var(--pf-card-bg); color: var(--pf-text); border: 1px solid var(--pf-placeholder-border); border-radius: var(--pf-radius-small);
+  font: inherit; text-align: left;
+}
+button.pf-card { cursor: pointer; }
+button.pf-card:hover { border-color: var(--pf-accent-bright); }
+.pf-card--empty { opacity: 0.55; border-style: dashed; cursor: default; }
+.pf-card__map {
+  height: var(--pf-card-map-height); display: grid; place-items: center; overflow: hidden;
+  background: var(--pf-map-bg); border-radius: 4px; color: var(--pf-text-muted);
+}
+.pf-card__map[data-placeholder='true'] { border: 1px dashed var(--pf-placeholder-border); }
+.pf-card__map img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-card__name { color: var(--pf-text-strong); overflow-wrap: anywhere; }
+.pf-card__meta { display: flex; gap: var(--pf-space-small); font-size: var(--pf-font-size-small); color: var(--pf-text-muted); }
+.pf-card__badge { padding: 0 8px; border: 1px solid var(--pf-accent); border-radius: 999px; }
+
+.pf-more { justify-self: start; }
+.pf-list { display: grid; gap: var(--pf-space-small); }
+.pf-filter { display: flex; flex-wrap: wrap; gap: var(--pf-space-small); }
+.pf-list__items {
+  list-style: none; margin: 0; padding: 0; max-height: var(--pf-list-max-height); overflow-y: auto; overscroll-behavior: contain;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--pf-space-small);
+}
+.pf-list__more { justify-self: start; }
+
+.pf-placeholder {
+  display: flex; align-items: center; gap: var(--pf-space-small); padding: var(--pf-space-small) var(--pf-space);
+  border: 1px dashed var(--pf-placeholder-border); border-radius: var(--pf-radius-small); background: var(--pf-box-bg);
+  color: var(--pf-text-muted); cursor: default; user-select: none;
+}
+.pf-placeholder__icon { font-size: 22px; }
+.pf-placeholder__title { color: var(--pf-text); }
+.pf-placeholder__text { margin-left: auto; font-style: italic; font-size: var(--pf-font-size-small); }
+
+.pf-note { margin: 0; color: var(--pf-text-muted); font-style: italic; }
+.pf-note--error { color: var(--pf-danger); }
+
+/* Mobile portrait: full-screen sheet, pin on top, one column. */
+@media (max-width: 719px) {
+  .pf-backdrop { padding: 0; place-items: stretch; --pf-panel-width: 100vw; --pf-panel-max-height: 100dvh; --pf-radius: 0; }
+  .pf { height: 100dvh; padding-top: max(var(--pf-space), env(safe-area-inset-top)); padding-bottom: max(var(--pf-space), env(safe-area-inset-bottom)); }
+  /* Keep clear of the global fullscreen button in the top-right corner. */
+  .pf-header { padding-right: 56px; }
+  .pf__body { grid-template-columns: minmax(0, 1fr); }
+  .pf__pin { --pf-pin-height: clamp(200px, 30vh, 260px); position: relative; }
+  .pf-top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Mobile landscape: full-screen sheet, two columns. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pf-backdrop { padding: 0; place-items: stretch; --pf-panel-width: 100vw; --pf-panel-max-height: 100dvh; --pf-radius: 0; }
+  .pf { height: 100dvh; }
+  .pf-header { padding-right: 56px; }
+  .pf__body { grid-template-columns: minmax(140px, 30%) minmax(0, 1fr); }
+  .pf__pin { --pf-pin-height: clamp(150px, 70vh, 240px); }
+}
+@media (max-width: 479px) {
+  .pf-top { grid-template-columns: minmax(0, 1fr); }
+  .pf-card__map { height: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-backdrop { animation: none; }
+}

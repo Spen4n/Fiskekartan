@@ -15,6 +15,7 @@ import PinTools from './pins/PinTools'
 import SpeciesProvider from './species/SpeciesProvider'
 import MapNavigationProvider, { MapNavigationBridge } from './map/MapNavigationProvider'
 import { ProfileBackendContext } from './profile/ProfileBackendContext'
+import ProfileHost from './profile/ProfileHost'
 import ProfileNavigationProvider from './profile/ProfileNavigationProvider'
 import { createDefaultProfileBackend } from './supabase/client'
 
@@ -38,8 +39,8 @@ function App() {
         <PinImagesProvider>
         <PlacementStateProvider>
         <ProfileBackendContext.Provider value={profileBackend}>
-        {/* No renderView yet: the profile view is M3, so no profile link is rendered anywhere. */}
-        <ProfileNavigationProvider>
+        {/* The profile view is mounted by ProfileHost (inside the popup and map providers). */}
+        <ProfileNavigationProvider viewAvailable>
         <MapNavigationProvider>
         <PinPopupProvider>
           {/* reducedMotion is wired to the real preference in task 11.1 */}
@@ -57,6 +58,7 @@ function App() {
             {/* After PinLayer so the open Mobile_Menu stacks above the pin info card. */}
             <MainMenuOverlay />
           </MapLibreContainer>
+          <ProfileHost />
           {/* The one global fullscreen control. Last in the DOM, above every modal. */}
           <FullscreenButton />
         </PinPopupProvider>

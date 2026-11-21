@@ -285,6 +285,8 @@ export interface ProfileImage {
 export interface ProfileBackend {
   /** Exact username lookup; `profile: null` without an error when there is no visitable profile. */
   getPublicProfileByUsername(username: string): Promise<{ profile: PublicProfile | null; error: BackendError | null }>
+  /** By stable user id (same data and rules as the username lookup); `profile: null` when not visitable. */
+  getPublicProfileById(userId: string): Promise<{ profile: PublicProfile | null; error: BackendError | null }>
   getProfileFavoriteTotal(userId: string): Promise<{ total: number | null; error: BackendError | null }>
   /** 'popular': use limit 3 for the top three. 'published': oldest first with keyset. */
   listProfilePins(

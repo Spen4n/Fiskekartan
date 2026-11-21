@@ -1,5 +1,6 @@
-﻿import { useCallback, useState } from 'react'
-import { AuthPanel } from '../auth'
+import { useCallback, useEffect, useState } from 'react'
+import { AuthPanel, useAuth } from '../auth'
+import { useProfileNavigation } from '../profile/ProfileNavigationContext'
 import FishCompendium from '../species/FishCompendium'
 import { useMapContext } from './MapContext'
 import Sidebar from './Sidebar'
@@ -15,6 +16,17 @@ export default function MainMenuOverlay() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [compendiumOpen, setCompendiumOpen] = useState(false)
   const closeProfile = useCallback(() => setProfileOpen(false), [])
+  const auth = useAuth()
+  const signedIn = auth.status === 'signed-in'
+  const { profileViewAvailable, openOwnProfile } = useProfileNavigation()
+  // Signed in: My Profile is the profile view. Guests (and a sign-in in progress) get the AuthPanel,
+  // which hands over to the profile view as soon as the user is signed in.
+  useEffect(() => {
+    if (profileOpen && signedIn && profileViewAvailable) {
+      setProfileOpen(false)
+      openOwnProfile()
+    }
+  }, [profileOpen, signedIn, profileViewAvailable, openOwnProfile])
   const closeCompendium = useCallback(() => setCompendiumOpen(false), [])
   // Shared by the Sidebar (desktop, Main_Menu and Map_View) and the Mobile_Menu.
   const onSelect = (id: MainMenuItemId) => {

@@ -8,6 +8,11 @@ export interface ProfileNavigationProviderProps {
    * every open call is ignored.
    */
   renderView?: (props: { target: ProfileTarget; onClose: () => void; onBack: () => void }) => ReactNode
+  /**
+   * The view is mounted elsewhere (a `ProfileHost` placed inside the popup and map providers, which
+   * `renderView` output cannot reach because it renders beside `children`). Makes links available.
+   */
+  viewAvailable?: boolean
   children: ReactNode
 }
 
@@ -20,11 +25,11 @@ interface Stack {
  * Keeps which profile is open and the profiles it was reached from. Plain state, no router. The stack
  * belongs to the user who opened it: after sign-out or a user change it reads as empty at once.
  */
-export default function ProfileNavigationProvider({ renderView, children }: ProfileNavigationProviderProps) {
+export default function ProfileNavigationProvider({ renderView, viewAvailable, children }: ProfileNavigationProviderProps) {
   const { userId } = useAuth()
   const [stack, setStack] = useState<Stack>({ userId: null, targets: [] })
   const targets = stack.userId === userId ? stack.targets : []
-  const available = Boolean(renderView)
+  const available = Boolean(renderView) || Boolean(viewAvailable)
 
   const push = useCallback(
     (target: ProfileTarget) => {

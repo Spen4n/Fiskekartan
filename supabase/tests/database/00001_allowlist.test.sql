@@ -35,7 +35,8 @@ insert into tests.function_allowlist values
   ('anon', 'get_profile_favorite_total(uuid)'), ('authenticated', 'get_profile_favorite_total(uuid)'),
   ('anon', 'list_profile_pins(uuid,text,integer,timestamp with time zone,uuid)'),
   ('authenticated', 'list_profile_pins(uuid,text,integer,timestamp with time zone,uuid)'),
-  ('anon', 'get_pin_owner_info(uuid[])'), ('authenticated', 'get_pin_owner_info(uuid[])');
+  ('anon', 'get_pin_owner_info(uuid[])'), ('authenticated', 'get_pin_owner_info(uuid[])'),
+  ('anon', 'get_public_profile_by_id(uuid)'), ('authenticated', 'get_public_profile_by_id(uuid)');
 insert into tests.table_grant_allowlist values
   ('authenticated', 'public.pin_private_notes', 'SELECT'), ('authenticated', 'public.pin_private_notes', 'INSERT'),
   ('authenticated', 'public.pin_private_notes', 'UPDATE'), ('authenticated', 'public.pin_private_notes', 'DELETE'),

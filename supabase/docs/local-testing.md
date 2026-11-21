@@ -182,3 +182,20 @@ On a Samsung Galaxy S22 (Chrome):
 1. Tap a pin: the small preview appears. Tap empty map: it closes. Tap the pin again and then **Open** (or tap the preview itself): the popup opens.
 2. Portrait: the popup is stacked (pin, text, fish row) and scrolls. Landscape: two columns, compact; the X stays at the top right.
 3. Check that all buttons are easy to hit, the bin is bottom right, and the turntable stops if "Remove animations" is on in Android settings.
+
+## Try My Profile (M3)
+
+Prerequisite: the local stack is running, the new migration is applied (`npx supabase migration up`), `.env` is set and `npm run dev` is running (phone: see "On a phone"). To see popular spots, make a few of your spots public; for another user's profile use a second account that has public spots.
+
+On the PC:
+1. As a guest, choose **My Profile**: the sign-in panel opens. Sign in: it switches to your profile at once.
+2. Your profile: left, your animated 3D pin (drag to rotate). Right: your name, the favourites received (heart and number, 0 is shown), **Most popular spots** (up to three cards; missing ones are dimmed "No spot yet" boxes that do nothing), then **My favourites**, **Photos** and **More about <you>** as dashed "Coming soon" boxes (not buttons). Each card has a grey map-glyph box where the mini-map will go later.
+3. **Edit Pin Design** opens the Pin Creator on top of the profile. **Sign out** signs out and closes the profile.
+4. **Show more** opens the list of all your spots, oldest published first, with a filter **All / Private / Public** and **Load more** (six at a time).
+5. Click a card: the pin popup opens above the profile. In the popup, **View on Map** closes both and flies to the spot. Double-clicking a card does the same (a single click waits a quarter of a second).
+6. Open another user's pin (a public spot): **Created by <name>** is now a link. It opens that profile (also when signed out): public spots only, no filter, no favourites box. **Back** returns to the previous profile, **×** or Escape closes.
+7. The fullscreen button (top right) stays usable.
+
+On a Samsung Galaxy S22 (Chrome):
+1. Open the menu, tap **My Profile**. Portrait: a full-screen sheet with the pin on top, everything stacked; scroll to see all sections. Landscape: two columns (pin left).
+2. Check that **Back**, **×**, the cards, **Show more** and the filter are easy to hit (at least 44 px), that the fullscreen button is not covered, and that the turntable stops with "Remove animations" on.

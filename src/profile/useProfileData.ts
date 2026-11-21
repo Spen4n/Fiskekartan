@@ -2,10 +2,8 @@
  * Logic layer of the profile view (M2, D-48 pattern): plain data and actions for the presentational
  * components of M3. No UI, no backend calls in components.
  *
- * Everything is keyed by the stable user id. Another user's design and username can only be read
- * through `get_public_profile(username)`, so `target.username` (the hint from `get_pin_owner_info`) is
- * needed for them; without it `username` and `design` stay null while the id-keyed data still loads
- * (backend gap: there is no profile read by user id, and none is added in M2).
+ * Everything is keyed by the stable user id. Another user's username and design are read with
+ * `get_public_profile_by_id` (M3); `target.username` is only a display hint and is not needed.
  *
  * Guests and other users only ever get public data (the RPCs enforce it). Own-only data (private
  * pins, favourites) comes from the signed-in user's own pin list and is returned only when `isOwn`.
@@ -154,9 +152,8 @@ export function useProfileData(target: ProfileTarget | null, backendOverride?: P
   const signedInId = auth.status === 'signed-in' ? auth.userId : null
   const userId = target === 'self' ? signedInId : (target?.userId ?? null)
   const isOwn = userId !== null && userId === signedInId
-  const hint = target !== null && target !== 'self' && !isOwn ? (target.username ?? null) : null
-  const needsLookup = hint !== null
-  const identityKey = userId === null ? null : `${userId}|${hint ?? ''}|${isOwn ? 'own' : 'other'}`
+  const needsLookup = userId !== null && !isOwn
+  const identityKey = userId === null ? null : `${userId}|${isOwn ? 'own' : 'other'}`
 
   // Identity, favourite total and top three share one effect and one key.
   const [identity, setIdentity] = useState<Identity | null>(null)
@@ -172,8 +169,8 @@ export function useProfileData(target: ProfileTarget | null, backendOverride?: P
         ...part,
       }))
     }
-    if (hint) {
-      backend.getPublicProfileByUsername(hint).then(
+    if (needsLookup) {
+      backend.getPublicProfileById(userId).then(
         (r) => {
           if (r.error) patch({ status: 'error' })
           else if (!r.profile || r.profile.userId !== userId) patch({ status: 'missing' })
@@ -195,7 +192,7 @@ export function useProfileData(target: ProfileTarget | null, backendOverride?: P
     return () => {
       current = false
     }
-  }, [backend, identityKey, userId, hint])
+  }, [backend, identityKey, userId, needsLookup])
   const idState = identity && identity.key === identityKey ? identity : null
 
   const published = usePaged<ProfilePin>(backend && userId ? `pub|${userId}` : null, PUBLISHED_PAGE_SIZE, async (last) => {

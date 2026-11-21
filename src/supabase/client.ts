@@ -531,6 +531,13 @@ export function createSupabaseProfileBackend(client: SupabaseClient): ProfileBac
       if (!row) return { profile: null, error: null }
       return { profile: { userId: row.user_id, username: row.username, design: row.design_data }, error: null }
     },
+    async getPublicProfileById(userId) {
+      const { data, error } = await client.rpc('get_public_profile_by_id', { p_user_id: userId })
+      if (error) return { profile: null, error: toBackendError(error) }
+      const row = ((data ?? []) as Array<{ username: string; design_data: unknown; user_id: string }>)[0]
+      if (!row) return { profile: null, error: null }
+      return { profile: { userId: row.user_id, username: row.username, design: row.design_data }, error: null }
+    },
     async getProfileFavoriteTotal(userId) {
       const { data, error } = await client.rpc('get_profile_favorite_total', { p_user_id: userId })
       if (error) return { total: null, error: toBackendError(error) }

@@ -41,7 +41,8 @@ const own = (id: string, over: Partial<OwnPin> = {}): OwnPin => ({
 
 function fakeProfile(over: Partial<ProfileBackend> = {}): ProfileBackend {
   return {
-    getPublicProfileByUsername: vi.fn(async () => ({
+    getPublicProfileByUsername: vi.fn(async () => ({ profile: null, error: null })),
+    getPublicProfileById: vi.fn(async () => ({
       profile: { userId: 'bob', username: 'Bob', design: FLOTET_V1 as unknown },
       error: null,
     })),
@@ -119,7 +120,7 @@ describe('useProfileData', () => {
 
   it('reports missing when the username does not belong to the id', async () => {
     const backend = fakeProfile({
-      getPublicProfileByUsername: vi.fn(async () => ({ profile: { userId: 'someone-else', username: 'Bob', design: null }, error: null })),
+      getPublicProfileById: vi.fn(async () => ({ profile: { userId: 'someone-else', username: 'Bob', design: null }, error: null })),
     })
     const { wrapper } = harness(null)
     const { result } = renderHook(() => useProfileData(BOB, backend), { wrapper })
