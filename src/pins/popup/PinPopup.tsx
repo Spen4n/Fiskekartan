@@ -1,0 +1,101 @@
+/** Container: wires the data/logic hook to the presentational view (D-48). */
+import { useEffect, useRef } from 'react'
+import SpeciesDetail from '../../species/SpeciesDetail'
+import EditPinForm from '../forms/EditPinForm'
+import type { KnownPinFields } from './PinPopupContext'
+import PinPopupView from './PinPopupView'
+import { usePinPopupData } from './usePinPopupData'
+
+export interface PinPopupProps {
+  pinId: string
+  known?: KnownPinFields
+  onClose: () => void
+}
+
+export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
+  const data = usePinPopupData(pinId, known, onClose)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // Focus the panel on open so keyboard users start inside it. No focus trap: the global
+  // fullscreen button stays reachable with Tab.
+  useEffect(() => {
+    rootRef.current?.querySelector<HTMLElement>('[data-pin-popup]')?.focus()
+  }, [])
+
+  // Escape closes the innermost layer first: delete confirmation, gallery (enlarged image, then
+  // grid), then the popup. While the edit dialog is open it handles Escape itself (discard question).
+  const { confirmingDelete, deleting, galleryOpen, galleryIndex, editing, cancelDelete, closeGallery, showGalleryGrid } = data
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || editing) return
+      if (confirmingDelete) cancelDelete()
+      else if (galleryOpen && galleryIndex !== null) showGalleryGrid()
+      else if (galleryOpen) closeGallery()
+      else if (!deleting) onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [confirmingDelete, deleting, galleryOpen, galleryIndex, editing, cancelDelete, closeGallery, showGalleryGrid, onClose])
+
+  const editOpen = editing && data.canEdit
+  return (
+    <div ref={rootRef}>
+      <PinPopupView
+        status={data.status}
+        message={data.message}
+        name={data.name}
+        description={data.description}
+        permitRequired={data.permitRequired}
+        permitInfo={data.permitInfo}
+        visibility={data.visibility}
+        pinType={data.pinType}
+        creatorName={data.creatorName}
+        design={data.design}
+        favouriteCount={data.showFavouriteCount ? data.favouriteCount : null}
+        images={data.images}
+        species={data.species}
+        canSeeNotes={data.canSeeNotes}
+        note={data.note}
+        canDelete={data.canDelete}
+        onDelete={data.canDelete ? data.askDelete : undefined}
+        onEdit={data.canEdit ? data.openEdit : undefined}
+        editDialog={
+          editOpen ? (
+            <EditPinForm
+              pinId={pinId}
+              pinType={data.pinType}
+              initial={{
+                name: data.name,
+                permitRequired: data.permitRequired,
+                description: data.description ?? '',
+                note: data.note ?? '',
+                speciesIds: data.speciesIds,
+                visibility: data.visibility,
+              }}
+              onSaved={data.reloadAfterEdit}
+              onClose={data.closeEdit}
+            />
+          ) : null
+        }
+        onClose={onClose}
+        onOpenSpecies={data.openSpecies}
+        onOpenGallery={data.openGallery}
+        speciesView={
+          data.speciesId !== null ? (
+            <SpeciesDetail speciesId={data.speciesId} onBack={data.back} backLabel="Back to fishing spot" />
+          ) : null
+        }
+        galleryOpen={data.galleryOpen}
+        galleryIndex={data.galleryIndex}
+        onGalleryIndexChange={data.openGallery}
+        onGalleryBack={data.showGalleryGrid}
+        onCloseGallery={data.closeGallery}
+        confirmDelete={
+          data.confirmingDelete
+            ? { busy: data.deleting, error: data.deleteError, onConfirm: () => void data.deletePin(), onCancel: data.cancelDelete }
+            : null
+        }
+      />
+    </div>
+  )
+}

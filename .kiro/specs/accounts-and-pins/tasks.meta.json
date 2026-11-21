@@ -184,6 +184,16 @@
         "executionId": "863ee9fe-6ca2-43c6-840d-1b327d9b769c",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1795124201901
+      },
+      {
+        "executionId": "d9926584-188b-4ece-88e1-17456caf34bd",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795288581799
+      },
+      {
+        "executionId": "159f779d-ccdd-4958-97f5-55a92574af90",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795294195507
       }
     ],
     "19.4 Implement the shared Pin_Renderer": [
@@ -421,6 +431,28 @@
         "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1795236638945
+      },
+      {
+        "executionId": "e8c55214-e121-4754-971d-f8653c4fe1b4",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795286037485
+      }
+    ],
+    "26.11 Build the reusable pin popup (D-48)": [
+      {
+        "executionId": "e8c55214-e121-4754-971d-f8653c4fe1b4",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795286037632
+      },
+      {
+        "executionId": "d9926584-188b-4ece-88e1-17456caf34bd",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795288581671
+      },
+      {
+        "executionId": "159f779d-ccdd-4958-97f5-55a92574af90",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795294195636
       }
     ]
   }

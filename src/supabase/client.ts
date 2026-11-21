@@ -6,6 +6,7 @@ import type {
   PermitRequired,
   PinDesignBackend,
   PinImagesBackend,
+  PinPopupBackend,
   PinVisibility,
   PinsBackend,
   Species,
@@ -96,6 +97,8 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
         p_permit_required: input.permitRequired,
         p_visibility: input.visibility,
         p_species: input.species ?? [],
+        p_description: input.description ?? null,
+        p_note: input.note ?? null,
       })
       if (error) return { pinId: null, error: toBackendError(error) }
       return { pinId: typeof data === 'string' ? data : null, error: null }
@@ -361,6 +364,90 @@ export function createSupabasePinDesignBackend(client: SupabaseClient): PinDesig
   }
 }
 
+/**
+ * Pin popup reads on the shared client. `pins` columns are granted to API roles (description and
+ * permit_info included), `pin_private_notes` has owner-only RLS, `get_pin_owner_info` and
+ * `delete_own_pin(uuid)` are existing RPCs.
+ */
+export function createSupabasePinPopupBackend(client: SupabaseClient): PinPopupBackend {
+  return {
+    async getPinDetails(pinId) {
+      const { data, error } = await client
+        .from('pins')
+        .select('pin_id, name, description, permit_required, permit_info, visibility, pin_type')
+        .eq('pin_id', pinId)
+        .maybeSingle()
+      if (error) return { pin: null, error: toBackendError(error) }
+      if (!data) return { pin: null, error: null }
+      const row = data as {
+        pin_id: string
+        name: string
+        description: string | null
+        permit_required: PermitRequired
+        permit_info: string | null
+        visibility: PinVisibility
+        pin_type: 'normal' | 'favorite'
+      }
+      return {
+        pin: {
+          id: row.pin_id,
+          name: row.name,
+          description: row.description,
+          permitRequired: row.permit_required,
+          permitInfo: row.permit_info,
+          visibility: row.visibility,
+          pinType: row.pin_type,
+        },
+        error: null,
+      }
+    },
+    async getPinOwnerInfo(pinId) {
+      const { data, error } = await client.rpc('get_pin_owner_info', { p_pin_ids: [pinId] })
+      if (error) return { info: null, error: toBackendError(error) }
+      const row = ((data ?? []) as Array<{
+        pin_id: string
+        owner_username: string | null
+        design_data: unknown
+        is_own: boolean
+      }>).find((r) => r.pin_id === pinId)
+      if (!row) return { info: null, error: null }
+      return { info: { ownerUsername: row.owner_username, design: row.design_data, isOwn: row.is_own }, error: null }
+    },
+    async getPrivateNote(pinId) {
+      const { data, error } = await client.from('pin_private_notes').select('note').eq('pin_id', pinId).maybeSingle()
+      if (error) return { note: null, error: toBackendError(error) }
+      return { note: data ? (data as { note: string }).note : null, error: null }
+    },
+    async deletePin(pinId) {
+      const { error } = await client.rpc('delete_own_pin', { p_pin_id: pinId })
+      return { error: error ? toBackendError(error) : null }
+    },
+    async updatePin(pinId, fields) {
+      const patch: Record<string, unknown> = {}
+      if (fields.name !== undefined) patch.name = fields.name
+      if (fields.permitRequired !== undefined) patch.permit_required = fields.permitRequired
+      if (fields.description !== undefined) patch.description = fields.description
+      if (Object.keys(patch).length === 0) return { error: null }
+      const { data, error } = await client.from('pins').update(patch).eq('pin_id', pinId).select('pin_id')
+      if (error) return { error: toBackendError(error) }
+      // RLS turns "not your pin" into zero updated rows instead of an error.
+      if (!data || data.length === 0) return { error: { code: 'not_found', message: 'No pin was updated.' } }
+      return { error: null }
+    },
+    async savePrivateNote(pinId, note) {
+      const { error } =
+        note === null
+          ? await client.from('pin_private_notes').delete().eq('pin_id', pinId)
+          : await client.from('pin_private_notes').upsert({ pin_id: pinId, note }, { onConflict: 'pin_id' })
+      return { error: error ? toBackendError(error) : null }
+    },
+    async setPinSpecies(pinId, speciesIds) {
+      const { error } = await client.rpc('set_pin_species', { p_pin_id: pinId, p_species: speciesIds })
+      return { error: error ? toBackendError(error) : null }
+    },
+  }
+}
+
 // One shared client, so auth and pins use the same session (a second client would
 // share the storage key and log a "multiple GoTrueClient" warning).
 let defaultClient: SupabaseClient | null | undefined
@@ -392,6 +479,11 @@ export function createDefaultSpeciesBackend(): SpeciesBackend | null {
 export function createDefaultPinImagesBackend(): PinImagesBackend | null {
   const client = getDefaultClient()
   return client ? createSupabasePinImagesBackend(client) : null
+}
+
+export function createDefaultPinPopupBackend(): PinPopupBackend | null {
+  const client = getDefaultClient()
+  return client ? createSupabasePinPopupBackend(client) : null
 }
 
 export function createDefaultPinDesignBackend(): PinDesignBackend | null {

@@ -525,7 +525,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - `src/pins/species/` using `search_species`, maximum 15 chips
     - Seam (Fish Compendium foundation): `src/species/` holds the reusable `FishCard` (+ `FishIllustration` image slot), `SpeciesDetail` and `useSpeciesNavigation`, and the `FishCompendium` panel. A pin's species are referenced by `species_id` only. The big pin popup is not built yet; it will reuse `FishCard`, and `SpeciesDetail` with `useSpeciesNavigation` to switch its content to a species detail with a back button.
     - _Requirements: 12.3, 12.5_
-  - [-] 26.6 Build the image gallery
+  - [ ] 26.6 Build the image gallery
     - `src/pins/gallery/`: client-side decode, orientation and downscale to at most 2048 px before upload (the full-size original is never uploaded), including HEIC decoded in the browser (natively in Safari, otherwise a lazily loaded WASM decoder); slots 0 to 6, local preview of pending uploads, "processing" slots for the owner, failed state, remove reference, "Delete image everywhere" confirmation, batch signed read URLs with 10-minute validity, delete-pin choice about shared photos
     - Stage 1 done (owner approved): photos in the create form with client-side downscaling, sequential upload with per-photo status and retry, visibility choice and Make public/private in the info card, own pins via list_own_pins, thumbnail row with one batch of signed URLs. Still open in 26.6: remove reference, Delete image everywhere confirmation, delete-pin UI, adding photos to an existing pin, slot reorder, HEIC WASM decoder (needs owner approval, PV-1).
     - Open follow-up: automatically re-sign signed image URLs during longer viewing (e.g. on image load error or shortly before expiry); re-signing re-checks access.
@@ -547,6 +547,16 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 26.10 Write the frontend component tests
     - With a mocked Supabase client: auth forms and verification notice, pin forms and the exact publication notice, species autocomplete, gallery states, favourites confirmation, profile and settings, notification bell, user-facing text in English
     - _Requirements: 29.10, 10.12, 3.6, 14.10, 17.12_
+  - [-] 26.11 Build the reusable pin popup (D-48)
+    - `src/pins/popup/`: data/logic hook `usePinPopupData(pinId)` plus presentational `PinPopupView` and sub-views (header, 3D pin slot, info, notes, gallery strip, fish row, species view) with plain props; one stylesheet with CSS custom properties; short README (presentation files, logic files, dependencies, integration points)
+    - Layout per product spec §10: animated owner pin left, text right, owner-only private note, gallery (max seven) with larger view, fish cards switching to species view with back button, favourite count for public pins; desktop hover preview and click, mobile tap preview then tap to open, outside tap closes preview, X closes popup, mobile landscape works
+    - Reuse `renderPreview`, `FishCard`, `SpeciesDetail`, `useSpeciesNavigation`, `PinImagesProvider`, `PhotoViewer`, `PinVisibilityControl`, OwnDesign context, `get_pin_owner_info`, `delete_own_pin`; owner-only edit and delete controls with explicit delete confirmation (D-41); no placeholder controls
+    - Open the same panel from map, profiles and favourite lists
+    - Done (owner approved): popup layout per the owner's sketch (3D pin section left; name, creator, permit; separate Description and owner-only Private notes boxes; thumbnail strip with a grid gallery window of all images; horizontally scrollable fish row when more than 3 species; species view with Back), working owner edit dialog behind the pencil (name, permit, description, private notes, species, visibility for normal pins; copies cannot be published), delete bin with confirmation (D-41). Make public / Make private moved into the edit dialog.
+    - Open: favourite count (layout slot exists; needs a client-readable source, e.g. favorite_count from get_pin_owner_info — requires a migration) and favouriting/un-favouriting from the popup.
+    - Open: image management on existing pins (add, remove, reorder photos; Delete image everywhere) and other owner functions (position editing, permit_info) — see task 26.6.
+    - Open (Beautifier, D-48): fish card text wraps poorly on narrow screens; final visual design of the popup is left to the Agent Gimp Beautifier stage.
+    - _Requirements: 31.1, 31.2, 31.3, 31.4, 31.5, 31.6, 31.7, 31.8, 31.9, 31.10, 31.11, 31.12, 31.13, 31.14, 31.15, 31.16, 31.17, 31.18, 31.19, 31.20_
 
 - [ ] 27. Step L: storage-alert admin overview (late, must not delay the pin system)
   - [ ] 27.1 Implement the storage-alert admin RPCs
@@ -664,7 +674,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     { "id": 29, "tasks": ["25.2", "25.3", "25.4", "25.5"] },
     { "id": 30, "tasks": ["26.1", "26.2"] },
     { "id": 31, "tasks": ["26.3", "26.4", "26.5", "26.6", "26.7", "26.8", "26.9"] },
-    { "id": 32, "tasks": ["26.10", "27.1"] },
+    { "id": 32, "tasks": ["26.10", "26.11", "27.1"] },
     { "id": 33, "tasks": ["27.2"] },
     { "id": 34, "tasks": ["27.3"] },
     { "id": 35, "tasks": ["28.1"] },

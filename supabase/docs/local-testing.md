@@ -163,3 +163,22 @@ Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.
 3. **Read back:** click or tap the new pin. The small card shows the species in the saved order. Select one: the Fish Compendium opens on that species, and **Back to list** shows the full list.
 4. **Limit:** add species until there are 15. The search box is then disabled and the form says "You can add up to 15 species." Remove one to continue.
 5. **Privacy (optional):** sign out or sign in as another user: the spot (and its species) is not shown. The Fish Compendium itself stays available.
+
+
+## Try the pin popup
+
+Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.env` set, `npm run dev`; for a phone see "On a phone"). Create a spot with a note and photos first if you want to see them.
+
+On the PC:
+1. Sign in, zoom to 7 or higher. Hover a pin for about a quarter of a second: a small preview (name, permit, thumbnails, fish) appears. Move away: it disappears.
+2. Click the pin: the large popup opens. Left: your animated 3D pin (drag to rotate). Right: name, permit, description, your private note (owner only), photos with **View gallery**, and the fish cards at the bottom.
+3. **View gallery** opens all photos (Previous/Next). Escape closes the viewer first, a second Escape closes the popup. The **X** also closes it.
+4. Select a fish card: the same panel shows the species page; **Back to fishing spot** returns.
+5. Use **Make public** or **Make private** in the popup (the publication notice appears first).
+6. Press the bin (bottom right): the confirmation says the spot and its photos are removed permanently. **Cancel** changes nothing. **Delete permanently** removes the spot, its pin disappears from the map and the popup closes.
+7. The fullscreen button (top right) stays usable while the popup is open. There is no edit pencil, no favourite button and no report button yet (see `src/pins/popup/README.md`).
+
+On a Samsung Galaxy S22 (Chrome):
+1. Tap a pin: the small preview appears. Tap empty map: it closes. Tap the pin again and then **Open** (or tap the preview itself): the popup opens.
+2. Portrait: the popup is stacked (pin, text, fish row) and scrolls. Landscape: two columns, compact; the X stays at the top right.
+3. Check that all buttons are easy to hit, the bin is bottom right, and the turntable stops if "Remove animations" is on in Android settings.

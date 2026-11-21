@@ -1,0 +1,223 @@
+/* Pin popup (D-48). All visual decisions are here; change tokens first, rules second.
+   Layout hooks (class names) are listed in README.md. */
+.pin-popup__backdrop {
+  /* Design tokens */
+  --pp-bg-top: #123c33;
+  --pp-bg-bottom: #061e19;
+  --pp-backdrop: #021711b3;
+  --pp-text: #dfc38a;
+  --pp-text-strong: #ffe2a2;
+  --pp-text-muted: #b79f6c;
+  --pp-accent: #a48954;
+  --pp-accent-bright: #ffe4a1;
+  --pp-danger: #ffb4a0;
+  --pp-field-bg: #04140f;
+  --pp-box-bg: #0a2a22; /* Description box */
+  --pp-box-notes-bg: #2a2410; /* Private notes box: visibly different from the description box */
+  --pp-box-border: #7d6a40;
+  --pp-divider: #7d6a40;
+  --pp-radius: 14px;
+  --pp-radius-small: 8px;
+  --pp-space: 16px;
+  --pp-space-small: 8px;
+  --pp-font: Georgia, serif;
+  --pp-font-size: 16px;
+  --pp-font-size-title: 28px;
+  --pp-font-size-small: 14px;
+  --pp-panel-width: min(96vw, 960px);
+  --pp-panel-max-height: min(92vh, 680px);
+  --pp-pin-column: minmax(160px, 28%);
+  --pp-target: 44px;
+  --pp-thumb-size: 64px;
+  --pp-gallery-columns: 3; /* columns of the gallery window grid */
+  --pp-fish-gap: 8px;
+  --pp-fish-card-width: calc((100% - 2 * var(--pp-fish-gap)) / 3.3); /* about 3 cards + a hint of the next */
+  --pp-fade-width: 28px; /* edge fade of the scrolling fish row */
+  --pp-fade-duration: 160ms;
+  --pp-z: 8; /* below the global fullscreen button (z-index 10) */
+
+  position: fixed;
+  inset: 0;
+  z-index: var(--pp-z);
+  display: grid;
+  place-items: center;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  background: var(--pp-backdrop);
+  font: 400 var(--pp-font-size) / 1.4 var(--pp-font);
+  color: var(--pp-text);
+  animation: pin-popup-fade var(--pp-fade-duration) ease-out;
+}
+@keyframes pin-popup-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.pin-popup {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--pp-panel-width);
+  max-height: var(--pp-panel-max-height);
+  overflow: auto;
+  display: grid;
+  grid-template-columns: var(--pp-pin-column) minmax(0, 1fr);
+  grid-template-areas: 'pin main';
+  align-items: start;
+  gap: var(--pp-space);
+  padding: var(--pp-space);
+  background: linear-gradient(160deg, var(--pp-bg-top), var(--pp-bg-bottom));
+  border: 1px solid var(--pp-accent);
+  border-radius: var(--pp-radius);
+  box-shadow: inset 0 0 0 3px #071e1980, 0 8px 32px #021711e6;
+}
+.pin-popup:focus { outline: none; }
+.pin-popup button:focus-visible { outline: 3px solid var(--pp-accent-bright); outline-offset: 2px; }
+
+/* Left column: separate "3D pin preview" section. */
+.pin-popup__pin-column {
+  grid-area: pin; align-self: stretch; min-width: 0; display: grid; grid-template-rows: auto 1fr; gap: var(--pp-space-small);
+  padding: var(--pp-space-small); border: 1px solid var(--pp-box-border); border-radius: var(--pp-radius-small); background: var(--pp-box-bg);
+}
+.pin-popup__pin { min-height: 160px; display: grid; }
+.pin-popup__canvas { width: 100%; height: 100%; min-height: 160px; display: block; touch-action: none; }
+.pin-popup__pin-fallback { margin: auto; color: var(--pp-text-muted); }
+
+/* Right/main area. */
+.pin-popup__main { grid-area: main; min-width: 0; display: grid; align-content: start; gap: var(--pp-space); }
+.pin-popup__main > * { margin: 0; }
+.pin-popup__header { display: flex; align-items: flex-start; gap: var(--pp-space-small); }
+.pin-popup__heading { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.pin-popup__heading > * { margin: 0; }
+.pin-popup__title { color: var(--pp-text-strong); font: 500 var(--pp-font-size-title) / 1.2 var(--pp-font); overflow-wrap: anywhere; }
+.pin-popup__badges { display: flex; gap: var(--pp-space-small); flex-wrap: wrap; }
+.pin-popup__badge {
+  padding: 2px 10px; font-size: var(--pp-font-size-small); color: var(--pp-text-strong);
+  border: 1px solid var(--pp-accent); border-radius: 999px;
+}
+.pin-popup__creator strong { color: var(--pp-text-strong); }
+.pin-popup__header-actions { flex: none; display: flex; align-items: center; gap: var(--pp-space-small); }
+.pin-popup__favourites { color: var(--pp-text-strong); }
+
+.pin-popup__section-title { margin: 0 0 4px; font-size: var(--pp-font-size-small); color: var(--pp-text-muted); font-weight: 400; }
+.pin-popup__note { color: var(--pp-text-muted); }
+.pin-popup__error { color: var(--pp-danger); }
+.pin-popup__empty { margin: 0; color: var(--pp-text-muted); font-style: italic; }
+
+/* Description and Private notes: two separate boxes side by side. */
+.pin-popup__boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--pp-space-small); }
+.pin-popup__box {
+  min-width: 0; padding: var(--pp-space-small); border: 1px solid var(--pp-box-border); border-radius: var(--pp-radius-small);
+  background: var(--pp-box-bg);
+}
+.pin-popup__box--notes { background: var(--pp-box-notes-bg); border-style: dashed; border-color: var(--pp-accent); }
+.pin-popup__box > p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* Image gallery strip. */
+.pin-popup__gallery { display: grid; gap: var(--pp-space-small); }
+.pin-popup__gallery-row { display: flex; align-items: center; gap: var(--pp-space); flex-wrap: wrap; }
+.pin-popup__thumbs { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; }
+.pin-popup__thumbs li { flex: 0 0 auto; }
+.pin-popup__thumbs button {
+  width: var(--pp-thumb-size); height: var(--pp-thumb-size); padding: 0;
+  border: 1px solid var(--pp-accent); border-radius: 4px; background: none; cursor: pointer;
+}
+.pin-popup__thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 3px; }
+.pin-popup__link {
+  min-height: var(--pp-target); padding: 0 var(--pp-space-small); background: none; border: 0; cursor: pointer;
+  color: var(--pp-text-muted); font: inherit; font-size: var(--pp-font-size-small); text-decoration: underline;
+}
+.pin-popup__link:hover { color: var(--pp-text-strong); }
+
+.pin-popup__divider { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid var(--pp-divider); }
+
+/* Fish row: ONE horizontal row, about three cards visible, scrolls sideways when there are more. */
+.pin-popup__fish-section { min-width: 0; }
+.pin-popup__fish {
+  list-style: none; margin: 0; padding: 2px 0 6px; display: flex; flex-wrap: nowrap; gap: var(--pp-fish-gap);
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+}
+.pin-popup__fish li { flex: 0 0 var(--pp-fish-card-width); min-width: 0; }
+.pin-popup__fish .fish-card { width: 100%; box-sizing: border-box; }
+.pin-popup__fish--scroll { scroll-snap-type: x proximity; cursor: grab; -webkit-overflow-scrolling: touch; }
+.pin-popup__fish--scroll li { scroll-snap-align: start; }
+.pin-popup__fish--scroll:active { cursor: grabbing; }
+/* Edge fade: a hint that more cards are hidden on that side. */
+.pin-popup__fish[data-fade-end='true'] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--pp-fade-width)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--pp-fade-width)), transparent);
+}
+.pin-popup__fish[data-fade-start='true'] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--pp-fade-width)), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--pp-fade-width)), transparent);
+}
+.pin-popup__fish[data-fade-start='true'][data-fade-end='true'] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--pp-fade-width), #000 calc(100% - var(--pp-fade-width)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--pp-fade-width), #000 calc(100% - var(--pp-fade-width)), transparent);
+}
+
+.pin-popup__species { display: grid; gap: var(--pp-space-small); }
+
+.pin-popup__footer { display: flex; justify-content: flex-end; }
+
+.pin-popup__button, .pin-popup__icon-button {
+  min-height: var(--pp-target); min-width: var(--pp-target); box-sizing: border-box; cursor: pointer;
+  color: var(--pp-text-strong); background: #0a2a22; border: 1px solid var(--pp-accent);
+  font: 400 var(--pp-font-size) / 1.2 var(--pp-font);
+}
+.pin-popup__button { padding: 6px 14px; border-radius: var(--pp-radius-small); }
+.pin-popup__button:hover:not([disabled]), .pin-popup__icon-button:hover { border-color: var(--pp-accent-bright); color: #fff; }
+.pin-popup__button[disabled] { opacity: 0.6; cursor: default; }
+.pin-popup__button--danger { border-color: var(--pp-danger); color: var(--pp-danger); }
+.pin-popup__icon-button { display: inline-grid; place-items: center; padding: 0; border-radius: 50%; font-size: 26px; line-height: 1; }
+
+.pin-popup__overlay {
+  position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; gap: var(--pp-space);
+  padding: var(--pp-space); background: #021711e6; overflow: auto;
+}
+.pin-popup__confirm { max-width: min(92vw, 420px); padding: var(--pp-space); background: var(--pp-bg-bottom); border: 1px solid var(--pp-accent); border-radius: var(--pp-radius); }
+.pin-popup__confirm-title { margin: 0 0 var(--pp-space-small); color: var(--pp-text-strong); font-size: 20px; font-weight: 500; }
+.pin-popup__actions { display: flex; gap: var(--pp-space-small); justify-content: center; align-items: center; flex-wrap: wrap; }
+.pin-popup__viewer img { max-width: 94vw; max-height: 70vh; object-fit: contain; border: 1px solid var(--pp-accent); border-radius: 6px; justify-self: center; }
+.pin-popup__counter { color: var(--pp-text-strong); }
+
+/* Gallery window: grid of ALL images (at most seven). */
+.pin-popup__grid {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pp-space-small);
+  grid-template-columns: repeat(var(--pp-gallery-columns), minmax(0, 1fr)); width: min(94vw, 720px);
+}
+.pin-popup__grid button { width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--pp-accent); border-radius: 6px; background: none; cursor: pointer; }
+.pin-popup__viewer .pin-popup__grid img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; border: 0; border-radius: 5px; }
+
+/* Edit dialog (inside the popup backdrop; field styles come from pins.css). */
+.pin-popup__edit {
+  box-sizing: border-box; width: min(94vw, 520px); max-height: 92vh; overflow: auto; padding: var(--pp-space);
+  color: var(--pp-text); background: var(--pp-bg-bottom); border: 1px solid var(--pp-accent); border-radius: var(--pp-radius);
+}
+.pin-popup__edit .pin-form__fields { font-size: var(--pp-font-size); }
+.pin-popup__edit .pin-popup__error { min-height: 1.4em; margin: var(--pp-space-small) 0 0; }
+
+/* Mobile portrait: stacked, 3D pin first. */
+@media (max-width: 700px) and (orientation: portrait) {
+  .pin-popup {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'pin' 'main';
+    --pp-font-size-title: 22px;
+  }
+  .pin-popup__pin, .pin-popup__canvas { min-height: 140px; height: 160px; }
+  .pin-popup__boxes { grid-template-columns: minmax(0, 1fr); }
+  .pin-popup__backdrop { --pp-gallery-columns: 2; }
+}
+
+/* Mobile landscape: two columns, compact (narrow 3D pin column); the panel scrolls, the X stays in the header. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .pin-popup__backdrop {
+    --pp-font-size: 14px; --pp-font-size-title: 20px; --pp-space: 10px; --pp-panel-max-height: 96vh;
+    --pp-pin-column: minmax(100px, 22%); --pp-thumb-size: 52px;
+  }
+  .pin-popup__pin, .pin-popup__canvas { min-height: 100px; }
+  .pin-popup__boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-popup__backdrop { animation: none; }
+}

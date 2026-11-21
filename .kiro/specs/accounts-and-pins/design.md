@@ -1258,6 +1258,24 @@ These decisions supersede the keep-forever and keep-images rules of Baseline 4.1
 
 Preliminary periods (30 days, 90 days, 12 months) are reviewed in the GDPR review (task 28). Open cases and unresolved technical problems are never purged automatically.
 
+## Pin Popup (D-48)
+
+Requirement 31. The popup is split into one logic layer and plain presentational views so the Beautifier can restyle it without touching functions. PBT does not apply (UI rendering); tests are component tests (task 26.10 style) with a mocked Supabase client.
+
+**Module layout, `src/pins/popup/`:**
+
+| File | Role |
+|---|---|
+| `usePinPopupData(pinId)` (or `PinPopupController`) | Loads pin fields, owner info, owner design, species, images, notes and permissions; exposes actions `deletePin`, `toggleVisibility`, `openSpecies`, `back`. Owner-only fields and controls are exposed only when the permission check passes. |
+| `PinPopupView` | Layout only; composes the sub-views below from plain props. |
+| `PopupHeader`, `PinSlot3D`, `PinInfo`, `PinNotes`, `GalleryStrip`, `FishRow`, `SpeciesView` | Presentational sub-views (header with X, favourite count, pencil; animated pin; name, description, permit, creator; owner note; images; fish cards; species page with back button). |
+| `pinPopup.css` | All proportions, colours, typography, animations and buttons through CSS custom properties (design tokens). |
+| `README.md` | Presentation files, logic files, dependencies a redesign must respect, and integration points for controls not yet working. |
+
+**Reuse:** `renderPreview` of the PinPreview renderer for the animated pin; `FishCard`, `SpeciesDetail` and `useSpeciesNavigation` for the fish section; `PinImagesProvider` and `PhotoViewer` for the gallery and larger view; `PinVisibilityControl` for visibility; the OwnDesign context for the owner's design; `get_pin_owner_info` for the creator name and design; `delete_own_pin(uuid)` for deletion after a confirmation dialog (D-41).
+
+**Rules:** one panel instance is opened by the map, profile and favourite-list views through the same `pinId` entry point. Views never call Supabase directly. Controls without a working action are not rendered. Preview (hover or first tap) and popup are separate states; tap outside closes the preview, X closes the popup. Traceability: Requirement 31 maps to this section.
+
 ## Baseline Extensions and Changes
 
 `architecture-baseline.md` stays unchanged as the original approved baseline (D-38) and is not edited. This table records every deviation. X1 to X14 were proposed in the first design and approved by the owner in design review round 3 with the changes noted; X15 onward were approved in the final design review round (D-34 to D-38) or recorded as stated.

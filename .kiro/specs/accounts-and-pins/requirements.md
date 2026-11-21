@@ -49,6 +49,7 @@ Every requirement is derived from `.kiro/specs/accounts-and-pins/architecture-ba
 - **Popularity**: The number of active unique Favorite_Copies of a public Normal_Pin.
 - **Notification**: A simple in-app message addressed to one user, created by an authorised server-side administrative moderation function, linked to the moderation action that caused it, and readable only by that user. A pin-removal Notification also carries a short pin-name snapshot (Requirement 30).
 - **Logical_Admin_Action**: One administrative moderation decision as the owner perceives it. A single-transaction action (for example `admin_remove_pin` or an administrative image removal) is one Logical_Admin_Action. All bulk-privatisation batches that share one `batch_group_id` are together one Logical_Admin_Action, even though each batch runs in its own database transaction.
+- **Pin_Popup**: The large pin detail panel (product spec §10), opened from the map, profiles and favourite lists; separate from the small hover or tap preview.
 - **Spike**: A time-boxed technical investigation (S1, E0, F-verification, Z1) whose results gate dependent work.
 
 ## Owner Decisions
@@ -132,6 +133,7 @@ Date label for decisions D-41 to D-47: "Deletion and retention review". The deci
 - **D-45**: Account deletion. Complete, safe account deletion is required before Fiskekartan opens to real users in a public service: own pins and private data follow the deletion rules, image files are not left publicly reachable, images are not left active after the owner account is gone, and remaining Favorite_Copies and technical references follow these decisions and data-protection requirements. Local development accounts and a bounded test demo are exempt for now. Task 20.10 stays open until implemented and verified.
 - **D-46**: Username reuse. In v1 a username may be reused after the previous account is deleted. User ids stay stable and unique, and a new account never inherits data, permissions or relations of an earlier account. Protection against impersonation may be investigated separately.
 - **D-47**: Existing local test debris (orphaned image, queue and registry rows) is left untouched for now. Tests were fixed to clean up after themselves. No one-off cleanup is made.
+- **D-48**: Beautifier-ready pin popup. The large pin popup (product spec `docs/Fiskekartan_kravspecifikation_v0_3.md` §10, sketch `docs/design/03_pin_popup.png`, which shows information hierarchy, not exact proportions) must let its visual design be changed independently of its functionality, ahead of the Agent Gimp Beautifier stage: (1) presentation is separated from data loading, permission checks and business logic where reasonable; (2) one reusable panel opens from the map, profiles and favourite lists without per-view implementations; (3) proportions, content placement, colours, typography, animations, buttons and visual hierarchy can change without rewriting core functions; (4) functional contracts stay intact (editing, deletion, image gallery, species, favouriting, navigation, access control); (5) a short README names the presentation files, the logic files and the dependencies a redesign must respect; (6) no excessive splitting or large refactoring. Acceptance: another developer or AI agent can identify and change the popup's main visual parts without reviewing the whole codebase. No clickable placeholders that pretend to work: owner controls (edit pencil top right, delete bin bottom right with clear confirmation) appear only when they work; otherwise they stay out of the UI behind documented integration points.
 
 ## Requirements
 
@@ -839,6 +841,33 @@ Date label for decisions D-41 to D-47: "Deletion and retention review". The deci
 32. IF no pin name is available for a recipient, THEN THE Moderation_Service SHALL create a generic Notification without a pin name.
 33. THE Moderation_Service SHALL word bulk-privatisation Notifications as summaries of pin count and reason, without lists of pin names.
 34. THE Platform SHALL apply the retention and account-deletion rules of criteria 23 to 26 unchanged to the pin-name snapshot.
+### Requirement 31: Pin popup
+
+**User Story:** As an angler, I want a clear pin preview and a full pin popup that opens the same way everywhere, so that I can read a spot's details, see its photos and fish, and (as owner) manage it, and so that the design can be restyled later without breaking these functions.
+
+#### Acceptance Criteria
+
+1. WHEN a user opens a pin, THE Pin_Popup SHALL show the animated personal 3D pin of the pin owner on the left, and the pin name, description, permit status and creator name on the right.
+2. WHILE the viewer is the owner of the pin, THE Pin_Popup SHALL show the private note, including on public pins.
+3. WHILE the viewer is not the owner of the pin, THE Pin_Popup SHALL omit the private note from the rendered output.
+4. THE Pin_Popup SHALL show the pin's images in a gallery strip below the text, with at most seven images, and SHALL open a larger view of all images on selection.
+5. THE Pin_Popup SHALL show the pin's fish species in a separate fish section at the bottom as clickable fish cards.
+6. WHEN a user selects a fish card, THE Pin_Popup SHALL switch the same panel to the species information and SHALL show a back button that returns to the pin view.
+7. WHILE the pin is public, THE Pin_Popup SHALL show the favourite count at the top right.
+8. WHEN a pointer user hovers a pin on desktop, THE Web_Client SHALL show a small preview, and WHEN the user clicks the pin, THE Web_Client SHALL open the Pin_Popup.
+9. WHEN a touch user taps a pin on mobile, THE Web_Client SHALL show the small preview, and WHEN the user taps the preview, THE Web_Client SHALL open the Pin_Popup.
+10. WHEN a user taps outside the small preview, THE Web_Client SHALL close the preview, and WHEN a user selects the X of the Pin_Popup, THE Web_Client SHALL close the popup.
+11. WHILE the viewport is in mobile landscape orientation, THE Pin_Popup SHALL keep all content reachable and the X control usable.
+12. THE Pin_Popup SHALL be one reusable panel opened from the map, profiles and favourite lists without a per-view implementation (D-48).
+13. THE Pin_Popup SHALL keep presentation components free of data loading, permission checks and business logic, and SHALL receive plain props from one data and logic module (D-48).
+14. THE Pin_Popup SHALL define proportions, colours, typography, animations and buttons in one stylesheet based on CSS custom properties, so that a redesign changes no core function (D-48).
+15. THE Pin_Popup SHALL keep editing, deletion, image gallery, species, favouriting, navigation and access control working after a visual redesign (D-48).
+16. THE Platform SHALL provide a README in the pin popup folder that names the presentation files, the logic files and the dependencies a redesign must respect (D-48).
+17. THE Pin_Popup SHALL show only controls that work, SHALL NOT show clickable placeholder controls, and SHALL keep unimplemented controls out of the UI behind documented integration points (D-48).
+18. WHILE the viewer is the owner of the pin, THE Pin_Popup SHALL show the edit control (pencil, top right) and the delete control (bin, bottom right).
+19. WHILE the viewer is not the owner of the pin, THE Pin_Popup SHALL omit the edit and delete controls.
+20. WHEN the owner selects the delete control, THE Pin_Popup SHALL ask for explicit confirmation stating that the pin and its images are removed permanently, and SHALL call `delete_own_pin` only after the owner confirms (D-41, 9.14).
+
 ## Known Limitations
 
 1. **Free storage capacity:** About 1 GB of free storage holds roughly 476 fully illustrated pins (7 images of about 300 kB, 2.1 MB per pin), or about 488 if 1 GB equals 1024 MB, before other storage and margins (Baseline 11). A sustainable storage strategy must be evaluated before public launch. No limits or purchases are decided now.

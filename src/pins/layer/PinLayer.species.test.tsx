@@ -31,7 +31,7 @@ const pin = (id: string, name: string, x: number, y: number): OwnPin => ({
 })
 
 function click(map: MockMap, x: number, y: number) {
-  fireEvent.pointerDown(document.body, { clientX: x, clientY: y })
+  fireEvent.pointerDown(document.body, { pointerType: 'touch', clientX: x, clientY: y })
   act(() =>
     map.emit('click', {
       lngLat: { lng: 18, lat: 59 },

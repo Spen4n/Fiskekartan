@@ -7,6 +7,15 @@ import { prepareImage } from '../gallery/prepareImage'
 import { uploadPhoto } from '../gallery/uploadPhoto'
 import { useOwnPins } from '../OwnPinsContext'
 import SpeciesPicker from '../species/SpeciesPicker'
+import {
+  DESCRIPTION_HELP,
+  LongTextField,
+  MAX_DESCRIPTION,
+  MAX_NOTE,
+  NOTE_HELP,
+  PermitFieldset,
+  VisibilityFieldset,
+} from './PinFormFields'
 import { PUBLICATION_NOTICE } from './publicationNotice'
 import { formatPosition, validatePinForm } from './validation'
 import '../pins.css'
@@ -19,15 +28,11 @@ export interface CreatePinFormProps {
   onClose: () => void
 }
 
+export { DESCRIPTION_HELP, MAX_DESCRIPTION, MAX_NOTE, NOTE_HELP }
+
 export const MAX_PHOTOS = 7
 export const PHOTO_LIMIT_MESSAGE = 'You can add up to 7 photos.'
 export const CLOSE_WHILE_UPLOADING_MESSAGE = 'Uploads are still running. Close anyway?'
-
-const PERMIT_OPTIONS: ReadonlyArray<{ value: PermitRequired; label: string }> = [
-  { value: 'yes', label: 'Yes' },
-  { value: 'no', label: 'No' },
-  { value: 'unknown', label: "Don't know" },
-]
 
 type PhotoStatus = 'ready' | 'waiting' | 'uploading' | 'processing' | 'done' | 'failed'
 
@@ -66,6 +71,8 @@ export default function CreatePinForm({
   const panelRef = useRef<HTMLDivElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [note, setNote] = useState('')
   const [permit, setPermit] = useState<PermitRequired | null>(null)
   const [visibility, setVisibility] = useState<PinVisibility>(initialVisibility)
   const [error, setError] = useState<string | null>(null)
@@ -222,6 +229,8 @@ export default function CreatePinForm({
         permitRequired: permit,
         visibility,
         ...(speciesIds.length > 0 ? { species: speciesIds } : {}),
+        ...(description.trim() ? { description: description.trim() } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
       })
       if (result.error) failure = describePinError(result.error)
       else pinId = result.pinId
@@ -331,44 +340,10 @@ export default function CreatePinForm({
           <p className="pin-form__position">
             Position: <span data-testid="pin-position">{formatPosition(latitude, longitude)}</span>
           </p>
-          <fieldset className="pin-form__permit">
-            <legend>Fishing permit required?</legend>
-            {PERMIT_OPTIONS.map((option) => (
-              <label key={option.value} className="pin-form__radio">
-                <input
-                  type="radio"
-                  name="permit_required"
-                  value={option.value}
-                  checked={permit === option.value}
-                  onChange={() => setPermit(option.value)}
-                />
-                {option.label}
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="pin-form__permit">
-            <legend>Visibility</legend>
-            <label className="pin-form__radio">
-              <input
-                type="radio"
-                name="visibility"
-                value="private"
-                checked={visibility === 'private'}
-                onChange={() => setVisibility('private')}
-              />
-              Private (default)
-            </label>
-            <label className="pin-form__radio">
-              <input
-                type="radio"
-                name="visibility"
-                value="public"
-                checked={visibility === 'public'}
-                onChange={() => setVisibility('public')}
-              />
-              Public
-            </label>
-          </fieldset>
+          <PermitFieldset value={permit} onChange={setPermit} />
+          <VisibilityFieldset value={visibility} onChange={setVisibility} />
+          <LongTextField kind="description" label="Description (optional)" value={description} onChange={setDescription} />
+          <LongTextField kind="note" label="Private notes (optional)" value={note} onChange={setNote} />
           {speciesBackend && <SpeciesPicker value={speciesIds} onChange={setSpeciesIds} />}
           {imagesBackend && (
             <div className="pin-photos">

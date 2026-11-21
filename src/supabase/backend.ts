@@ -55,6 +55,10 @@ export interface NewPinInput {
   visibility: PinVisibility
   /** Ordered `species_id`s (at most 15, approved, no duplicates). Sent as `p_species`; omitted means none. */
   species?: number[]
+  /** Sent as `p_description` (max 2000 characters). Omitted means none. Shown to others if the pin is public. */
+  description?: string
+  /** Sent as `p_note` (max 5000 characters), stored in `pin_private_notes`. Omitted means none. Owner only. */
+  note?: string
 }
 
 /** One row of the caller's own pins (columns granted on `public.pins`). */
@@ -114,6 +118,49 @@ export interface SpeciesBackend {
   searchSpecies(query: string): Promise<{ species: Species[] | null; error: BackendError | null }>
   /** Species of one pin in `sort_order`. Row-level security hides the rows of pins the caller cannot see. */
   listPinSpecies(pinId: string): Promise<{ species: Species[] | null; error: BackendError | null }>
+}
+
+/** Fields of one pin the popup shows (columns granted on `public.pins`; row-level security applies). */
+export interface PinDetails {
+  id: string
+  name: string
+  description: string | null
+  permitRequired: PermitRequired
+  permitInfo: string | null
+  visibility: PinVisibility
+  pinType: 'normal' | 'favorite'
+}
+
+/** `get_pin_owner_info` row for one pin. `design` is the stored design, unvalidated. */
+export interface PinOwnerInfo {
+  /** Null for the caller's own favourite copies (frozen snapshot, no username). */
+  ownerUsername: string | null
+  design: unknown
+  isOwn: boolean
+}
+
+/** Reads and the delete action of the large pin popup (D-48). Never rejects on database errors. */
+export interface PinPopupBackend {
+  /** `pin: null` without an error when the pin does not exist or the caller may not see it. */
+  getPinDetails(pinId: string): Promise<{ pin: PinDetails | null; error: BackendError | null }>
+  /** `info: null` without an error when the RPC returns no row for the pin. */
+  getPinOwnerInfo(pinId: string): Promise<{ info: PinOwnerInfo | null; error: BackendError | null }>
+  /** Own private note (owner-only RLS). `note: null` when there is none. */
+  getPrivateNote(pinId: string): Promise<{ note: string | null; error: BackendError | null }>
+  /** `delete_own_pin(uuid)` (D-41). */
+  deletePin(pinId: string): Promise<{ error: BackendError | null }>
+  /**
+   * Direct UPDATE of the granted `pins` columns (RLS `pins_own_update`). Only the given fields are
+   * changed; `description: null` clears it. Error code `not_found` when no row was updated (not the owner).
+   */
+  updatePin(
+    pinId: string,
+    fields: { name?: string; permitRequired?: PermitRequired; description?: string | null },
+  ): Promise<{ error: BackendError | null }>
+  /** Owner-only `pin_private_notes`: a text is upserted, `null` deletes the row (empty note = no row). */
+  savePrivateNote(pinId: string, note: string | null): Promise<{ error: BackendError | null }>
+  /** `set_pin_species(p_pin_id, p_species)`: replaces the ordered species list (max 15). */
+  setPinSpecies(pinId: string, speciesIds: number[]): Promise<{ error: BackendError | null }>
 }
 
 export interface PinsBackend {

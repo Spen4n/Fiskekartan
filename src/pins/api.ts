@@ -17,6 +17,8 @@ export const RESTRICTED_AREA_MESSAGE =
   "Public fishing spots can't be placed in this restricted area. You can keep the spot private."
 export const SESSION_MESSAGE = 'Your session has expired or you are signed out. Sign in and try again.'
 export const INVALID_INPUT_MESSAGE = "Some details aren't valid. Check the form and try again."
+export const TEXT_TOO_LONG_MESSAGE =
+  'The description or private notes are too long. Shorten the text and try again.'
 export const TOO_MANY_SPECIES_MESSAGE = 'You can add up to 15 species.'
 export const INVALID_SPECIES_MESSAGE =
   "One of the selected fish species isn't available. Remove it and try again."
@@ -38,6 +40,9 @@ export function describePinError(error: BackendError | null | undefined): string
     code === 'pgrst301'
   ) {
     return SESSION_MESSAGE
+  }
+  if (code === '23514' && (text.includes('description') || text.includes('note'))) {
+    return TEXT_TOO_LONG_MESSAGE
   }
   if (code === '22023' || code === '23514' || text.includes('invalid_visibility')) {
     return INVALID_INPUT_MESSAGE

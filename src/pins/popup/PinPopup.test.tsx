@@ -1,0 +1,557 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import AuthProvider from '../../auth/AuthProvider'
+import { FLOTET_V1 } from '../../pin-design/defaults'
+import { fakeSpeciesBackend, CHAR, GARFISH, PERCH, PIKE, TROUT } from '../../species/testing'
+import { PUBLICATION_NOTICE } from '../forms/publicationNotice'
+import { SpeciesContext } from '../../species/SpeciesContext'
+import type {
+  AuthBackend,
+  OwnPin,
+  PinDetails,
+  PinImagesBackend,
+  PinOwnerInfo,
+  PinPopupBackend,
+  PinsBackend,
+} from '../../supabase/backend'
+import { fakeWebGL, resetFakeWebGL } from '../../test/fakeWebGL'
+import { PinImagesContext } from '../gallery/PinImagesContext'
+import OwnPinsProvider from '../OwnPinsProvider'
+import { DELETE_CONFIRM_TEXT } from './ConfirmDelete'
+import PinPopupProvider from './PinPopupProvider'
+import { usePinPopup } from './PinPopupContext'
+import PinPopupView, { type PinPopupViewProps } from './PinPopupView'
+
+vi.mock('three', async (importOriginal) =>
+  (await import('../../test/fakeWebGL')).withFakeWebGL(await importOriginal<object>()),
+)
+
+const ANN = { id: 'ann', email: 'ann@example.test' }
+
+const details = (over: Partial<PinDetails> = {}): PinDetails => ({
+  id: 'p1',
+  name: 'Storsjöviken',
+  description: 'A nice bay.',
+  permitRequired: 'no',
+  permitInfo: null,
+  visibility: 'public',
+  pinType: 'normal',
+  ...over,
+})
+const ownPin = (over: Partial<OwnPin> = {}): OwnPin => ({
+  id: 'p1',
+  name: 'Storsjöviken',
+  latitude: 1,
+  longitude: 2,
+  permitRequired: 'no',
+  visibility: 'public',
+  pinType: 'normal',
+  createdAt: '2026-01-01T00:00:00Z',
+  ...over,
+})
+
+function Opener({ id = 'p1' }: { id?: string }) {
+  const { openPinPopup } = usePinPopup()
+  return (
+    <button type="button" onClick={() => openPinPopup(id)}>
+      open-popup
+    </button>
+  )
+}
+
+interface Options {
+  own?: OwnPin[]
+  popup?: Partial<PinPopupBackend>
+  pins?: Partial<PinsBackend>
+  images?: Partial<PinImagesBackend>
+  species?: Parameters<typeof fakeSpeciesBackend>[0]
+  info?: PinOwnerInfo | null
+}
+
+function setup(options: Options = {}) {
+  const auth: AuthBackend = {
+    getSession: vi.fn(async () => ANN),
+    onAuthStateChange: vi.fn(() => () => {}),
+    signUp: vi.fn(),
+    signIn: vi.fn(),
+    signOut: vi.fn(),
+    loadOwnUsername: vi.fn(async () => 'Ann'),
+  }
+  const listOwnPins = vi.fn(async () => ({ pins: options.own ?? [], error: null }))
+  const pins: PinsBackend = {
+    createPin: vi.fn(),
+    listOwnPins,
+    setPinVisibility: vi.fn(async () => ({ error: null })),
+    ...options.pins,
+  }
+  const popup: PinPopupBackend = {
+    getPinDetails: vi.fn(async () => ({ pin: details(), error: null })),
+    getPinOwnerInfo: vi.fn(async () => ({
+      info: options.info === undefined ? { ownerUsername: 'FiskareJohan', design: FLOTET_V1, isOwn: false } : options.info,
+      error: null,
+    })),
+    getPrivateNote: vi.fn(async () => ({ note: 'secret spot', error: null })),
+    deletePin: vi.fn(async () => ({ error: null })),
+    updatePin: vi.fn(async () => ({ error: null })),
+    savePrivateNote: vi.fn(async () => ({ error: null })),
+    setPinSpecies: vi.fn(async () => ({ error: null })),
+    ...options.popup,
+  }
+  const images: PinImagesBackend = {
+    requestUpload: vi.fn(),
+    uploadRaw: vi.fn(),
+    processUpload: vi.fn(),
+    listPinImages: vi.fn(async () => ({ slots: [], error: null })),
+    getImageUrls: vi.fn(async () => ({ urls: {}, error: null })),
+    ...options.images,
+  }
+  const species = fakeSpeciesBackend({ listPinSpecies: vi.fn(async () => ({ species: [PIKE, PERCH], error: null })), ...options.species })
+  render(
+    <AuthProvider backend={auth}>
+      <OwnPinsProvider backend={pins}>
+        <SpeciesContext.Provider value={species}>
+          <PinImagesContext.Provider value={images}>
+            <PinPopupProvider backend={popup}>
+              <Opener />
+            </PinPopupProvider>
+          </PinImagesContext.Provider>
+        </SpeciesContext.Provider>
+      </OwnPinsProvider>
+    </AuthProvider>,
+  )
+  return { popup, images, species, listOwnPins, pins }
+}
+
+async function open() {
+  fireEvent.click(await screen.findByText('open-popup'))
+  return screen.findByRole('dialog', { name: /Storsjöviken|Fishing spot/ })
+}
+
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  resetFakeWebGL()
+})
+afterEach(() => {
+  resetFakeWebGL()
+  vi.restoreAllMocks()
+})
+
+describe('pin popup permissions (hook)', () => {
+  it('owner: sees the private notes, the bin and the pencil; no visibility button in the popup', async () => {
+    const { popup } = setup({
+      own: [ownPin()],
+      info: { ownerUsername: 'Ann', design: FLOTET_V1, isOwn: true },
+    })
+    await open()
+    expect(await screen.findByText('secret spot')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Delete fishing spot' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Edit fishing spot' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Make (public|private)/ })).toBeNull()
+    expect(popup.getPrivateNote).toHaveBeenCalledWith('p1')
+  })
+
+  it('non-owner: no note request, no note, no bin, no visibility control, creator as plain text, no favourite count', async () => {
+    const { popup } = setup()
+    await open()
+    expect(await screen.findByText('FiskareJohan')).toBeTruthy()
+    expect(popup.getPrivateNote).not.toHaveBeenCalled()
+    expect(screen.queryByText('secret spot')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete fishing spot' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit fishing spot' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Private notes' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /favourites/ })).toBeNull()
+    expect(screen.queryByLabelText(/favourites$/)).toBeNull()
+  })
+
+  it('shows a message when the pin cannot be loaded', async () => {
+    setup({ popup: { getPinDetails: vi.fn(async () => ({ pin: null, error: { code: 'x' } })) } })
+    fireEvent.click(await screen.findByText('open-popup'))
+    expect((await screen.findByRole('alert')).textContent).toContain("couldn't be loaded")
+  })
+
+  it('ignores a late answer after the popup was closed and reopened for the same pin', async () => {
+    let resolveFirst: (v: { pin: PinDetails; error: null }) => void = () => {}
+    const getPinDetails = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockResolvedValue({ pin: details({ name: 'Second' }), error: null })
+    setup({ popup: { getPinDetails } })
+    fireEvent.click(await screen.findByText('open-popup'))
+    await waitFor(() => expect(getPinDetails).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByText('open-popup'))
+    expect(await screen.findByText('Second')).toBeTruthy()
+    await act(async () => resolveFirst({ pin: details({ name: 'First' }), error: null }))
+    expect(screen.queryByText('First')).toBeNull()
+    expect(screen.getByText('Second')).toBeTruthy()
+  })
+})
+
+describe('pin popup actions', () => {
+  const ownerSetup = (extra: Options = {}) =>
+    setup({ own: [ownPin()], info: { ownerUsername: 'Ann', design: FLOTET_V1, isOwn: true }, ...extra })
+
+  it('delete: confirm text, then delete_own_pin once, own pins reloaded, popup closed', async () => {
+    const user = userEvent.setup()
+    const { popup, listOwnPins } = ownerSetup()
+    await open()
+    await user.click(await screen.findByRole('button', { name: 'Delete fishing spot' }))
+    expect(screen.getByRole('alertdialog').textContent).toContain(DELETE_CONFIRM_TEXT)
+    expect(popup.deletePin).not.toHaveBeenCalled()
+    const before = listOwnPins.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Delete permanently' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(popup.deletePin).toHaveBeenCalledTimes(1)
+    expect(popup.deletePin).toHaveBeenCalledWith('p1')
+    await waitFor(() => expect(listOwnPins.mock.calls.length).toBeGreaterThan(before))
+  })
+
+  it('cancel does nothing; a failing delete shows a mapped message and keeps the popup', async () => {
+    const user = userEvent.setup()
+    const deletePin = vi.fn(async () => ({ error: { code: 'FK099', message: 'not_owner' } }))
+    ownerSetup({ popup: { deletePin } })
+    await open()
+    await user.click(await screen.findByRole('button', { name: 'Delete fishing spot' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(deletePin).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Delete fishing spot' }))
+    await user.click(screen.getByRole('button', { name: 'Delete permanently' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Only the owner')
+    expect(screen.getByRole('alertdialog')).toBeTruthy()
+  })
+
+  it('fish card opens the species view in the same panel and Back restores the pin view', async () => {
+    const user = userEvent.setup()
+    setup()
+    await open()
+    await user.click(await screen.findByRole('button', { name: 'Northern pike' }))
+    expect(await screen.findByText('Esox lucius')).toBeTruthy()
+    expect(screen.queryByText('A nice bay.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Back to fishing spot' }))
+    expect(screen.getByText('A nice bay.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Northern pike' })).toBeTruthy()
+  })
+
+  const imageSetup = (count: number) => {
+    const ids = Array.from({ length: count }, (_, i) => `i${i + 1}`)
+    const slots = ids.map((imageId, sortOrder) => ({ imageId, sortOrder, state: 'active' as const }))
+    const urls = Object.fromEntries(ids.map((id) => [id, `https://x/${id}`]))
+    return setup({
+      images: {
+        listPinImages: vi.fn(async () => ({ slots, error: null })),
+        getImageUrls: vi.fn(async () => ({ urls, error: null })),
+      },
+    })
+  }
+
+  it('shows at most three thumbnails; View gallery shows ALL images in a grid; selecting enlarges; Escape steps back', async () => {
+    const user = userEvent.setup()
+    const { images } = imageSetup(5)
+    await open()
+    await user.click(await screen.findByRole('button', { name: 'View gallery' }))
+    expect(screen.getAllByRole('button', { name: /^Open photo/ })).toHaveLength(3)
+    const viewer = screen.getByRole('dialog', { name: 'Photos' })
+    expect(within(viewer).getAllByRole('button', { name: /^Enlarge photo/ })).toHaveLength(5)
+    await user.click(within(viewer).getByRole('button', { name: 'Enlarge photo 2' }))
+    expect(within(viewer).getByText('2 / 5')).toBeTruthy()
+    await user.click(within(viewer).getByRole('button', { name: 'Next' }))
+    expect(within(viewer).getByText('3 / 5')).toBeTruthy()
+    expect(images.getImageUrls).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Escape}') // enlarged -> grid
+    expect(within(screen.getByRole('dialog', { name: 'Photos' })).getAllByRole('button', { name: /^Enlarge photo/ })).toHaveLength(5)
+    await user.keyboard('{Escape}') // grid -> closed
+    expect(screen.queryByRole('dialog', { name: 'Photos' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: /Storsjöviken/ })).toBeTruthy()
+  })
+
+  it('a thumbnail opens that image enlarged', async () => {
+    const user = userEvent.setup()
+    imageSetup(3)
+    await open()
+    await user.click(await screen.findByRole('button', { name: 'Open photo 2' }))
+    expect(within(screen.getByRole('dialog', { name: 'Photos' })).getByText('2 / 3')).toBeTruthy()
+  })
+
+  it('Escape closes the popup and disposes the 3D pin (one WebGL context)', async () => {
+    const user = userEvent.setup()
+    setup()
+    await open()
+    await waitFor(() => expect(fakeWebGL.instances).toHaveLength(1))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(fakeWebGL.instances[0].dispose).toHaveBeenCalled()
+    expect(fakeWebGL.instances).toHaveLength(1)
+  })
+})
+
+
+describe('pin popup edit dialog', () => {
+  const dialogName = 'Edit fishing spot'
+  const ownerSetup = (extra: Options = {}) =>
+    setup({
+      own: [ownPin({ visibility: 'private' })],
+      info: { ownerUsername: 'Ann', design: FLOTET_V1, isOwn: true },
+      ...extra,
+      popup: { getPinDetails: vi.fn(async () => ({ pin: details({ visibility: 'private' }), error: null })), ...extra.popup },
+    })
+  async function openEdit(user: ReturnType<typeof userEvent.setup>) {
+    await open()
+    await user.click(await screen.findByRole('button', { name: dialogName }))
+    return within(await screen.findByRole('dialog', { name: dialogName }))
+  }
+
+  it('the pencil opens a dialog with the current values', async () => {
+    const user = userEvent.setup()
+    ownerSetup()
+    const dialog = await openEdit(user)
+    expect((dialog.getByLabelText('Place name') as HTMLInputElement).value).toBe('Storsjöviken')
+    expect((dialog.getByLabelText('Description') as HTMLTextAreaElement).value).toBe('A nice bay.')
+    expect((dialog.getByLabelText('Private notes') as HTMLTextAreaElement).value).toBe('secret spot')
+    expect(await dialog.findByText('Northern pike')).toBeTruthy()
+    expect((dialog.getByLabelText('No') as HTMLInputElement).checked).toBe(true)
+    expect((dialog.getByLabelText('Private (default)') as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('saves only the changed parts, in order, shows the publication notice, then reloads', async () => {
+    const user = userEvent.setup()
+    const { popup, pins, listOwnPins } = ownerSetup()
+    const dialog = await openEdit(user)
+    await dialog.findByText('Northern pike')
+    const reloadsBefore = listOwnPins.mock.calls.length
+    const detailsBefore = (popup.getPinDetails as ReturnType<typeof vi.fn>).mock.calls.length
+    await user.clear(dialog.getByLabelText('Place name'))
+    await user.type(dialog.getByLabelText('Place name'), 'New name')
+    await user.clear(dialog.getByLabelText('Private notes'))
+    await user.type(dialog.getByLabelText('Private notes'), 'new note')
+    await user.click(dialog.getByRole('button', { name: 'Remove Northern pike' }))
+    expect(dialog.queryByText(PUBLICATION_NOTICE)).toBeNull()
+    await user.click(dialog.getByLabelText('Public'))
+    expect(dialog.getByText(PUBLICATION_NOTICE)).toBeTruthy()
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull())
+    expect(popup.updatePin).toHaveBeenCalledWith('p1', { name: 'New name' })
+    expect(popup.savePrivateNote).toHaveBeenCalledWith('p1', 'new note')
+    expect(popup.setPinSpecies).toHaveBeenCalledWith('p1', [1])
+    expect(pins.setPinVisibility).toHaveBeenCalledWith('p1', 'public')
+    const order = [
+      (popup.updatePin as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
+      (popup.savePrivateNote as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
+      (popup.setPinSpecies as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
+      (pins.setPinVisibility as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
+    ]
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    await waitFor(() => expect((popup.getPinDetails as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(detailsBefore))
+    expect(listOwnPins.mock.calls.length).toBeGreaterThan(reloadsBefore)
+  })
+
+  it('an unchanged part is not saved; an emptied note deletes the row', async () => {
+    const user = userEvent.setup()
+    const { popup, pins } = ownerSetup()
+    const dialog = await openEdit(user)
+    await dialog.findByText('Northern pike')
+    expect((dialog.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled).toBe(true)
+    await user.clear(dialog.getByLabelText('Private notes'))
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull())
+    expect(popup.savePrivateNote).toHaveBeenCalledWith('p1', null)
+    expect(popup.updatePin).not.toHaveBeenCalled()
+    expect(popup.setPinSpecies).not.toHaveBeenCalled()
+    expect(pins.setPinVisibility).not.toHaveBeenCalled()
+  })
+
+  it('names the part that failed, keeps the dialog, and a retry saves only the failed part', async () => {
+    const user = userEvent.setup()
+    const updatePin = vi
+      .fn()
+      .mockResolvedValueOnce({ error: { code: 'x', message: 'boom' } })
+      .mockResolvedValue({ error: null })
+    const { popup, listOwnPins } = ownerSetup({ popup: { updatePin } })
+    const dialog = await openEdit(user)
+    await dialog.findByText('Northern pike')
+    const reloadsBefore = listOwnPins.mock.calls.length
+    await user.type(dialog.getByLabelText('Place name'), '!')
+    await user.type(dialog.getByLabelText('Private notes'), '!')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    const alert = await dialog.findByText(/Name, permit and description wasn't saved/)
+    expect(alert.textContent).toContain('Your other changes were saved')
+    expect(screen.getByRole('dialog', { name: dialogName })).toBeTruthy()
+    expect(popup.savePrivateNote).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(listOwnPins.mock.calls.length).toBeGreaterThan(reloadsBefore))
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull())
+    expect(updatePin).toHaveBeenCalledTimes(2)
+    expect(popup.savePrivateNote).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the restricted-area message when the visibility change is refused', async () => {
+    const user = userEvent.setup()
+    const setPinVisibility = vi.fn(async () => ({ error: { code: 'FK003', message: 'restricted_area' } }))
+    ownerSetup({ pins: { setPinVisibility } })
+    const dialog = await openEdit(user)
+    await user.click(dialog.getByLabelText('Public'))
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    expect((await dialog.findByText(/Visibility wasn't saved/)).textContent).toMatch(/restricted area/)
+  })
+
+  it('Cancel closes a clean dialog; a dirty one asks first, Keep editing stays, Discard saves nothing', async () => {
+    const user = userEvent.setup()
+    const { popup } = ownerSetup()
+    let dialog = await openEdit(user)
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull()
+    dialog = await openEdit(user)
+    await user.type(dialog.getByLabelText('Place name'), 'x')
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+    expect(dialog.getByRole('alertdialog').textContent).toContain('Discard your changes?')
+    await user.click(dialog.getByRole('button', { name: 'Keep editing' }))
+    expect(screen.getByRole('dialog', { name: dialogName })).toBeTruthy()
+    await user.keyboard('{Escape}')
+    expect(dialog.getByRole('alertdialog')).toBeTruthy()
+    await user.click(dialog.getByRole('button', { name: 'Discard' }))
+    expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull()
+    expect(screen.getByRole('dialog', { name: /Storsjöviken/ })).toBeTruthy()
+    expect(popup.updatePin).not.toHaveBeenCalled()
+  })
+
+  it('a favourite copy has no visibility part and says that only the copy changes', async () => {
+    const user = userEvent.setup()
+    const { popup, pins } = setup({
+      own: [ownPin({ pinType: 'favorite', visibility: 'private' })],
+      info: { ownerUsername: null, design: FLOTET_V1, isOwn: true },
+      popup: { getPinDetails: vi.fn(async () => ({ pin: details({ pinType: 'favorite', visibility: 'private' }), error: null })) },
+    })
+    const dialog = await openEdit(user)
+    expect(dialog.queryByLabelText('Public')).toBeNull()
+    expect(dialog.getByText(/saved copy/)).toBeTruthy()
+    await user.type(dialog.getByLabelText('Place name'), '!')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(popup.updatePin).toHaveBeenCalledWith('p1', { name: 'Storsjöviken!' }))
+    expect(pins.setPinVisibility).not.toHaveBeenCalled()
+  })
+})
+
+describe('PinPopupView', () => {
+  const base: PinPopupViewProps = {
+    status: 'ready',
+    message: null,
+    name: 'Spot',
+    description: null,
+    permitRequired: 'unknown',
+    permitInfo: null,
+    visibility: 'public',
+    pinType: 'normal',
+    creatorName: 'Someone',
+    design: FLOTET_V1,
+    favouriteCount: null,
+    images: [],
+    species: [],
+    canSeeNotes: false,
+    note: 'hidden note',
+    canDelete: false,
+    editDialog: null,
+    onClose: vi.fn(),
+    onOpenSpecies: vi.fn(),
+    onOpenGallery: vi.fn(),
+    speciesView: null,
+    galleryOpen: false,
+    galleryIndex: null,
+    onGalleryIndexChange: vi.fn(),
+    onGalleryBack: vi.fn(),
+    onCloseGallery: vi.fn(),
+    confirmDelete: null,
+  }
+  const fish = [PIKE, PERCH, TROUT, CHAR, GARFISH]
+
+  it('has the sections of the sketch: 3D pin preview, header facts, description, gallery, fish', () => {
+    render(
+      <PinPopupView
+        {...base}
+        description="Nice bay"
+        images={[1, 2, 3, 4].map((n) => ({ imageId: `i${n}`, url: `https://x/${n}` }))}
+        species={[PIKE]}
+      />,
+    )
+    expect(screen.getByRole('region', { name: '3D pin preview' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Spot')
+    expect(screen.getByText('Fishing permit: Unknown')).toBeTruthy()
+    expect(screen.getByText('Someone').closest('p')?.textContent).toBe('Created by Someone')
+    expect(within(screen.getByRole('region', { name: 'Description' })).getByText('Nice bay')).toBeTruthy()
+    const gallery = screen.getByRole('region', { name: 'Image gallery' })
+    expect(within(gallery).getAllByRole('button', { name: /^Open photo/ })).toHaveLength(3)
+    expect(within(gallery).getByRole('button', { name: 'View gallery' })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Fish species' })).getByRole('button', { name: 'Northern pike' })).toBeTruthy()
+  })
+
+  it('shows "No description." quietly when empty, and no gallery section without images', () => {
+    render(<PinPopupView {...base} />)
+    expect(within(screen.getByRole('region', { name: 'Description' })).getByText('No description.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Image gallery' })).toBeNull()
+  })
+
+  it('renders the notes box only with canSeeNotes, separate from the description', () => {
+    const { unmount } = render(<PinPopupView {...base} description="public text" />)
+    expect(screen.queryByRole('region', { name: 'Private notes' })).toBeNull()
+    expect(screen.queryByText('hidden note')).toBeNull()
+    unmount()
+    render(<PinPopupView {...base} description="public text" canSeeNotes />)
+    const description = screen.getByRole('region', { name: 'Description' })
+    const notes = screen.getByRole('region', { name: 'Private notes' })
+    expect(description).not.toBe(notes)
+    expect(description.contains(notes)).toBe(false)
+    expect(within(notes).getByText('hidden note')).toBeTruthy()
+    expect(within(description).queryByText('hidden note')).toBeNull()
+    expect(within(notes).queryByText('public text')).toBeNull()
+    expect(notes.className).toContain('pin-popup__box--notes')
+  })
+
+  it('renders owner controls only with their handlers; the pencil only with onEdit', () => {
+    const { unmount } = render(<PinPopupView {...base} onDelete={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Delete fishing spot' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit fishing spot' })).toBeNull()
+    unmount()
+    render(<PinPopupView {...base} canDelete onDelete={vi.fn()} onEdit={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Delete fishing spot' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Edit fishing spot' })).toBeTruthy()
+  })
+
+  it('the favourite slot exists only with a number on a public pin (no fake heart)', () => {
+    const { unmount } = render(<PinPopupView {...base} />)
+    expect(screen.queryByText('♥')).toBeNull()
+    unmount()
+    const second = render(<PinPopupView {...base} visibility="private" favouriteCount={4} />)
+    expect(screen.queryByLabelText('4 favourites')).toBeNull()
+    second.unmount()
+    render(<PinPopupView {...base} favouriteCount={4} />)
+    expect(screen.getByLabelText('4 favourites')).toBeTruthy()
+  })
+
+  it('fish row: three cards do not scroll, more than three make a horizontal scroll container', () => {
+    const { unmount } = render(<PinPopupView {...base} species={fish.slice(0, 3)} />)
+    expect(screen.getByRole('list', { name: 'Fish species' }).getAttribute('data-scrollable')).toBe('false')
+    unmount()
+    render(<PinPopupView {...base} species={fish} />)
+    const row = screen.getByRole('list', { name: 'Fish species' })
+    expect(row.getAttribute('data-scrollable')).toBe('true')
+    expect(row.className).toContain('pin-popup__fish--scroll')
+    expect(within(row).getAllByRole('button')).toHaveLength(5)
+  })
+
+  it('fish row: a click opens the card, a mouse drag scrolls without opening it', async () => {
+    const onOpenSpecies = vi.fn()
+    render(<PinPopupView {...base} species={fish} onOpenSpecies={onOpenSpecies} />)
+    const row = screen.getByRole('list', { name: 'Fish species' })
+    const card = within(row).getByRole('button', { name: 'Northern pike' })
+    fireEvent.mouseDown(card, { button: 0, clientX: 200 })
+    fireEvent.mouseMove(document, { clientX: 120 })
+    fireEvent.mouseUp(document, { clientX: 120 })
+    fireEvent.click(card)
+    expect(onOpenSpecies).not.toHaveBeenCalled()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    fireEvent.mouseDown(card, { button: 0, clientX: 200 })
+    fireEvent.mouseUp(document, { clientX: 200 })
+    fireEvent.click(card)
+    expect(onOpenSpecies).toHaveBeenCalledWith(PIKE.id)
+  })
+})
