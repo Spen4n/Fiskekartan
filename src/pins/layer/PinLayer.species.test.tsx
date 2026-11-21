@@ -54,6 +54,7 @@ async function setup(listPinSpecies: ReturnType<typeof fakeSpeciesBackend>['list
   }
   const pins: PinsBackend = {
     createPin: vi.fn(),
+    setPinVisibility: vi.fn(async () => ({ error: null })),
     listOwnPins: vi.fn(async () => ({ pins: [pin('a', 'Alpha', 400, 300), pin('b', 'Beta', 200, 200)], error: null })),
   }
   const species = fakeSpeciesBackend({ listPinSpecies })

@@ -29,7 +29,7 @@ insert into tests.function_allowlist values
   ('authenticated', 'is_own_pin(uuid)'),
   ('authenticated', 'create_pin(text,double precision,double precision,text,text,text,text,integer[],text)'),
   ('authenticated', 'set_pin_visibility(uuid,text)'),
-  ('authenticated', 'delete_own_pin(uuid,boolean)'),
+  ('authenticated', 'delete_own_pin(uuid)'),  -- D-41: the boolean parameter was dropped (task 30.1)
   ('authenticated', 'set_pin_species(uuid,integer[])'),
   ('anon', 'search_species(text,text)'), ('authenticated', 'search_species(text,text)'),
   ('anon', 'get_profile_favorite_total(text)'), ('authenticated', 'get_profile_favorite_total(text)'),
@@ -55,6 +55,10 @@ insert into tests.function_allowlist values
   ('authenticated', 'request_upload(uuid,text,bigint)'),
   ('authenticated', 'remove_image_from_pin(uuid,uuid)'),
   ('authenticated', 'delete_image_everywhere(uuid)');
+-- Deletion and retention alignment (D-41 to D-44, tasks 30.1 and 30.2):
+-- delete_own_pin lost its boolean parameter (D-41), list_own_pins is new (own public and private pins).
+insert into tests.function_allowlist values
+  ('authenticated', 'list_own_pins(integer,uuid)');
 -- insert into tests.function_allowlist values ('anon', 'public.example(text)');
 -- insert into tests.table_grant_allowlist values ('authenticated', 'public.example', 'SELECT');
 

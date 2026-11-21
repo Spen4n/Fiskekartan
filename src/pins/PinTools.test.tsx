@@ -51,6 +51,7 @@ function fakePins(overrides: Partial<PinsBackend> = {}) {
   const backend: PinsBackend = {
     createPin: vi.fn(async () => ({ pinId: 'new-pin', error: null })),
     listOwnPins: vi.fn(async () => ({ pins: [], error: null })),
+    setPinVisibility: vi.fn(async () => ({ error: null })),
     ...overrides,
   }
   return backend

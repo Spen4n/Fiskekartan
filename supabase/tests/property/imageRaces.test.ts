@@ -277,12 +277,13 @@ describe('Property 21: total removal leaves no references (task 18.11)', () => {
           const [{ id: original }] = await tx`select public.create_pin('Removal', 57.5, 15.5, 'yes', null, null, 'public') as id`
           await clearAuth(tx)
 
-          const images: { id: string; uploader: string }[] = []
+          // `pin` is the pin the image was uploaded to (images.uploaded_to_pin_id).
+          const images: { id: string; uploader: string; pin: string }[] = []
           for (const kind of initial) {
             const [{ id }] = kind === 'active'
               ? await tx`select tests.add_active_image(${original}, ${owner}) as id`
               : await tx`select tests.add_pending_image(${original}, ${owner}) as id`
-            images.push({ id, uploader: owner })
+            images.push({ id, uploader: owner, pin: original })
           }
           const pins: { id: string; owner: string; live: boolean }[] = [{ id: original, owner, live: true }]
           const copyOf = new Map<number, string>()
@@ -314,26 +315,33 @@ describe('Property 21: total removal leaves no references (task 18.11)', () => {
                 pins.push({ id, owner: fans[op.fan], live: true })
                 if (op.own) {
                   const [{ id: imgId }] = await tx`select tests.add_active_image(${id}, ${fans[op.fan]}) as id`
-                  images.push({ id: imgId, uploader: fans[op.fan] })
+                  images.push({ id: imgId, uploader: fans[op.fan], pin: id })
                 }
               }
             } else if (op.k === 'delEverywhere') {
               const img = images[op.img % images.length]
               await asUser(tx, img.uploader)
-              await tx`select public.delete_image_everywhere(${img.id})`
+              if (removed.has(img.id)) {
+                // D-43 (task 30.3): retirement cleared uploader_id, so a repeated call is not_owner.
+                await tx`savepoint s`
+                expect((await expectError(() => tx`select public.delete_image_everywhere(${img.id})`)).code).toBe('FK002')
+                await tx`rollback to savepoint s`
+              } else {
+                await tx`select public.delete_image_everywhere(${img.id})`
+                removed.set(img.id, 'uploader')
+              }
               await clearAuth(tx)
-              if (!removed.has(img.id)) removed.set(img.id, 'uploader')
             } else if (op.k === 'delPin') {
               const live = pins.filter((p) => p.live)
               if (live.length > 0) {
                 const target = live[op.pin % live.length]
-                const own = await tx`select s.image_id from public.pin_images s join public.images i on i.image_id = s.image_id
-                                      where s.pin_id = ${target.id} and i.uploader_id = ${target.owner}`
+                // D-41 (task 30.1): deleting a pin removes every image uploaded to it everywhere.
+                const own = images.filter((i) => i.pin === target.id)
                 await asUser(tx, target.owner)
-                await tx`select public.delete_own_pin(${target.id}, true)`
+                await tx`select public.delete_own_pin(${target.id})`
                 await clearAuth(tx)
                 target.live = false
-                for (const r of own) if (!removed.has(r.image_id)) removed.set(r.image_id, 'uploader')
+                for (const r of own) if (!removed.has(r.id)) removed.set(r.id, 'uploader')
               }
             } else {
               const img = images[op.img % images.length]
@@ -563,14 +571,14 @@ describe('image races over separate connections (task 18.11 a, b, f)', () => {
   }, 180_000)
 
   // Validates: Requirements 16.3, 19.6, 19.8, 29.4
-  it('(b) activate_image in parallel with delete_own_pin(..., true) ends consistent and leaves no orphan file', async () => {
+  it('(b) activate_image in parallel with delete_own_pin ends consistent and leaves no orphan file', async () => {
     for (let round = 0; round < ROUNDS; round++) {
       const owner = await sqlUser('b')
       const pin = await committedPin(owner)
       const { imageId, token, path } = await claimedUpload(owner, pin)
       const results = fulfilled(await race<{ result: string } | null>([
         { run: activate(imageId, token, path) },
-        { prepare: asOwner(owner), run: async (tx) => { await tx`select public.delete_own_pin(${pin}, true)`; return null } },
+        { prepare: asOwner(owner), run: async (tx) => { await tx`select public.delete_own_pin(${pin})`; return null } },
       ]))
       const [{ n }] = await sql`select count(*)::int as n from public.pins where pin_id = ${pin}`
       expect(n, 'the pin is gone').toBe(0)

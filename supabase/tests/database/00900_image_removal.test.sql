@@ -1,10 +1,10 @@
 -- Step E tests (task 18.7): remove_image_from_pin, delete_image_everywhere and the
--- "delete these photos everywhere" option of delete_own_pin.
+-- image removal of delete_own_pin (always everywhere since D-41, task 30.1).
 -- No notifications table exists yet (task 19.x), so the "creates no notification"
 -- assertions are replaced by a check that the functions write only images,
 -- pin_images and storage_deletion_queue; revisit when notifications arrive.
 begin;
-select plan(38);
+select plan(39);
 
 select tests.create_user('rm_a@example.test', true, 'rm_a') as a \gset
 select tests.create_user('rm_b@example.test', true, 'rm_b') as b \gset
@@ -86,11 +86,14 @@ select is((select row(status, blocked_reason, blocked_at is not null)::text from
 select is((select count(*)::int from public.pin_images where image_id = :'z'), 0, 'slots on the original and on the copy are removed');
 select is((select reason from public.storage_deletion_queue where image_id = :'z' and job_type = 'image_purge' and done_at is null),
           'uploader', 'an image_purge job with reason uploader is enqueued');
+select is((select uploader_id from public.images where image_id = :'z'), null, 'D-43: retirement cleared uploader_id');
 select tests.authenticate_as(:'a');
-select lives_ok(format('select public.delete_image_everywhere(%L)', :'z'), 'a repeated call by the uploader is harmless');
+-- D-43 (task 30.3): uploader_id is cleared on retirement, so a repeated call can no longer be
+-- attributed to the uploader and answers not_owner like for any other user's image.
+select throws_ok(format('select public.delete_image_everywhere(%L)', :'z'), 'FK002', 'not_owner', 'D-43: a repeated call after retirement gives not_owner');
 select tests.clear_auth();
 
--- delete_own_pin(..., true): only the caller's own uploads are retired totally -----------
+-- delete_own_pin (D-41): every image uploaded to the pin is retired totally ----------------
 select tests.add_active_image(:'pd', :'b', 0) as mine \gset
 select tests.add_active_image(:'pd', :'a', 1) as theirs \gset
 select tests.authenticate_as(:'c');
@@ -98,15 +101,17 @@ select public.favorite_pin(:'pd') as cc \gset
 select tests.clear_auth();
 select is((select count(*)::int from public.pin_images where pin_id = :'cc'), 2, 'the copy inherited both images');
 select tests.authenticate_as(:'b');
-select lives_ok(format('select public.delete_own_pin(%L, true)', :'pd'), 'delete_own_pin with delete-everywhere succeeds');
+select lives_ok(format('select public.delete_own_pin(%L)', :'pd'), 'delete_own_pin succeeds (no parameter, D-41)');
 select tests.clear_auth();
-select is((select row(status, blocked_reason)::text from public.images where image_id = :'mine'), '(blocked,uploader)', 'the caller''s own image is retired totally');
+select is((select row(status, blocked_reason)::text from public.images where image_id = :'mine'), '(blocked,uploader)', 'the owner''s own image is retired totally');
 select is((select count(*)::int from public.pin_images where image_id = :'mine'), 0, 'it is removed from the other user''s copy too');
-select is((select status from public.images where image_id = :'theirs'), 'active', 'an image uploaded by someone else stays active');
-select is((select count(*)::int from public.pin_images where pin_id = :'cc' and image_id = :'theirs'), 1, 'it is only dereferenced from the deleted pin and stays on the copy');
+-- D-41: the rule is by pin (uploaded_to_pin_id), not by uploader. 'theirs' has another uploader
+-- (a fixture that the API cannot produce) and is retired as well; the old keep-images rule is superseded.
+select is((select row(status, blocked_reason)::text from public.images where image_id = :'theirs'), '(blocked,uploader)', 'D-41: an image uploaded to the pin by someone else is retired too');
+select is((select count(*)::int from public.pin_images where pin_id = :'cc'), 0, 'D-41: the copy keeps no image slots');
 
 -- no notification side effects: nothing else is written -----------------------------------
-select is((select count(*)::int from public.storage_deletion_queue where image_id = :'theirs'), 0, 'no job for the image that is still referenced');
+select is((select count(*)::int from public.storage_deletion_queue where image_id = :'theirs'), 1, 'exactly one purge job for the retired image');
 
 -- privileges ----------------------------------------------------------------------------------
 select ok(not has_function_privilege('anon', 'public.remove_image_from_pin(uuid,uuid)', 'execute')

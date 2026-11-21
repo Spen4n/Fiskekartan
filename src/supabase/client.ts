@@ -1,10 +1,11 @@
-﻿import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
+﻿import { createClient, FunctionsHttpError, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import type {
   AuthBackend,
   AuthUser,
   BackendError,
   PermitRequired,
   PinDesignBackend,
+  PinImagesBackend,
   PinVisibility,
   PinsBackend,
   Species,
@@ -101,39 +102,155 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
     },
     async listOwnPins() {
       // `pins.owner_id` is not granted to API roles, so "own" cannot be filtered by column.
-      // Row-level security shows a private pin to its owner only, so `visibility = 'private'`
-      // returns exactly the caller's own private pins and private favourite copies.
-      // Own PUBLIC pins are not returned yet (no public pins can be created in this version);
-      // that needs a server-side `list_own_pins` function (see the H2 report).
+      // `list_own_pins` (security definer) returns the caller's own pins, public and private,
+      // keyset-paginated by pin_id (at most 500 per page).
+      const rows: OwnPinRow[] = []
+      let after: string | null = null
+      for (let page = 0; page < MAX_OWN_PIN_PAGES; page++) {
+        const { data, error } = await client.rpc('list_own_pins', { p_limit: OWN_PINS_PAGE, p_after: after })
+        if (error) return { pins: null, error: toBackendError(error) }
+        const batch = (data ?? []) as OwnPinRow[]
+        rows.push(...batch)
+        if (batch.length < OWN_PINS_PAGE) break
+        after = batch[batch.length - 1].pin_id
+      }
+      const pins = rows.map((row) => ({
+        id: row.pin_id,
+        name: row.name,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        permitRequired: row.permit_required,
+        visibility: row.visibility,
+        pinType: row.pin_type,
+        createdAt: row.created_at,
+      }))
+      // Newest first (the RPC pages by pin_id).
+      pins.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+      return { pins, error: null }
+    },
+    async setPinVisibility(pinId, visibility) {
+      const { error } = await client.rpc('set_pin_visibility', { p_pin_id: pinId, p_visibility: visibility })
+      return { error: error ? toBackendError(error) : null }
+    },
+  }
+}
+
+const OWN_PINS_PAGE = 500
+const MAX_OWN_PIN_PAGES = 20
+
+interface OwnPinRow {
+  pin_id: string
+  name: string
+  latitude: number
+  longitude: number
+  permit_required: PermitRequired
+  visibility: PinVisibility
+  pin_type: 'normal' | 'favorite'
+  created_at: string
+}
+
+/** Body of a non-2xx Edge Function answer, or null when it is not JSON. */
+async function readFunctionError(error: unknown): Promise<{ status: number; body: unknown } | null> {
+  if (!(error instanceof FunctionsHttpError)) return null
+  const response = error.context as Response
+  let body: unknown = null
+  try {
+    body = await response.json()
+  } catch {
+    body = null
+  }
+  return { status: response.status, body }
+}
+
+function bodyErrorCode(body: unknown): string | undefined {
+  if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') return body.error
+  return undefined
+}
+
+const SIGNED_URL_SECONDS = 600
+const STORAGE_NAME_RE = /^[0-9a-f-]{36}\.webp$/i
+
+/**
+ * Pin images on the shared client. Uploads go through the `request-upload` and `process-upload`
+ * Edge Functions; reads use Storage signed URLs. Nothing here needs a secret key.
+ */
+export function createSupabasePinImagesBackend(client: SupabaseClient): PinImagesBackend {
+  return {
+    async requestUpload(pinId, contentType, byteSize) {
+      const { data, error } = await client.functions.invoke('request-upload', {
+        body: { pin_id: pinId, content_type: contentType, byte_size: byteSize },
+      })
+      if (error) {
+        const answer = await readFunctionError(error)
+        if (!answer) throw error // network or relay failure
+        return { ticket: null, error: { code: bodyErrorCode(answer.body) ?? 'request_failed', message: undefined } }
+      }
+      const row = data as { image_id?: unknown; sort_order?: unknown; path?: unknown; token?: unknown } | null
+      if (
+        !row ||
+        typeof row.image_id !== 'string' ||
+        typeof row.sort_order !== 'number' ||
+        typeof row.path !== 'string' ||
+        typeof row.token !== 'string'
+      ) {
+        return { ticket: null, error: { code: 'request_failed' } }
+      }
+      return { ticket: { imageId: row.image_id, sortOrder: row.sort_order, path: row.path, token: row.token }, error: null }
+    },
+    async uploadRaw(ticket, file) {
+      const { error } = await client.storage.from('uploads-raw').uploadToSignedUrl(ticket.path, ticket.token, file, {
+        contentType: file.type || undefined,
+      })
+      return { error: error ? { code: 'upload_failed', message: error.message } : null }
+    },
+    async processUpload(imageId) {
+      const { data, error } = await client.functions.invoke('process-upload', { body: { image_id: imageId } })
+      if (error) {
+        const answer = await readFunctionError(error)
+        if (!answer) throw error
+        return answer
+      }
+      return { status: 200, body: data }
+    },
+    async listPinImages(pinId) {
       const { data, error } = await client
-        .from('pins')
-        .select('pin_id, name, latitude, longitude, permit_required, visibility, pin_type, created_at')
-        .eq('visibility', 'private')
-        .order('created_at', { ascending: false })
-      if (error) return { pins: null, error: toBackendError(error) }
-      const rows = (data ?? []) as Array<{
-        pin_id: string
-        name: string
-        latitude: number
-        longitude: number
-        permit_required: PermitRequired
-        visibility: PinVisibility
-        pin_type: 'normal' | 'favorite'
-        created_at: string
-      }>
+        .from('pin_images')
+        .select('image_id, sort_order, slot_state')
+        .eq('pin_id', pinId)
+        .order('sort_order', { ascending: true })
+      if (error) return { slots: null, error: toBackendError(error) }
+      const rows = (data ?? []) as Array<{ image_id: string; sort_order: number; slot_state: 'reserved' | 'active' }>
       return {
-        pins: rows.map((row) => ({
-          id: row.pin_id,
-          name: row.name,
-          latitude: row.latitude,
-          longitude: row.longitude,
-          permitRequired: row.permit_required,
-          visibility: row.visibility,
-          pinType: row.pin_type,
-          createdAt: row.created_at,
-        })),
+        slots: rows.map((r) => ({ imageId: r.image_id, sortOrder: r.sort_order, state: r.slot_state })),
         error: null,
       }
+    },
+    async getImageUrls(imageIds) {
+      if (imageIds.length === 0) return { urls: {}, error: null }
+      // `images.storage_path` has no API grant. The object is `{image_id}/{token}.webp`; the Storage
+      // select policy (private.can_read_image) lets the caller list the folder of an image it may read.
+      const names = await Promise.all(
+        imageIds.map(async (id) => {
+          const { data, error } = await client.storage.from('pin-images').list(id, { limit: 5 })
+          if (error) return { id, path: null, failed: true }
+          const file = (data ?? []).find((f) => STORAGE_NAME_RE.test(f.name))
+          return { id, path: file ? `${id}/${file.name}` : null, failed: false }
+        }),
+      )
+      if (names.some((n) => n.failed)) return { urls: null, error: { code: 'storage_failed' } }
+      const found = names.filter((n): n is { id: string; path: string; failed: boolean } => n.path !== null)
+      if (found.length === 0) return { urls: {}, error: null }
+      const { data, error } = await client.storage
+        .from('pin-images')
+        .createSignedUrls(found.map((n) => n.path), SIGNED_URL_SECONDS)
+      if (error) return { urls: null, error: { code: 'storage_failed', message: error.message } }
+      const byPath = new Map((data ?? []).map((d) => [d.path, d.signedUrl] as const))
+      const urls: Record<string, string> = {}
+      for (const n of found) {
+        const url = byPath.get(n.path)
+        if (url) urls[n.id] = url
+      }
+      return { urls, error: null }
     },
   }
 }
@@ -270,6 +387,11 @@ export function createDefaultPinsBackend(): PinsBackend | null {
 export function createDefaultSpeciesBackend(): SpeciesBackend | null {
   const client = getDefaultClient()
   return client ? createSupabaseSpeciesBackend(client) : null
+}
+
+export function createDefaultPinImagesBackend(): PinImagesBackend | null {
+  const client = getDefaultClient()
+  return client ? createSupabasePinImagesBackend(client) : null
 }
 
 export function createDefaultPinDesignBackend(): PinDesignBackend | null {

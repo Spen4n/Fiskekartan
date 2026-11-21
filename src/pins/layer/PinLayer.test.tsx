@@ -74,6 +74,7 @@ async function setup(
   const backend: PinsBackend = options.backend ?? {
     createPin: vi.fn(async () => ({ pinId: 'x', error: null })),
     listOwnPins: vi.fn(async () => ({ pins: options.pins ?? [], error: null })),
+    setPinVisibility: vi.fn(async () => ({ error: null })),
   }
   const view = render(
     <AuthProvider backend={auth.backend}>
@@ -156,6 +157,7 @@ describe('PinLayer own design', () => {
     const auth = fakeAuth(ANN)
     const pinsBackend: PinsBackend = {
       createPin: vi.fn(),
+      setPinVisibility: vi.fn(async () => ({ error: null })),
       listOwnPins: vi.fn(async () => ({ pins, error: null })),
     }
     const designBackend: PinDesignBackend = {
@@ -216,7 +218,9 @@ describe('PinLayer', () => {
       .fn()
       .mockResolvedValueOnce({ pins: [spot('a', 'Alpha', 400, 300)], error: null })
       .mockResolvedValue({ pins: [spot('a', 'Alpha', 400, 300), spot('b', 'Beta', 200, 200)], error: null })
-    await setup({ backend: { createPin: vi.fn(), listOwnPins } })
+    await setup({
+      backend: { createPin: vi.fn(), listOwnPins, setPinVisibility: vi.fn(async () => ({ error: null })) },
+    })
     await waitFor(() => expect(pinGroups()).toBe(1))
     fireEvent.click(screen.getByText('reload-pins'))
     await waitFor(() => expect(pinGroups()).toBe(2))

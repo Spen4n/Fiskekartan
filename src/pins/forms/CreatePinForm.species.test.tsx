@@ -20,7 +20,11 @@ function setup(createPin: PinsBackend['createPin'], withSpecies = true) {
     signOut: vi.fn(),
     loadOwnUsername: vi.fn(async () => 'Ann_Angler'),
   }
-  const pins: PinsBackend = { createPin, listOwnPins: vi.fn(async () => ({ pins: [], error: null })) }
+  const pins: PinsBackend = {
+    createPin,
+    listOwnPins: vi.fn(async () => ({ pins: [], error: null })),
+    setPinVisibility: vi.fn(async () => ({ error: null })),
+  }
   render(
     <AuthProvider backend={auth}>
       <OwnPinsProvider backend={pins}>

@@ -367,6 +367,61 @@
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1795227745446
       }
+    ],
+    "30.1 Make delete_own_pin remove images everywhere (D-41)": [
+      {
+        "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795235793664
+      },
+      {
+        "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795236637944
+      }
+    ],
+    "30.2 Restrict private.can_read_image to readable original pins (D-42)": [
+      {
+        "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795235793885
+      },
+      {
+        "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795236638144
+      }
+    ],
+    "30.3 Clear uploader_id on image retirement where safe (D-43)": [
+      {
+        "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795235794210
+      },
+      {
+        "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795236638311
+      }
+    ],
+    "30.4 Strip user ids from storage_alerts.detail (D-44)": [
+      {
+        "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795235794761
+      },
+      {
+        "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795236638549
+      }
+    ],
+    "26.6 Build the image gallery": [
+      {
+        "executionId": "31a9af97-0387-4af7-91ec-56b273458b16",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1795236638945
+      }
     ]
   }
 }

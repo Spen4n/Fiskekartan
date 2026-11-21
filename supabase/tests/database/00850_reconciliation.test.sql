@@ -163,6 +163,10 @@ select tests.clear_auth();
 update public.images set created_at = now() - interval '2 hours 59 minutes' where image_id = :'u0';
 update public.images set created_at = now() - interval '3 hours 1 minute' where image_id = :'u1';
 update public.images set processing_token = gen_random_uuid(), processing_lease_until = now() + interval '1 minute' where image_id = :'u1';
+-- The local database may hold old pending test images of other tests (more than 3 hours old).
+-- Inside this rolled-back transaction they are made "young" so that only this test's images count.
+update public.images set created_at = now() where status = 'pending' and created_at < now() - interval '3 hours'
+  and image_id not in (:'u0', :'u1');
 select private.fail_abandoned_uploads() as n_ab \gset
 select is(:'n_ab'::int, 1, 'exactly one abandoned upload is failed');
 select is((select status from public.images where image_id = :'u0'), 'pending', 'a pending image of 2 h 59 min is kept');

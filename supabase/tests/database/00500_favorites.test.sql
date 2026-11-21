@@ -1,7 +1,7 @@
 -- Step D tests (tasks 11.1 to 11.5, 11.8): image rules, retirement, favourite
 -- copies, self-favourites, deletion outcomes and permissions.
 begin;
-select plan(54);
+select plan(58);
 
 select tests.create_user('creator@example.test', true, 'creator') as cr \gset
 select tests.create_user('fan@example.test', true, 'fan_one') as fan \gset
@@ -79,17 +79,20 @@ select tests.authenticate_as(:'cr');
 select lives_ok(format('select public.delete_own_pin(%L)', :'orig'), 'the creator deletes the original voluntarily');
 select tests.clear_auth();
 select is((select count(*)::int from public.pins where pin_id = :'copy'), 1, 'the copy survives voluntary deletion');
-select is((select array_agg(status order by image_id) from public.images where image_id in (:'img_a', :'img_b')), array['active', 'active'], 'shared images stay active for the copy');
-select is((select status from public.images where image_id = :'img_p'), 'failed', 'the pending image without slots became failed');
-select is((select count(*)::int from public.storage_deletion_queue where image_id = :'img_p' and job_type = 'image_purge' and reason = 'processing_failed'), 1, 'the failed image is queued for purge');
+-- D-41 (task 30.1) supersedes the old rule that shared images stay active for copies: deleting the
+-- original removes the images uploaded to it everywhere, including pending ones.
+select is((select array_agg(status order by image_id) from public.images where image_id in (:'img_a', :'img_b', :'img_p')), array['blocked', 'blocked', 'blocked'], 'D-41: the original''s images, pending one included, are blocked');
+select is((select count(*)::int from public.pin_images where pin_id = :'copy'), 0, 'D-41: the surviving copy keeps no image slots');
+select is((select count(*)::int from public.storage_deletion_queue where image_id in (:'img_a', :'img_b', :'img_p') and job_type = 'image_purge' and reason = 'uploader'), 3, 'D-41: every image of the original is queued for purge');
 select ok((select deleted_at is not null from public.pin_registry where pin_id = :'orig'), 'the original identity stays in pin_registry');
 
 -- Reference removal of the last reference, then copy deletion
 select tests.authenticate_as(:'fan');
 select lives_ok(format('select public.delete_own_pin(%L)', :'copy'), 'the copy owner removes the copy');
 select tests.clear_auth();
-select is((select array_agg(status) from public.images where image_id in (:'img_a', :'img_b')), array['unreferenced', 'unreferenced'], 'images become unreferenced after the last reference');
-select is((select count(*)::int from public.storage_deletion_queue where image_id in (:'img_a', :'img_b') and job_type = 'image_purge' and reason = 'unreferenced'), 2, 'unreferenced images are queued once each');
+-- D-41: nothing is left to dereference; the unreferenced path is covered by remove_image_from_pin (00900).
+select is((select array_agg(status) from public.images where image_id in (:'img_a', :'img_b')), array['blocked', 'blocked'], 'deleting the copy leaves the blocked images blocked');
+select is((select count(*)::int from public.storage_deletion_queue where image_id in (:'img_a', :'img_b') and job_type = 'image_purge'), 2, 'each blocked image keeps exactly one purge job');
 select is((select favorite_count from public.pin_registry where pin_id = :'orig'), 0, 'favorite_count drops when the copy is deleted');
 select is((select count(*)::int from public.pin_registry where pin_id in (:'orig', :'copy')), 2, 'pin_registry rows are never deleted');
 
@@ -105,10 +108,23 @@ select public.favorite_pin(:'second') as copy3 \gset
 select tests.clear_auth();
 select is((select count(*)::int from public.pin_activity_log where user_id = :'fan' and event_type = 'create_favorite'), 3, 're-creating a copy counts as a new event');
 select tests.authenticate_as(:'cr');
-select lives_ok(format('select public.delete_own_pin(%L, true)', :'second'), 'delete the pin and its photos everywhere');
+select lives_ok(format('select public.delete_own_pin(%L)', :'second'), 'delete the pin and its photos everywhere (D-41: no extra parameter)');
 select tests.clear_auth();
 select is((select row(status, blocked_reason)::text from public.images where image_id = :'img_c'), '(blocked,uploader)', 'own photo is blocked with reason uploader');
 select is_empty(format('select 1 from public.pin_images where image_id = %L', :'img_c'), 'no copy keeps the blocked photo');
+
+-- Deleting only a copy dereferences: the image stays for the original (D-41 applies to originals)
+select tests.authenticate_as(:'cr');
+select public.create_pin('Third', 57.3, 16.3, 'no', null, null, 'public') as third \gset
+select tests.clear_auth();
+select tests.add_active_image(:'third', :'cr', 0) as img_d \gset
+select tests.authenticate_as(:'fan2');
+select public.favorite_pin(:'third') as copy4 \gset
+select lives_ok(format('select public.delete_own_pin(%L)', :'copy4'), 'a copy owner deletes the copy');
+select tests.clear_auth();
+select is((select status from public.images where image_id = :'img_d'), 'active', 'deleting a copy leaves the original''s image active');
+select is((select count(*)::int from public.pin_images where image_id = :'img_d'), 1, 'only the original slot remains');
+select is((select count(*)::int from public.storage_deletion_queue where image_id = :'img_d'), 0, 'no purge job is created');
 
 select * from finish();
 rollback;

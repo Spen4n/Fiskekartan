@@ -119,6 +119,47 @@ export interface SpeciesBackend {
 export interface PinsBackend {
   /** Resolves with the new pin id, or an error (the call never rejects on database errors). */
   createPin(input: NewPinInput): Promise<{ pinId: string | null; error: BackendError | null }>
-  /** The caller's own pins, newest first. See `listOwnPins` in client.ts for how "own" is determined. */
+  /** The caller's own pins (private and public, normal and favourite copies), via `list_own_pins`. */
   listOwnPins(): Promise<{ pins: OwnPin[] | null; error: BackendError | null }>
+  /** `set_pin_visibility`: the only path for visibility changes. Never rejects on database errors. */
+  setPinVisibility(pinId: string, visibility: PinVisibility): Promise<{ error: BackendError | null }>
+}
+
+// ---------------------------------------------------------------------------
+// Pin images (upload pipeline, accounts-and-pins task 26.6 stage 1).
+// ---------------------------------------------------------------------------
+
+/** What `request-upload` returns: a reserved slot and a signed upload token for the raw file. */
+export interface UploadTicket {
+  imageId: string
+  sortOrder: number
+  path: string
+  token: string
+}
+
+/** One slot of a pin as the caller may see it: `reserved` is the owner's own upload in progress. */
+export interface PinImageSlot {
+  imageId: string
+  sortOrder: number
+  state: 'reserved' | 'active'
+}
+
+export interface PinImagesBackend {
+  /** Edge Function `request-upload`. `error.code` is the function's error code (for example `image_limit_reached`). */
+  requestUpload(
+    pinId: string,
+    contentType: string,
+    byteSize: number,
+  ): Promise<{ ticket: UploadTicket | null; error: BackendError | null }>
+  /** Uploads the (already downscaled) file to `uploads-raw` with the signed token. */
+  uploadRaw(ticket: UploadTicket, file: Blob): Promise<{ error: BackendError | null }>
+  /** Edge Function `process-upload`: the HTTP status and parsed body. Throws on network errors. */
+  processUpload(imageId: string): Promise<{ status: number; body: unknown }>
+  /** Slots of a pin ordered by `sort_order` (row-level security applies). */
+  listPinImages(pinId: string): Promise<{ slots: PinImageSlot[] | null; error: BackendError | null }>
+  /**
+   * Signed read URLs (valid 10 minutes) for active images, by image id, fetched with ONE
+   * `createSignedUrls` call. Images the caller cannot read are missing from the result.
+   */
+  getImageUrls(imageIds: string[]): Promise<{ urls: Record<string, string> | null; error: BackendError | null }>
 }

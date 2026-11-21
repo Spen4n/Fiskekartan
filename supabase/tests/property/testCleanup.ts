@@ -22,9 +22,15 @@ export async function findTestRows(userIds: string[], knownImages: string[] = []
   const pinRows = userIds.length
     ? await sql`select pin_id from public.pin_registry where owner_id = any(${userIds}::uuid[])`.catch(() => [])
     : []
+  // D-43 (task 30.3): retirement clears images.uploader_id, so retired images are found through the
+  // pin they were uploaded to as well.
+  const pinIds = pinRows.map((r) => r.pin_id as string)
+  const pinImgRows = pinIds.length
+    ? await sql`select image_id from public.images where uploaded_to_pin_id = any(${pinIds}::uuid[])`.catch(() => [])
+    : []
   return {
-    images: [...new Set([...knownImages, ...imgRows.map((r) => r.image_id as string)])],
-    pins: pinRows.map((r) => r.pin_id as string),
+    images: [...new Set([...knownImages, ...imgRows.map((r) => r.image_id as string), ...pinImgRows.map((r) => r.image_id as string)])],
+    pins: pinIds,
   }
 }
 

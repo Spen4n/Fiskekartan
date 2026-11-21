@@ -88,8 +88,8 @@ Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.
 
 - Manual testing on PC: approved by the owner (right-click menu, + button, creating spots, cancel, drag guard, My Fishing Spots list, map navigation, persistence after reload, sign-out).
 - Manual mobile testing: placement and the list were covered during the H3 mobile test on the Samsung Galaxy S22, where the owner approved the mobile UI in general.
-- Before own public pins are introduced, a server-side `list_own_pins` function is needed. The list currently queries `pins` with `visibility = 'private'` because `owner_id` is not granted to clients, so own public pins would not appear.
-- Later improvements: pagination of My Fishing Spots (there is no explicit limit; the API row cap applies) and a review of the error message texts (restricted area, session expired, invalid input).
+- Resolved (task 26.6, stage 1): the list now calls the `list_own_pins` RPC (migration `20261121094000_list_own_pins.sql`), so own public pins stay in My Fishing Spots and on the map. The client reads it in pages of 500 (keyset on `pin_id`) and sorts newest first.
+- Later improvements: a review of the error message texts (restricted area, session expired, invalid input).
 
 ## Try Pin Creator (v1)
 Prerequisite: the steps in "Try sign-in in the web app" (local stack running, `.env` set, `npm run dev`).

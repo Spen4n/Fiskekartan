@@ -265,13 +265,16 @@ describe('step D database properties', () => {
           const fan = await createUser(tx, `p22f${i}@example.test`)
           holders.push([fan, await favorite(tx, fan, orig)])
         }
-        for (const [i, [owner, pinId]] of holders.entries()) {
+        // D-41 (task 30.1): deleting the ORIGINAL retires its images everywhere, so the copies are
+        // deleted first (reference removal keeps the image active) and the original goes last.
+        const ordered = [...holders.slice(1), holders[0]]
+        for (const [i, [owner, pinId]] of ordered.entries()) {
           await asUser(tx, owner)
           await tx`select public.delete_own_pin(${pinId})`
           await clearAuth(tx)
           const [{ status }] = await tx`select status from public.images where image_id = ${img}`
-          const last = i === holders.length - 1
-          expect(status).toBe(last ? (pending ? 'failed' : 'unreferenced') : 'active')
+          const last = i === ordered.length - 1
+          expect(status).toBe(last ? 'blocked' : 'active')
         }
       })
     }), { numRuns: RUNS })

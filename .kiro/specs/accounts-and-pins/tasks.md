@@ -525,8 +525,13 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - `src/pins/species/` using `search_species`, maximum 15 chips
     - Seam (Fish Compendium foundation): `src/species/` holds the reusable `FishCard` (+ `FishIllustration` image slot), `SpeciesDetail` and `useSpeciesNavigation`, and the `FishCompendium` panel. A pin's species are referenced by `species_id` only. The big pin popup is not built yet; it will reuse `FishCard`, and `SpeciesDetail` with `useSpeciesNavigation` to switch its content to a species detail with a back button.
     - _Requirements: 12.3, 12.5_
-  - [ ] 26.6 Build the image gallery
+  - [-] 26.6 Build the image gallery
     - `src/pins/gallery/`: client-side decode, orientation and downscale to at most 2048 px before upload (the full-size original is never uploaded), including HEIC decoded in the browser (natively in Safari, otherwise a lazily loaded WASM decoder); slots 0 to 6, local preview of pending uploads, "processing" slots for the owner, failed state, remove reference, "Delete image everywhere" confirmation, batch signed read URLs with 10-minute validity, delete-pin choice about shared photos
+    - Stage 1 done (owner approved): photos in the create form with client-side downscaling, sequential upload with per-photo status and retry, visibility choice and Make public/private in the info card, own pins via list_own_pins, thumbnail row with one batch of signed URLs. Still open in 26.6: remove reference, Delete image everywhere confirmation, delete-pin UI, adding photos to an existing pin, slot reorder, HEIC WASM decoder (needs owner approval, PV-1).
+    - Open follow-up: automatically re-sign signed image URLs during longer viewing (e.g. on image load error or shortly before expiry); re-signing re-checks access.
+    - Open follow-up: assess a shorter signed URL validity and Cache-Control max-age (requires changing Requirement 21.6 first; a lower max-age applies only to new uploads).
+    - Open security limitation (D-42, not finally solved): signed URLs already issued, and cached copies, stay usable for up to 10 minutes after the original pin is made private; new unauthorised requests are blocked immediately (Requirement 21.7).
+    - Open follow-up (D-47): the historical local test debris (active images without files) makes the daily reconcile-storage job raise recurring missing-file storage alerts; no cleanup now.
     - _Requirements: 9.10, 17.12, 17.14, 17.15, 17.16, 17.17, 19.5, 21.6_
   - [ ] 26.7 Build the favourites UI
     - `src/pins/favorites/`: favourite and unfavourite, confirmation before removing a copy, "My favourites" list of copies and self-favourites, report action for pins and images
@@ -574,16 +579,16 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
 - [ ] 30. Deletion and retention alignment (D-41 to D-47)
   - Added after the approval of D-41 to D-47. Existing task numbers and checkbox states are unchanged. See design.md, section Deletion and Retention Decisions (D-41 to D-47), for the current implementation deviations. Each sub-task changes code or migrations only after the owner starts it.
   - Priority high, with the coming image-handling work
-  - [ ] 30.1 Make delete_own_pin remove images everywhere (D-41)
+  - [x] 30.1 Make delete_own_pin remove images everywhere (D-41)
     - Drop the p_delete_images_everywhere parameter and its keep-images semantics; deleting an original pin retires its images through Total_Removal, deletes the files and leaves Favorite_Copies with text, position and species only; update the Web_Client confirmation text (no extra photo choice) and the tests that assume the old behaviour
     - _Requirements: 9.14, 16.9, 19.14, 14.15_
-  - [ ] 30.2 Restrict private.can_read_image to readable original pins (D-42)
+  - [x] 30.2 Restrict private.can_read_image to readable original pins (D-42)
     - Require that the image's original pin is readable by the caller, so owners of Favorite_Copies lose access when the original is private or deleted and regain it when the original is public again; keep the Storage policy on the same function; add pgTAP tests for the owner, a copy owner, a Guest and the public-private-public cycle
     - _Requirements: 14.15, 16.10, 21.9, 21.2_
-  - [ ] 30.3 Clear uploader_id on image retirement where safe (D-43)
+  - [x] 30.3 Clear uploader_id on image retirement where safe (D-43)
     - In private.retire_image, clear images.uploader_id once deletion no longer needs it (keep it while the administrator notification of Requirement 30 needs it); add tests
     - _Requirements: 19.15_
-  - [ ] 30.4 Strip user ids from storage_alerts.detail (D-44)
+  - [x] 30.4 Strip user ids from storage_alerts.detail (D-44)
     - Remove {uploader_id} and other personal data from alert and log texts raised by the storage functions; keep {image_id}; add a test that scans produced alert details
     - _Requirements: 20.13, 20.21_
   - Priority medium, with account deletion and moderation (step F)

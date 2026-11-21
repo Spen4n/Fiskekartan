@@ -160,6 +160,33 @@ describe('Storage API: reads of pin-images (Requirements 21.1, 21.2, 21.3)', () 
     expect((await read(other, 'pin-images', copyImg.path)).status).toBe(200)
     for (const who of [owner, guest]) expect((await read(who, 'pin-images', copyImg.path)).ok).toBe(false)
   })
+  // D-42 (task 30.2, Requirements 14.15, 16.10, 21.9): an inherited image is readable only while its
+  // original pin is readable. The copy owner holds a slot of the original's image (as favorite_pin copies it).
+  it('copy owner reads an inherited image while the original is public, not while it is private, and again when public', async () => {
+    await sql`insert into public.pin_images (pin_id, image_id, sort_order, slot_state)
+              values (${copyPin}, ${publicImg.id}, (select coalesce(max(sort_order) + 1, 0) from public.pin_images where pin_id = ${copyPin}), 'active')`
+    const sign = (who: Actor, path: string) => call(`/storage/v1/object/sign/pin-images/${path}`, { method: 'POST', token: who.token, json: { expiresIn: 600 } })
+    const setVisibility = async (v: 'private' | 'public') => {
+      const r = await call('/rest/v1/rpc/set_pin_visibility', { method: 'POST', token: owner.token, json: { p_pin_id: publicPin, p_visibility: v } })
+      expect(r.status, r.body.toString('utf8')).toBe(204)
+    }
+    expect((await read(other, 'pin-images', publicImg.path)).status, 'public: copy owner reads').toBe(200)
+    const issued = jsonOf(await sign(other, publicImg.path)).signedURL as string // issued while access exists
+    try {
+      await setVisibility('private')
+      expect((await read(owner, 'pin-images', publicImg.path)).status, 'private: the owner still reads').toBe(200)
+      expect((await read(other, 'pin-images', publicImg.path)).ok, 'private: copy owner download refused').toBe(false)
+      expect((await sign(other, publicImg.path)).ok, 'private: copy owner cannot create a signed URL').toBe(false)
+      expect((await read(guest, 'pin-images', publicImg.path)).ok, 'private: Guest refused').toBe(false)
+      // Known limitation (Requirement 21.7): a signed URL that was issued earlier stays valid until it expires (10 minutes).
+      expect((await fetch(`${API}/storage/v1${issued}`)).status, 'an already issued signed URL keeps working until expiry').toBe(200)
+    } finally {
+      await setVisibility('public')
+    }
+    expect((await read(other, 'pin-images', publicImg.path)).status, 'public again: access returns').toBe(200)
+    expect((await sign(other, publicImg.path)).status).toBe(200)
+    expect((await read(guest, 'pin-images', publicImg.path)).status).toBe(200)
+  })
   it('pending and blocked image objects are unreadable for everyone, owner included', async () => {
     for (const path of [pendingPath, blockedPath]) {
       expect((await read(SERVICE_ACTOR(), 'pin-images', path)).status, 'object exists').toBe(200)

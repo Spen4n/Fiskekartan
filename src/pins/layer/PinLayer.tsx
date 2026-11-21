@@ -8,6 +8,9 @@ import FishCard from '../../species/FishCard'
 import FishCompendium from '../../species/FishCompendium'
 import { useSpeciesBackend } from '../../species/SpeciesContext'
 import type { Species } from '../../supabase/backend'
+import PhotoViewer from '../gallery/PhotoViewer'
+import PinPhotoRow from '../gallery/PinPhotoRow'
+import PinVisibilityControl from '../gallery/PinVisibilityControl'
 import { useOwnPins } from '../OwnPinsContext'
 import { usePlacementState } from '../placement/PlacementStateContext'
 import type { PinHit, PinRenderer, RenderPin } from '../renderer/PinRenderer'
@@ -42,6 +45,9 @@ export default function PinLayer() {
   // Species opened from the card; the Fish Compendium shows their detail.
   const [compendiumSpeciesId, setCompendiumSpeciesId] = useState<number | null>(null)
   const closeCompendium = useCallback(() => setCompendiumSpeciesId(null), [])
+  // Photo opened larger from the card's thumbnail row.
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null)
+  const closeViewer = useCallback(() => setViewerUrl(null), [])
   const placingRef = useRef(placing)
   const failureLogged = useRef(false)
   const active = Boolean(renderer) && flat && mapView
@@ -115,6 +121,7 @@ export default function PinLayer() {
 
   // The card only exists while pins are shown and no placement is going on.
   if (selected && (!active || placing)) setSelected(null)
+  if (!selected && viewerUrl !== null) setViewerUrl(null)
 
   // Click or tap on a pin opens the card; a click elsewhere closes it. Placement mode owns clicks.
   useEffect(() => {
@@ -162,7 +169,7 @@ export default function PinLayer() {
 
   // Escape closes the card (an open Fish Compendium takes the Escape first).
   const cardOpen = selected !== null
-  const compendiumOpen = compendiumSpeciesId !== null
+  const compendiumOpen = compendiumSpeciesId !== null || viewerUrl !== null
   useEffect(() => {
     if (!cardOpen || compendiumOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -206,6 +213,7 @@ export default function PinLayer() {
       <div className="pin-info" role="dialog" aria-label="Fishing spot" style={style}>
         <h2 className="pin-info__title">{pin.name}</h2>
         <p className="pin-info__row">Fishing permit: {PERMIT_TEXT[pin.permitRequired]}</p>
+        <PinPhotoRow key={`photos-${pin.id}`} pinId={pin.id} onOpen={setViewerUrl} />
         {shownSpecies.length > 0 && (
           <ul className="pin-info__species" aria-label="Fish species">
             {shownSpecies.map((s) => (
@@ -215,10 +223,12 @@ export default function PinLayer() {
             ))}
           </ul>
         )}
+        <PinVisibilityControl key={`visibility-${pin.id}`} pin={pin} />
         <button type="button" className="pin-panel__button" onClick={() => setSelected(null)}>
           Close
         </button>
       </div>
+      {viewerUrl !== null && <PhotoViewer url={viewerUrl} onClose={closeViewer} />}
       {compendium}
     </>
   )

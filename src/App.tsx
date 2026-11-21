@@ -7,6 +7,7 @@ import { FullscreenButton, FullscreenProvider } from './fullscreen'
 import { initialGlobeZoom } from './map/initialGlobeZoom'
 import OwnDesignProvider from './pin-creator/OwnDesignProvider'
 import OwnPinsProvider from './pins/OwnPinsProvider'
+import PinImagesProvider from './pins/gallery/PinImagesProvider'
 import PinLayer from './pins/layer/PinLayer'
 import PlacementStateProvider from './pins/placement/PlacementStateProvider'
 import PinTools from './pins/PinTools'
@@ -28,6 +29,7 @@ function App() {
       <OwnDesignProvider>
       <OwnPinsProvider>
         <SpeciesProvider>
+        <PinImagesProvider>
         <PlacementStateProvider>
           {/* reducedMotion is wired to the real preference in task 11.1 */}
           <BackgroundScene reducedMotion={false} hidden={mapView} />
@@ -46,6 +48,7 @@ function App() {
           {/* The one global fullscreen control. Last in the DOM, above every modal. */}
           <FullscreenButton />
         </PlacementStateProvider>
+        </PinImagesProvider>
         </SpeciesProvider>
       </OwnPinsProvider>
       </OwnDesignProvider>
