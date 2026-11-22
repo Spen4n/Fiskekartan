@@ -6,7 +6,7 @@ body,
 }
 
 body {
-  background: #050d1a;
-  color: #e8dfc8;
-  font-family: system-ui, sans-serif;
+  background: var(--fk-page);
+  color: var(--fk-page-text);
+  font-family: var(--fk-font-ui);
 }

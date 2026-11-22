@@ -27,7 +27,8 @@ Portrait phones: full-screen sheet, pin on top. Landscape phones: two columns.
 
 | File | What it controls |
 |---|---|
-| `profile.css` | All colours, sizes, spacing, card map height, list height, panel size, breakpoints, reduced motion. Tokens `--pf-*` at the top of `.pf-backdrop` |
+| `../styles/theme.css` | Shared colours, fonts, frames and shadows. `--fk-art-profile` paints the panel. `--fk-art-pin-stage` paints the pin surface. |
+| `profile.css` | Module colours, sizes, spacing, card map height, list height, panel size, breakpoints, reduced motion. Tokens `--pf-*` at the top of `.pf-backdrop` |
 | `ProfileView.tsx` | Page layout and section order |
 | `ProfileParts.tsx` | `ProfileHeader`, `ProfileSection`, `ProfilePlaceholder`, `ProfilePinCard`, `EmptyCardSlot`, `ProfilePinList` (filter, load more) |
 

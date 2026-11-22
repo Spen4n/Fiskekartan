@@ -26,16 +26,17 @@
   display: grid;
   justify-items: center;
   gap: 3px;
-  color: #ffe2a2;
-  font: 500 clamp(29px, 3.3vw, 55px) / 1.1 Georgia, serif;
+  color: var(--fk-text-strong);
+  font: 500 clamp(29px, 3.3vw, 55px) / 1.1 var(--fk-font-display);
   letter-spacing: -.04em;
-  text-shadow: 0 2px 6px #00130e, 0 2px 18px #00130e;
+  text-shadow: var(--fk-brand-text-shadow);
 }
 
-.sidebar__brand img {
+.sidebar__emblem {
   width: clamp(44px, 7vh, 76px);
-  height: auto;
-  filter: drop-shadow(0 3px 6px #00130e);
+  aspect-ratio: 48 / 46;
+  background: var(--fk-emblem) center / contain no-repeat;
+  filter: var(--fk-emblem-filter);
 }
 
 .sidebar__brand .sidebar__brand-wave {
@@ -56,7 +57,7 @@
 
 @media (max-height: 480px) {
   .sidebar { gap: 8px; padding-block: 6px; }
-  .sidebar__brand img, .sidebar__brand .sidebar__brand-wave { display: none; }
+  .sidebar__emblem, .sidebar__brand .sidebar__brand-wave { display: none; }
   .sidebar__nav { gap: 6px; }
 }
 

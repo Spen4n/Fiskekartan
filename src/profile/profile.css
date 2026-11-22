@@ -1,25 +1,25 @@
-/* Profile view (M3). All visual decisions are here; change tokens first, rules second.
+/* Profile view (M3). Visual defaults come from styles/theme.css.
    Class names are listed in README.md. */
 .pf-backdrop {
-  /* Design tokens */
-  --pf-bg-top: #123c33;
-  --pf-bg-bottom: #061e19;
-  --pf-backdrop: #021711b3;
-  --pf-text: #dfc38a;
-  --pf-text-strong: #ffe2a2;
-  --pf-text-muted: #b79f6c;
-  --pf-accent: #a48954;
-  --pf-accent-bright: #ffe4a1;
-  --pf-danger: #ffb4a0;
-  --pf-box-bg: #0a2a22;
-  --pf-card-bg: #0d332a;
-  --pf-map-bg: #06231c; /* reserved mini-map area (D-50) */
-  --pf-placeholder-border: #7d6a40;
-  --pf-radius: 14px;
-  --pf-radius-small: 8px;
+  /* Module aliases and local layout defaults. */
+  --pf-bg-top: var(--fk-panel-top);
+  --pf-bg-bottom: var(--fk-panel-bottom);
+  --pf-backdrop: var(--fk-scrim);
+  --pf-text: var(--fk-text);
+  --pf-text-strong: var(--fk-text-strong);
+  --pf-text-muted: var(--fk-text-muted);
+  --pf-accent: var(--fk-accent);
+  --pf-accent-bright: var(--fk-focus);
+  --pf-danger: var(--fk-danger);
+  --pf-box-bg: var(--fk-inset);
+  --pf-card-bg: var(--fk-card);
+  --pf-map-bg: var(--fk-map-placeholder); /* reserved mini-map area (D-50) */
+  --pf-placeholder-border: var(--fk-accent-muted);
+  --pf-radius: var(--fk-panel-radius);
+  --pf-radius-small: var(--fk-control-radius);
   --pf-space: 16px;
   --pf-space-small: 8px;
-  --pf-font: Georgia, serif;
+  --pf-font: var(--fk-font-display);
   --pf-font-size: 16px;
   --pf-font-size-title: 28px;
   --pf-font-size-small: 14px;
@@ -57,10 +57,12 @@
   display: grid;
   gap: var(--pf-space);
   padding: var(--pf-space);
-  background: linear-gradient(160deg, var(--pf-bg-top), var(--pf-bg-bottom));
+  background: var(--fk-art-profile) center / cover no-repeat,
+    linear-gradient(160deg, var(--pf-bg-top), var(--pf-bg-bottom));
   border: 1px solid var(--pf-accent);
   border-radius: var(--pf-radius);
-  box-shadow: inset 0 0 0 3px #071e1980, 0 8px 32px #021711e6;
+  border-image: var(--fk-panel-frame);
+  box-shadow: var(--fk-panel-shadow);
 }
 .pf:focus { outline: none; }
 .pf button:focus-visible { outline: 3px solid var(--pf-accent-bright); outline-offset: 2px; }
@@ -73,7 +75,7 @@
 .pf-favs__label { color: var(--pf-text-muted); font-size: var(--pf-font-size-small); }
 
 .pf-button {
-  min-height: var(--pf-target); padding: 0 var(--pf-space); background: #04140f; color: var(--pf-text-strong);
+  min-height: var(--pf-target); padding: 0 var(--pf-space); background: var(--fk-field); color: var(--pf-text-strong);
   border: 1px solid var(--pf-accent); border-radius: var(--pf-radius-small); font: inherit; cursor: pointer;
 }
 .pf-button:hover:not(:disabled) { border-color: var(--pf-accent-bright); }
@@ -88,7 +90,8 @@
   --pf-pin-height: clamp(220px, 42vh, 340px);
   position: sticky; top: 0; align-self: start; height: var(--pf-pin-height); min-width: 0; display: grid; box-sizing: border-box;
   padding: var(--pf-space-small);
-  border: 1px solid var(--pf-placeholder-border); border-radius: var(--pf-radius-small); background: var(--pf-box-bg);
+  border: 1px solid var(--pf-placeholder-border); border-radius: var(--pf-radius-small);
+  background: var(--pf-box-bg) var(--fk-art-pin-stage) center / cover no-repeat;
 }
 .pf__pin canvas { position: absolute; inset: var(--pf-space-small); width: calc(100% - 2 * var(--pf-space-small)); height: calc(100% - 2 * var(--pf-space-small)); display: block; touch-action: none; }
 .pf__main { min-width: 0; display: grid; gap: var(--pf-space); align-content: start; }

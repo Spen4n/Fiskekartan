@@ -8,6 +8,7 @@
   left: 8px;
   right: 8px;
   width: auto;
+  background: var(--fk-ornament-wave) left center / auto 100% repeat-x;
 }
 
 .ornament--wave-top {
@@ -21,6 +22,7 @@
 .ornament--corner {
   width: 22px;
   height: 22px;
+  background: var(--fk-ornament-corner) center / contain no-repeat;
 }
 
 .ornament--top-left {

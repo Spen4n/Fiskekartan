@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react'
 import type { CSSProperties } from 'react'
-import lakeBackdrop from '../assets/lake-backdrop.webp'
 import FishSilhouettes from './background/FishSilhouettes'
 import { createParticles, drawParticles, particleCountForWidth } from './background/particles'
 import type { Particle } from './background/particles'
@@ -26,8 +25,8 @@ const rootStyle: CSSProperties = {
   zIndex: 0,
   pointerEvents: 'none',
   overflow: 'hidden',
-  backgroundColor: '#082b28',
-  backgroundImage: `linear-gradient(90deg, #02191755, transparent 42%, transparent 74%, #02191755), url("${lakeBackdrop}")`,
+  backgroundColor: 'var(--fk-menu-water)',
+  backgroundImage: 'var(--fk-menu-vignette), var(--fk-art-menu)',
   backgroundSize: 'cover',
   backgroundPosition: 'center',
 }

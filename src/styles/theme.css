@@ -1,0 +1,77 @@
+/*
+ * Undervatten is the default UI theme. A future theme can override these
+ * properties in :root[data-ui-theme="..."]; select it on <html> in index.html.
+ * Module styles own layout and may override an inherited value on their root.
+ * Map cartography and pin model colours have separate owners.
+ */
+:root {
+  --fk-font-ui: system-ui, sans-serif;
+  --fk-font-display: Georgia, serif;
+  --fk-page: #050d1a;
+  --fk-page-text: #e8dfc8;
+  --fk-text: #dfc38a;
+  --fk-text-strong: #ffe2a2;
+  --fk-text-muted: #b79f6c;
+  --fk-accent: #a48954;
+  --fk-accent-muted: #7d6a40;
+  --fk-focus: #ffe4a1;
+  --fk-danger: #ffb4a0;
+
+  --fk-panel-top: #123c33;
+  --fk-panel-bottom: #061e19;
+  --fk-inset: #0a2a22;
+  --fk-card: #0d332a;
+  --fk-field: #04140f;
+  --fk-map-placeholder: #06231c;
+  --fk-private-notes: #2a2410;
+  --fk-scrim: #021711b3;
+  --fk-inner-scrim: #021711e6;
+  --fk-panel-radius: 14px;
+  --fk-control-radius: 8px;
+  --fk-panel-shadow: inset 0 0 0 3px #071e1980, 0 8px 32px #021711e6;
+
+  --fk-control-text: #ead5a5;
+  --fk-control-fill: linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5);
+  --fk-selected-fill: radial-gradient(ellipse at top, #3f6847, transparent 70%), #123b2c;
+  --fk-selected-border: #f0ce85;
+  --fk-selected-text: #fff0bd;
+  --fk-hover-border: #ffe5aa;
+  --fk-hover-text: #fff;
+
+  --fk-menu-water: #082b28;
+  --fk-menu-vignette: linear-gradient(90deg, #02191755, transparent 42%, transparent 74%, #02191755);
+  --fk-menu-card-fill: linear-gradient(160deg, #123c33e8, #061e19eb);
+  --fk-menu-card-shadow: inset 0 0 0 3px #071e1980, 0 3px 12px #02171180;
+  --fk-menu-button-shadow: inset 0 0 0 3px #071e19, inset 0 0 0 4px #9d85464a, 0 3px 9px #00130f70;
+  --fk-menu-selected-shadow: inset 0 0 0 3px #173827, inset 0 0 0 4px #dcb96988, 0 0 14px #c6ac563b;
+  --fk-menu-button-radius: 11px 4px;
+  --fk-menu-card-radius: 14px 5px;
+  --fk-menu-text-shadow: 0 2px 4px #00120e;
+  --fk-brand-text-shadow: 0 2px 6px #00130e, 0 2px 18px #00130e;
+  --fk-emblem-filter: drop-shadow(0 3px 6px #00130e);
+  --fk-drawer-button-shadow: inset 0 0 0 3px #071e19, 0 3px 9px #00130f70;
+  --fk-drawer-shadow: 4px 0 18px #021711cc;
+  --fk-drawer-fill: linear-gradient(160deg, #0f342cf5, #04161ff7);
+  --fk-shortcut-label-shadow: 0 1px 4px #00100c;
+  --fk-shortcut-fill: #082c26ed;
+  --fk-shortcut-text: #f1e5cc;
+  --fk-shortcut-label: #f2dfb6;
+  --fk-shortcut-border: #82774f;
+  --fk-bronze: #b08a4a;
+
+  /* Six independent image layers: url(...), a CSS gradient, or none.
+     The panel and preview surfaces keep their original treatment underneath. */
+  --fk-art-menu: url("../assets/lake-backdrop.webp");
+  --fk-art-profile: none;
+  --fk-art-options: none; /* Reserved for the future Options panel. */
+  --fk-art-compendium: none;
+  --fk-art-popup: none;
+  --fk-art-pin-stage: none;
+
+  /* The wave tile, corner piece and emblem are replaceable as whole images.
+     The panel frame accepts the CSS border-image shorthand for a nine-slice asset. */
+  --fk-ornament-wave: url("../assets/themes/undervatten/wave.svg");
+  --fk-ornament-corner: url("../assets/themes/undervatten/corner.svg");
+  --fk-emblem: url("/favicon.svg");
+  --fk-panel-frame: none;
+}

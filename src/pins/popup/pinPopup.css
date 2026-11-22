@@ -1,26 +1,26 @@
-/* Pin popup (D-48). All visual decisions are here; change tokens first, rules second.
+/* Pin popup (D-48). Visual defaults come from styles/theme.css.
    Layout hooks (class names) are listed in README.md. */
 .pin-popup__backdrop {
-  /* Design tokens */
-  --pp-bg-top: #123c33;
-  --pp-bg-bottom: #061e19;
-  --pp-backdrop: #021711b3;
-  --pp-text: #dfc38a;
-  --pp-text-strong: #ffe2a2;
-  --pp-text-muted: #b79f6c;
-  --pp-accent: #a48954;
-  --pp-accent-bright: #ffe4a1;
-  --pp-danger: #ffb4a0;
-  --pp-field-bg: #04140f;
-  --pp-box-bg: #0a2a22; /* Description box */
-  --pp-box-notes-bg: #2a2410; /* Private notes box: visibly different from the description box */
-  --pp-box-border: #7d6a40;
-  --pp-divider: #7d6a40;
-  --pp-radius: 14px;
-  --pp-radius-small: 8px;
+  /* Module aliases and local layout defaults. */
+  --pp-bg-top: var(--fk-panel-top);
+  --pp-bg-bottom: var(--fk-panel-bottom);
+  --pp-backdrop: var(--fk-scrim);
+  --pp-text: var(--fk-text);
+  --pp-text-strong: var(--fk-text-strong);
+  --pp-text-muted: var(--fk-text-muted);
+  --pp-accent: var(--fk-accent);
+  --pp-accent-bright: var(--fk-focus);
+  --pp-danger: var(--fk-danger);
+  --pp-field-bg: var(--fk-field);
+  --pp-box-bg: var(--fk-inset); /* Description box */
+  --pp-box-notes-bg: var(--fk-private-notes); /* Private notes box: visibly different from the description box */
+  --pp-box-border: var(--fk-accent-muted);
+  --pp-divider: var(--fk-accent-muted);
+  --pp-radius: var(--fk-panel-radius);
+  --pp-radius-small: var(--fk-control-radius);
   --pp-space: 16px;
   --pp-space-small: 8px;
-  --pp-font: Georgia, serif;
+  --pp-font: var(--fk-font-display);
   --pp-font-size: 16px;
   --pp-font-size-title: 28px;
   --pp-font-size-small: 14px;
@@ -65,10 +65,12 @@
   align-items: start;
   gap: var(--pp-space);
   padding: var(--pp-space);
-  background: linear-gradient(160deg, var(--pp-bg-top), var(--pp-bg-bottom));
+  background: var(--fk-art-popup) center / cover no-repeat,
+    linear-gradient(160deg, var(--pp-bg-top), var(--pp-bg-bottom));
   border: 1px solid var(--pp-accent);
   border-radius: var(--pp-radius);
-  box-shadow: inset 0 0 0 3px #071e1980, 0 8px 32px #021711e6;
+  border-image: var(--fk-panel-frame);
+  box-shadow: var(--fk-panel-shadow);
 }
 .pin-popup:focus { outline: none; }
 .pin-popup button:focus-visible { outline: 3px solid var(--pp-accent-bright); outline-offset: 2px; }
@@ -78,7 +80,7 @@
   grid-area: pin; align-self: stretch; min-width: 0; display: grid; grid-template-rows: auto 1fr; gap: var(--pp-space-small);
   padding: var(--pp-space-small); border: 1px solid var(--pp-box-border); border-radius: var(--pp-radius-small); background: var(--pp-box-bg);
 }
-.pin-popup__pin { min-height: 160px; display: grid; }
+.pin-popup__pin { min-height: 160px; display: grid; background: var(--fk-art-pin-stage) center / cover no-repeat; }
 .pin-popup__canvas { width: 100%; height: 100%; min-height: 160px; display: block; touch-action: none; }
 .pin-popup__pin-fallback { margin: auto; color: var(--pp-text-muted); }
 
@@ -161,18 +163,18 @@
 
 .pin-popup__button, .pin-popup__icon-button {
   min-height: var(--pp-target); min-width: var(--pp-target); box-sizing: border-box; cursor: pointer;
-  color: var(--pp-text-strong); background: #0a2a22; border: 1px solid var(--pp-accent);
+  color: var(--pp-text-strong); background: var(--pp-box-bg); border: 1px solid var(--pp-accent);
   font: 400 var(--pp-font-size) / 1.2 var(--pp-font);
 }
 .pin-popup__button { padding: 6px 14px; border-radius: var(--pp-radius-small); }
-.pin-popup__button:hover:not([disabled]), .pin-popup__icon-button:hover { border-color: var(--pp-accent-bright); color: #fff; }
+.pin-popup__button:hover:not([disabled]), .pin-popup__icon-button:hover { border-color: var(--pp-accent-bright); color: var(--fk-hover-text); }
 .pin-popup__button[disabled] { opacity: 0.6; cursor: default; }
 .pin-popup__button--danger { border-color: var(--pp-danger); color: var(--pp-danger); }
 .pin-popup__icon-button { display: inline-grid; place-items: center; padding: 0; border-radius: 50%; font-size: 26px; line-height: 1; }
 
 .pin-popup__overlay {
   position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; gap: var(--pp-space);
-  padding: var(--pp-space); background: #021711e6; overflow: auto;
+  padding: var(--pp-space); background: var(--fk-inner-scrim); overflow: auto;
 }
 .pin-popup__confirm { max-width: min(92vw, 420px); padding: var(--pp-space); background: var(--pp-bg-bottom); border: 1px solid var(--pp-accent); border-radius: var(--pp-radius); }
 .pin-popup__confirm-title { margin: 0 0 var(--pp-space-small); color: var(--pp-text-strong); font-size: 20px; font-weight: 500; }

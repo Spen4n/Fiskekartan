@@ -32,26 +32,22 @@ Read section 1 and 2, then only the area you work on (3 Profile, 4 Compendium, 5
 
   The pin overlay (pins on the map) is z 1 per the owner's ladder. No numeric `z-index` for it was found in CSS; it lives inside the map container's stacking context (not verified further). Internal z 1 values exist inside PinCreator and the popup overlay; they are local. Keep new panels below 10.
 
-## 2. Shared visual structure: no central token set
+## 2. Shared UI theme
 
-There is **no global design-token file**. `src/index.css` only sets `body` background `#050d1a`, text `#e8dfc8` and `font-family: system-ui`. Each module repeats the same palette as literals or as its own tokens.
+`src/main.tsx` imports `src/styles/theme.css` once. Its `:root` properties supply the Undervatten defaults. To add a future theme, override properties in a `:root[data-ui-theme="…"]` rule and select that name on `<html>` in `index.html`. A local adjustment can be scoped to a module. For example, the profile's existing `--pf-accent` inherits `--fk-accent` and can be overridden on `.pf-backdrop`. Layout, interaction states and breakpoints stay with their modules.
 
-| Module | Where | Form |
-|---|---|---|
-| Pin popup | `src/pins/popup/pinPopup.css` | `--pp-*` custom properties on `.pin-popup__backdrop` |
-| Profile | `src/profile/profile.css` | `--pf-*` custom properties on `.pf-backdrop` (same values as `--pp-*`) |
-| Fish Compendium, FishCard, species picker, detail | `src/species/species.css` | hard-coded hex values |
-| Pin Creator | `src/pin-creator/PinCreator.css` | hard-coded |
-| Sidebar, main menu, mobile menu, continent shortcut, placeholders | `src/components/Sidebar.css`, `MainMenuItems.css`, `MobileMenu.css`, `ContinentShortcut.css`, `MenuPlaceholders.css` | hard-coded |
-| Bronze ornaments | `src/components/ornaments/ornaments.css` | hard-coded |
-| Auth panel | `src/auth/AuthPanel.css` | hard-coded |
-| Pins, "+" button, info card, menus | `src/pins/pins.css` | hard-coded |
-| Fullscreen button | `src/fullscreen/FullscreenButton.css` | hard-coded |
-| Underwater background | `src/components/background/FishSilhouettes.css`, `particles.ts` | hard-coded / canvas |
+| Independent image property | Surface |
+|---|---|
+| `--fk-art-menu` | Main menu behind the globe, under the vignette and animated scene |
+| `--fk-art-profile` | My Profile panel |
+| `--fk-art-options` | Reserved until the Options panel exists |
+| `--fk-art-compendium` | Fish Compendium panel |
+| `--fk-art-popup` | Fishing spot popup panel |
+| `--fk-art-pin-stage` | Behind the transparent pin canvas in the profile, popup and Pin Creator |
 
-Recurring literals: panel gradient `linear-gradient(160deg, #123c33f2, #061e19f5)`; border `1px solid #a48954`; radius `14px 5px` (panels) and `8px 3px` (buttons); text `#dfc38a`, strong `#ffe2a2`, muted `#b79f6c`, accent `#a48954`, bright `#ffe4a1`, danger `#ffb4a0`; font `Georgia, serif` 16 px; button gradient `linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5)`.
+Each property accepts a CSS image such as `url(...)`, a gradient, or `none`. Each panel keeps its underlying surface when its art is empty. The dimming overlay has its own colour, `--fk-scrim`. To customise the wave, corner piece or menu emblem, change the image in `--fk-ornament-wave`, `--fk-ornament-corner` or `--fk-emblem`. The optional `--fk-panel-frame` accepts a CSS `border-image` shorthand on the profile and popup, including the slice and painted width if needed.
 
-**Consequence:** a global recolour means editing about 14 CSS files by hand. Proposed (not done): add `src/styles/tokens.css` with the shared values as `:root` variables, import it from `src/main.tsx`, then make `--pp-*`/`--pf-*` reference it. Do this first only if the owner approves; it touches many files.
+The main menu, profile and popup use the shared palette and fonts. Profile and popup retain their local `--pf-*` and `--pp-*` aliases. The Compendium and Pin Creator have their background connections. Auth, map controls, map styling, the pin model and the animated scene layers keep their existing styling.
 
 **Breakpoints in use:** `max-width 767px` / `min-width 768px` (sidebar, mobile menu, species, pins, silhouettes, placeholders); `max-width 719px` (profile portrait); `max-width 700px` + portrait (popup, Pin Creator); `max-width 479px` (profile top block); `orientation: landscape` with `max-height 520px` (profile, popup) or `500px` (Pin Creator; keep in sync with `LANDSCAPE_PHONE_QUERY`); `max-height 480px` and `354px` (sidebar); `max-width 1000px, max-height 820px` (Pin Creator header). The breakpoints are not unified: 700/719/767/768 and 500/520 differ slightly. Do not "tidy" them without checking each panel on a phone.
 
@@ -238,7 +234,7 @@ Take screenshots before the change and after, same viewport.
 
 ## 9. Known limitations and obstacles
 
-- **Presentation/logic couplings:** (a) `FishCompendium.tsx` and `SpeciesDetail.tsx` fetch data inside the view (see 4; fix: extract a hook). (b) No shared token file, so palettes are duplicated (see 2). (c) Map themed layers depend on base layer ids (see 6.6). (d) `FishCard` and `species.css` are shared between the picker, the compendium and the info card.
+- **Presentation/logic couplings:** (a) `FishCompendium.tsx` and `SpeciesDetail.tsx` fetch data inside the view (see 4; fix: extract a hook). (b) Modules outside the first UI theme stage still use local palettes (see 2). (c) Map themed layers depend on base layer ids (see 6.6). (d) `FishCard` and `species.css` are shared between the picker, the compendium and the info card.
 - **oxlint:** one remaining warning in `src/components/MainMenuOverlay.tsx` (per the owner; not re-run for this guide).
 - **Mini-maps deferred (D-50):** keep the `mapSlot` slot in profile cards.
 - **Favourite count** is available only through `get_pin_owner_info` (public Normal pins; null for private and copies).

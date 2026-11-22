@@ -1,7 +1,7 @@
 /**
  * Layout of the pin popup (D-48). Plain props only: no backend imports, no permission logic.
  * Everything owner-only is rendered solely because the container passes the matching flag/handler.
- * All visual decisions live in pinPopup.css (CSS custom properties at the top).
+ * pinPopup.css owns the layout and draws its visual defaults from the shared UI theme.
  *
  * Arrangement: left column "3D pin preview"; right area with the header (name, creator, permit,
  * favourite count, pencil, X), the Description and Private notes boxes side by side, the image

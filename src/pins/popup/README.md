@@ -31,7 +31,8 @@ renders the single instance.
 
 | File | What it controls |
 |---|---|
-| `pinPopup.css` | All colours, radii, spacing, font sizes, panel size, column ratio, box backgrounds, fish row card width/gap/fade, gallery grid columns, animation durations (tokens at the top, `--pp-*`), responsive rules for desktop, mobile portrait, mobile landscape, safe areas, reduced motion |
+| `../../styles/theme.css` | Shared colours, fonts, frames and shadows. `--fk-art-popup` paints the panel. `--fk-art-pin-stage` paints the pin surface. |
+| `pinPopup.css` | Module colours, radii, spacing, font sizes, panel size, column ratio, box backgrounds, fish row card width/gap/fade, gallery grid columns, animation durations (tokens at the top, `--pp-*`), responsive rules for desktop, mobile portrait, mobile landscape, safe areas, reduced motion |
 | `PinPopupView.tsx` | Layout: 3D pin column, header (title, badges, creator, permit, favourite count, pencil, X), description and notes boxes, gallery strip, divider, fish section, bin |
 | `FishRow.tsx` | The fish cards in one horizontal row (scroll behaviour, see below) |
 | `PinSpeciesView.tsx` | Frame of the species page inside the same panel |

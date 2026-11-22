@@ -18,7 +18,7 @@ export default function Sidebar({ mapView, reducedMotion, children }: SidebarPro
       inert={mapView}
     >
       <div className="sidebar__brand">
-        <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="64" height="64" alt="" />
+        <span className="sidebar__emblem" aria-hidden="true" />
         <span>Fiskekartan</span>
         <WaveBorder className="sidebar__brand-wave" />
       </div>

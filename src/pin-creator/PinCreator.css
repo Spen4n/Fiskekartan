@@ -76,7 +76,8 @@
 
 .pin-creator__preview {
   height: clamp(180px, 34vh, 280px);
-  background: radial-gradient(ellipse at 50% 40%, #12493f, #04140f 75%);
+  background: var(--fk-art-pin-stage) center / cover no-repeat,
+    radial-gradient(ellipse at 50% 40%, #12493f, #04140f 75%);
   border: 1px solid #7d6a40;
   border-radius: 8px;
 }
