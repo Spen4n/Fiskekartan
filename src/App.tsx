@@ -4,6 +4,7 @@ import BackgroundScene from './components/BackgroundScene'
 import MainMenuOverlay from './components/MainMenuOverlay'
 import MapLibreContainer from './components/MapLibreContainer'
 import { FullscreenButton, FullscreenProvider } from './fullscreen'
+import { useReducedMotion } from './hooks/useReducedMotion'
 import { initialGlobeZoom } from './map/initialGlobeZoom'
 import OwnDesignProvider from './pin-creator/OwnDesignProvider'
 import OwnPinsProvider from './pins/OwnPinsProvider'
@@ -23,6 +24,7 @@ const STYLE_URL = `${import.meta.env.BASE_URL}map-styles/fiskekartan.json`
 const INITIAL_CENTER: [number, number] = [15, 30]
 
 function App() {
+  const reducedMotion = useReducedMotion()
   const [profileBackend] = useState(() => createDefaultProfileBackend())
   // The underwater scene belongs to the globe/main menu; it hides in Map_View.
   const [mapView, setMapView] = useState(false)
@@ -43,8 +45,7 @@ function App() {
         <ProfileNavigationProvider viewAvailable>
         <MapNavigationProvider>
         <PinPopupProvider>
-          {/* reducedMotion is wired to the real preference in task 11.1 */}
-          <BackgroundScene reducedMotion={false} hidden={mapView} />
+          <BackgroundScene reducedMotion={reducedMotion} hidden={mapView} />
           <MapLibreContainer
             styleUrl={STYLE_URL}
             initialTheme="archipelago"

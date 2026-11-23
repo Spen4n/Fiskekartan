@@ -69,4 +69,28 @@ describe('UI theme', () => {
     expect(images(panels)).toEqual(initial)
     expect(styleOf('.pf-backdrop').backgroundColor).toBe(scrim)
   })
+
+  it('sets the profile tint and the outer scrim separately, including a fully clear tint', () => {
+    const outer = styleOf('.pf-backdrop').backgroundColor
+    const popup = styleOf('.pin-popup__backdrop').backgroundColor
+    fixture.style.setProperty('--fk-profile-fill', 'transparent')
+    expect(styleOf('.pf').backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(styleOf('.pf-backdrop').backgroundColor).toBe(outer)
+    fixture.style.setProperty('--fk-profile-scrim', '#123456')
+    expect(styleOf('.pf-backdrop').backgroundColor).toBe('rgb(18, 52, 86)')
+    expect(styleOf('.pf').backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(styleOf('.pin-popup__backdrop').backgroundColor).toBe(popup)
+  })
+
+  it('adds an image behind the profile pin and accepts an explicit empty stage in every viewer', () => {
+    fixture.style.setProperty('--fk-profile-stage-art', 'url("profile-water.webp")')
+    expect(styleOf('.pf__pin').backgroundImage).toContain('profile-water.webp')
+    expect(styleOf('.pin-popup__pin').backgroundImage).toBe('none')
+    const creatorDefault = styleOf('.pin-creator__preview').backgroundImage
+    expect(creatorDefault).toMatch(/^none, radial-gradient\(/)
+    fixture.style.setProperty('--fk-art-pin-stage', 'none')
+    expect(styleOf('.pf__pin').backgroundImage).toBe('none')
+    expect(styleOf('.pin-popup__pin').backgroundImage).toBe('none')
+    expect(styleOf('.pin-creator__preview').backgroundImage).toBe(creatorDefault)
+  })
 })

@@ -61,70 +61,72 @@ export default function ProfileView(props: ProfileViewProps) {
   const empty = Array.from({ length: TOP_SLOTS - top.length })
   return (
     <div className="pf-backdrop">
-      <div className="pf" role="dialog" aria-labelledby="profile-title" tabIndex={-1} ref={panelRef}>
-        <ProfileHeader username={username} favouriteTotal={status === 'ready' ? props.favouriteTotal : null} onBack={props.onBack} onClose={props.onClose} />
-        {status !== 'ready' ? (
-          <p className="pf-note" role={status === 'error' ? 'alert' : 'status'}>
-            {MESSAGES[status]}
-          </p>
-        ) : (
-          <div className="pf__body">
-            <div className="pf__pin">{props.pin}</div>
-            <div className="pf__main">
-              {props.actions && <div className="pf__actions">{props.actions}</div>}
-              <ProfileSection title="Most popular spots">
-                <ul className="pf-top" data-testid="profile-top">
-                  {top.map((card) => (
-                    <li key={card.id}>
-                      <ProfilePinCard
-                        card={card}
-                        mapSlot={mapSlotFor?.(card)}
-                        onActivate={props.onActivateCard}
-                        onDoubleActivate={props.onDoubleActivateCard}
-                      />
-                    </li>
-                  ))}
-                  {empty.map((_, i) => (
-                    <li key={`empty-${i}`}>
-                      <EmptyCardSlot />
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className="pf-button pf-more"
-                  aria-expanded={props.listOpen}
-                  onClick={props.onToggleList}
-                >
-                  {props.listOpen ? 'Show less ▴' : 'Show more ▾'}
-                </button>
-                {props.listOpen && (
-                  <ProfilePinList
-                    cards={props.listCards}
-                    filter={props.filter}
-                    hasMore={props.listHasMore}
-                    loading={props.listLoading}
-                    failed={props.listFailed}
-                    onLoadMore={props.onLoadMore}
-                    onActivate={props.onActivateCard}
-                    onDoubleActivate={props.onDoubleActivateCard}
-                  />
-                )}
-              </ProfileSection>
-              {props.showMyFavourites && (
-                <ProfileSection title="My favourites">
-                  <ProfilePlaceholder title="My favourites" icon="♥" />
+      <div className="pf-frame">
+        <div className="pf" role="dialog" aria-labelledby="profile-title" tabIndex={-1} ref={panelRef}>
+          <ProfileHeader username={username} favouriteTotal={status === 'ready' ? props.favouriteTotal : null} onBack={props.onBack} onClose={props.onClose} />
+          {status !== 'ready' ? (
+            <p className="pf-note" role={status === 'error' ? 'alert' : 'status'}>
+              {MESSAGES[status]}
+            </p>
+          ) : (
+            <div className="pf__body">
+              <div className="pf__pin">{props.pin}</div>
+              <div className="pf__main">
+                {props.actions && <div className="pf__actions">{props.actions}</div>}
+                <ProfileSection title="Most popular spots">
+                  <ul className="pf-top" data-testid="profile-top">
+                    {top.map((card) => (
+                      <li key={card.id}>
+                        <ProfilePinCard
+                          card={card}
+                          mapSlot={mapSlotFor?.(card)}
+                          onActivate={props.onActivateCard}
+                          onDoubleActivate={props.onDoubleActivateCard}
+                        />
+                      </li>
+                    ))}
+                    {empty.map((_, i) => (
+                      <li key={`empty-${i}`}>
+                        <EmptyCardSlot />
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    className="pf-button pf-more"
+                    aria-expanded={props.listOpen}
+                    onClick={props.onToggleList}
+                  >
+                    {props.listOpen ? 'Show less ▴' : 'Show more ▾'}
+                  </button>
+                  {props.listOpen && (
+                    <ProfilePinList
+                      cards={props.listCards}
+                      filter={props.filter}
+                      hasMore={props.listHasMore}
+                      loading={props.listLoading}
+                      failed={props.listFailed}
+                      onLoadMore={props.onLoadMore}
+                      onActivate={props.onActivateCard}
+                      onDoubleActivate={props.onDoubleActivateCard}
+                    />
+                  )}
                 </ProfileSection>
-              )}
-              <ProfileSection title="Photos">
-                <ProfilePlaceholder title="Photos" icon="▣" />
-              </ProfileSection>
-              <ProfileSection title={`More about ${name}`}>
-                <ProfilePlaceholder title={`More about ${name}`} />
-              </ProfileSection>
+                {props.showMyFavourites && (
+                  <ProfileSection title="My favourites">
+                    <ProfilePlaceholder title="My favourites" icon="♥" />
+                  </ProfileSection>
+                )}
+                <ProfileSection title="Photos">
+                  <ProfilePlaceholder title="Photos" icon="▣" />
+                </ProfileSection>
+                <ProfileSection title={`More about ${name}`}>
+                  <ProfilePlaceholder title={`More about ${name}`} />
+                </ProfileSection>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   )

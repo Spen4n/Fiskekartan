@@ -30,22 +30,23 @@
   --fk-control-radius: 8px;
   --fk-panel-shadow: inset 0 0 0 3px #071e1980, 0 8px 32px #021711e6;
 
-  --fk-control-text: #ead5a5;
-  --fk-control-fill: linear-gradient(165deg, #23433aef, #092a22f2 55%, #071b17f5);
-  --fk-selected-fill: radial-gradient(ellipse at top, #3f6847, transparent 70%), #123b2c;
+  --fk-control-text: #ffe8b5;
+  --fk-control-fill: linear-gradient(155deg, #17463d, #092e29 54%, #06241f);
+  --fk-selected-fill: linear-gradient(150deg, #31584a, #123b30 58%, #12352d);
   --fk-selected-border: #f0ce85;
   --fk-selected-text: #fff0bd;
   --fk-hover-border: #ffe5aa;
   --fk-hover-text: #fff;
 
   --fk-menu-water: #082b28;
-  --fk-menu-vignette: linear-gradient(90deg, #02191755, transparent 42%, transparent 74%, #02191755);
-  --fk-menu-card-fill: linear-gradient(160deg, #123c33e8, #061e19eb);
-  --fk-menu-card-shadow: inset 0 0 0 3px #071e1980, 0 3px 12px #02171180;
-  --fk-menu-button-shadow: inset 0 0 0 3px #071e19, inset 0 0 0 4px #9d85464a, 0 3px 9px #00130f70;
-  --fk-menu-selected-shadow: inset 0 0 0 3px #173827, inset 0 0 0 4px #dcb96988, 0 0 14px #c6ac563b;
-  --fk-menu-button-radius: 11px 4px;
-  --fk-menu-card-radius: 14px 5px;
+  --fk-menu-vignette: linear-gradient(90deg, #03252230, transparent 32% 86%, #0325221a);
+  --fk-menu-scene-position: 50% 50%;
+  --fk-menu-card-fill: linear-gradient(155deg, #153c32f2, #062720f5);
+  --fk-menu-card-shadow: inset 0 0 0 2px #092b2580, 0 2px 8px #02171166;
+  --fk-menu-button-shadow: inset 0 0 0 2px #061d1a, inset 0 0 0 3px #cfb07750, 0 2px 6px #02171180;
+  --fk-menu-selected-shadow: inset 0 0 0 2px #0b2822, inset 0 0 0 3px #efd18d9c, 0 1px 8px #041a17b3;
+  --fk-menu-button-radius: 8px;
+  --fk-menu-card-radius: 8px;
   --fk-menu-text-shadow: 0 2px 4px #00120e;
   --fk-brand-text-shadow: 0 2px 6px #00130e, 0 2px 18px #00130e;
   --fk-emblem-filter: drop-shadow(0 3px 6px #00130e);
@@ -61,17 +62,36 @@
 
   /* Six independent image layers: url(...), a CSS gradient, or none.
      The panel and preview surfaces keep their original treatment underneath. */
-  --fk-art-menu: url("../assets/lake-backdrop.webp");
+  --fk-art-menu: url("../assets/themes/undervatten/lake.webp");
   --fk-art-profile: none;
   --fk-art-options: none; /* Reserved for the future Options panel. */
   --fk-art-compendium: none;
   --fk-art-popup: none;
-  --fk-art-pin-stage: none;
+  --fk-art-pin-stage: initial; /* Use each viewer's default. An explicit none clears its art. */
 
   /* The wave tile, corner piece and emblem are replaceable as whole images.
      The panel frame accepts the CSS border-image shorthand for a nine-slice asset. */
   --fk-ornament-wave: url("../assets/themes/undervatten/wave.svg");
   --fk-ornament-corner: url("../assets/themes/undervatten/corner.svg");
   --fk-emblem: url("/favicon.svg");
-  --fk-panel-frame: none;
+  --fk-panel-frame: initial; /* Optional frame override shared by all panels using a frame. */
+
+  /* My Profile. The scrim covers the surrounding scene; only the fill tints the panel itself. */
+  --fk-profile-scrim: rgb(2 23 17 / 34%);
+  --fk-profile-fill: rgb(4 42 34 / 40%);
+  --fk-profile-reading-surface: rgb(3 30 26 / 76%);
+  --fk-profile-card-surface: rgb(5 38 32 / 88%);
+  --fk-profile-card-ripples: repeating-radial-gradient(ellipse at 105% 115%, transparent 0 12px, rgb(140 185 152 / 12%) 13px, transparent 14px 21px);
+  --fk-profile-caption: #ecd9ae;
+  --fk-profile-shadow: 0 6px 22px #001712a8;
+  --fk-profile-frame: url("../assets/themes/undervatten/profile-frame.svg") 31 / 24px stretch;
+  --fk-profile-crest: url("../assets/themes/undervatten/trout-crest.webp");
+  --fk-profile-finishing-mark: url("../assets/themes/undervatten/hook.svg");
+  --fk-profile-header-art: url("../assets/themes/undervatten/shoreline.webp");
+  --fk-profile-lakebed: url("../assets/themes/undervatten/lakebed.webp");
+  --fk-profile-stage-art: url("../assets/themes/undervatten/pin-water.webp");
+}
+
+@media (max-width: 719px) and (orientation: portrait) {
+  :root { --fk-menu-scene-position: 79% center; }
 }

@@ -14,7 +14,7 @@ Opened by My Profile (signed in), by the popup's "Created by <name>" link and by
 +-------------------+---------------------------------------+
 | animated 3D pin   | [Edit Pin Design] [Sign out]   (own)  |
 | (PinSlot3D, one   | Most popular spots                    |
-|  WebGL context)   |  [card][card][card]  (empty = dimmed) |
+|  WebGL context)   |  [card][card][card]  (empty = label)  |
 |                   |  Show more ▾  -> filter (own) + list  |
 |                   | My favourites   Coming soon   (own)   |
 |                   | Photos          Coming soon           |
@@ -32,7 +32,9 @@ Portrait phones: full-screen sheet, pin on top. Landscape phones: two columns.
 | `ProfileView.tsx` | Page layout and section order |
 | `ProfileParts.tsx` | `ProfileHeader`, `ProfileSection`, `ProfilePlaceholder`, `ProfilePinCard`, `EmptyCardSlot`, `ProfilePinList` (filter, load more) |
 
-Tokens: `--pf-bg-top`, `--pf-bg-bottom`, `--pf-backdrop`, `--pf-text`, `--pf-text-strong`, `--pf-text-muted`, `--pf-accent`,
+The default theme separates the panel tint (`--fk-profile-fill`, 40%) from the overlay (`--fk-profile-scrim`, 34%). Cards and text rows have their own reading surfaces. Theme images supply the crest, nine-slice frame, header, pin backdrop and lakebed. The lakebed sits below the pin in the two-column layout. The single-column layout gives this space to the profile content.
+
+Layout and palette aliases include `--pf-backdrop`, `--pf-text`, `--pf-text-strong`, `--pf-text-muted`, `--pf-accent`,
 `--pf-accent-bright`, `--pf-danger`, `--pf-box-bg`, `--pf-card-bg`, `--pf-map-bg`, `--pf-placeholder-border`, `--pf-radius`,
 `--pf-radius-small`, `--pf-space`, `--pf-space-small`, `--pf-font`, `--pf-font-size`, `--pf-font-size-title`,
 `--pf-font-size-small`, `--pf-panel-width`, `--pf-panel-max-height`, `--pf-pin-column`, `--pf-target` (44 px),

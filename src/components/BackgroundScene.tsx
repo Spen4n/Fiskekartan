@@ -28,7 +28,7 @@ const rootStyle: CSSProperties = {
   backgroundColor: 'var(--fk-menu-water)',
   backgroundImage: 'var(--fk-menu-vignette), var(--fk-art-menu)',
   backgroundSize: 'cover',
-  backgroundPosition: 'center',
+  backgroundPosition: 'var(--fk-menu-scene-position)',
 }
 
 const layerStyle: CSSProperties = {

@@ -45,7 +45,9 @@ Read section 1 and 2, then only the area you work on (3 Profile, 4 Compendium, 5
 | `--fk-art-popup` | Fishing spot popup panel |
 | `--fk-art-pin-stage` | Behind the transparent pin canvas in the profile, popup and Pin Creator |
 
-Each property accepts a CSS image such as `url(...)`, a gradient, or `none`. Each panel keeps its underlying surface when its art is empty. The dimming overlay has its own colour, `--fk-scrim`. To customise the wave, corner piece or menu emblem, change the image in `--fk-ornament-wave`, `--fk-ornament-corner` or `--fk-emblem`. The optional `--fk-panel-frame` accepts a CSS `border-image` shorthand on the profile and popup, including the slice and painted width if needed.
+Each image accepts `url(...)`, a gradient, or `none`. The profile has a separate fill (`--fk-profile-fill`) and overlay (`--fk-profile-scrim`). Other modules retain `--fk-scrim`. The default profile pin backdrop comes from `--fk-profile-stage-art`. Set `--fk-art-pin-stage` to replace the background of all pin viewers, or to `none` to clear them. All backgrounds sit behind the transparent canvas.
+
+The profile uses `--fk-profile-frame`, `--fk-profile-crest`, `--fk-profile-finishing-mark`, `--fk-profile-header-art`, `--fk-profile-lakebed` and `--fk-profile-card-ripples`. Set any of them to `none` to omit that ornament. The frame accepts a CSS `border-image` shorthand. An explicit shared `--fk-panel-frame` overrides the frame in both the profile and popup. The menu wave, corner and brand emblem are independently replaceable through `--fk-ornament-wave`, `--fk-ornament-corner` and `--fk-emblem`.
 
 The main menu, profile and popup use the shared palette and fonts. Profile and popup retain their local `--pf-*` and `--pp-*` aliases. The Compendium and Pin Creator have their background connections. Auth, map controls, map styling, the pin model and the animated scene layers keep their existing styling.
 
