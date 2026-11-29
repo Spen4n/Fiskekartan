@@ -45,6 +45,7 @@ export function describePinError(error: BackendError | null | undefined): string
   ) {
     return SESSION_MESSAGE
   }
+  if (code === '23514' && text.includes('permit_info')) return 'Fishing permit information is limited to 500 characters.'
   if (code === '23514' && (text.includes('description') || text.includes('note'))) {
     return TEXT_TOO_LONG_MESSAGE
   }

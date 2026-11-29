@@ -2,6 +2,7 @@
  * Field components shared by CreatePinForm and EditPinForm, so the two forms show the same labels,
  * limits and help texts. Markup and class names are those of the original create form.
  */
+import { useId } from 'react'
 import type { PermitRequired, PinVisibility } from '../api'
 
 /** Match the database CHECKs: pins.description <= 2000, pin_private_notes.note <= 5000. */
@@ -44,21 +45,43 @@ export function PermitFieldset({
   )
 }
 
+export const MAX_PERMIT_INFO = 500
+
+export function PermitInfoField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const countId = useId()
+  return (
+    <>
+      <label>
+        Fishing permit information (optional)
+        <textarea value={value} aria-describedby={countId} onChange={event => {
+          // PostgreSQL char_length counts Unicode code points. A native maxlength counts UTF-16 units.
+          const text = event.target.value.slice(0, MAX_PERMIT_INFO * 2)
+          onChange(Array.from(text).slice(0, MAX_PERMIT_INFO).join(''))
+        }} />
+      </label>
+      <p className="pin-form__hint pin-form__counter" id={countId}>{Array.from(value).length} / {MAX_PERMIT_INFO}</p>
+    </>
+  )
+}
+
 export function VisibilityFieldset({
   value,
   onChange,
   name = 'visibility',
+  disabled = false,
 }: {
   value: PinVisibility
   onChange: (value: PinVisibility) => void
   name?: string
+  disabled?: boolean
 }) {
   return (
-    <fieldset className="pin-form__permit">
+    <fieldset className="pin-form__permit" disabled={disabled}>
       <legend>Visibility</legend>
       <label className="pin-form__radio">
-        <input type="radio" name={name} value="private" checked={value === 'private'} onChange={() => onChange('private')} />
-        Private (default)
+        <input type="radio" name={name} value="private" checked={value === 'private'} onChange={() => onChange('private')}
+          onClick={value === 'private' ? () => onChange('private') : undefined} />
+        Private
       </label>
       <label className="pin-form__radio">
         <input type="radio" name={name} value="public" checked={value === 'public'} onChange={() => onChange('public')}

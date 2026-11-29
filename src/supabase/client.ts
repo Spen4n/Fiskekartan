@@ -1,5 +1,6 @@
 ﻿import { createModerationApi } from '../moderation/moderationApi'
 import { createFavouritesBackend } from '../pins/favourites/favouritesApi'
+import { createSupabasePinSettingsBackend } from '../pins/pinSettingsApi'
 import { createMapZonesBackend } from '../pins/zones/mapZonesApi'
 import { createClient, FunctionsHttpError, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import type {
@@ -11,6 +12,7 @@ import type {
   PinDesignBackend,
   PinImagesBackend,
   PinPopupBackend,
+  PinSettingsBackend,
   PinVisibility,
   PinsBackend,
   ProfileBackend,
@@ -101,6 +103,7 @@ export function createSupabasePinsBackend(client: SupabaseClient): PinsBackend {
         p_latitude: input.latitude,
         p_longitude: input.longitude,
         p_permit_required: input.permitRequired,
+        p_permit_info: input.permitInfo ?? null,
         p_visibility: input.visibility,
         p_species: input.species ?? [],
         p_description: input.description ?? null,
@@ -641,6 +644,11 @@ export function createDefaultFavouritesBackend() {
 export function createDefaultPinsBackend(): PinsBackend | null {
   const client = getDefaultClient()
   return client ? createSupabasePinsBackend(client) : null
+}
+
+export function createDefaultPinSettingsBackend(): PinSettingsBackend | null {
+  const client = getDefaultClient()
+  return client ? createSupabasePinSettingsBackend(client) : null
 }
 
 export function createDefaultSpeciesBackend(): SpeciesBackend | null {

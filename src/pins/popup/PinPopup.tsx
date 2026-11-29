@@ -107,6 +107,7 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
                 updatedAt: data.updatedAt!,
                 name: data.name,
                 permitRequired: data.permitRequired,
+                permitInfo: data.permitInfo ?? '',
                 description: data.description ?? '',
                 note: data.note ?? '',
                 speciesIds: data.speciesIds,

@@ -10,7 +10,7 @@ import { usePinPopupBackend } from '../popup/PinPopupContext'
 import SpeciesPicker from '../species/SpeciesPicker'
 import { EditPinPhotos } from './EditPinPhotos'
 import { samePhotoSlot, useEditPhotoSlots } from './useEditPhotoSlots'
-import { LongTextField, PermitFieldset, VisibilityFieldset } from './PinFormFields'
+import { LongTextField, PermitFieldset, PermitInfoField, VisibilityFieldset } from './PinFormFields'
 import { PUBLICATION_NOTICE } from './publicationNotice'
 import { validatePinForm } from './validation'
 import '../pins.css'
@@ -19,6 +19,7 @@ export interface EditPinValues {
   updatedAt: string
   name: string
   permitRequired: PermitRequired
+  permitInfo: string
   description: string
   note: string
   speciesIds: number[]
@@ -45,6 +46,7 @@ export default function EditPinForm({ pinId, pinType, initial, onSaved, onClose 
   const [base] = useState(initial)
   const [name, setName] = useState(base.name)
   const [permit, setPermit] = useState(base.permitRequired)
+  const [permitInfo, setPermitInfo] = useState(base.permitInfo)
   const [description, setDescription] = useState(base.description)
   const [note, setNote] = useState(base.note)
   const [speciesIds, setSpeciesIds] = useState(base.speciesIds)
@@ -70,6 +72,7 @@ export default function EditPinForm({ pinId, pinType, initial, onSaved, onClose 
   const changes: PinEdit['changes'] = {}
   if (name.trim() !== base.name.trim()) changes.name = name.trim()
   if (permit !== base.permitRequired) changes.permit_required = permit
+  if (permitInfo !== base.permitInfo && permitInfo.trim() !== base.permitInfo) changes.permit_info = permitInfo.trim() || null
   if (description.trim() !== base.description.trim()) changes.description = description.trim() || null
   if (note.trim() !== base.note.trim()) changes.note = note.trim() || null
   if (speciesBackend && (speciesIds.length !== base.speciesIds.length || speciesIds.some((id, i) => id !== base.speciesIds[i]))) {
@@ -176,6 +179,7 @@ export default function EditPinForm({ pinId, pinType, initial, onSaved, onClose 
                 <input ref={nameRef} value={name} type="text" onChange={e => setName(e.target.value)} autoComplete="off" required />
               </label>
               <PermitFieldset value={permit} onChange={setPermit} name="edit_permit_required" />
+              <PermitInfoField value={permitInfo} onChange={setPermitInfo} />
               {!isCopy && <VisibilityFieldset value={visibility} onChange={setVisibility} name="edit_visibility" />}
               {!isCopy && visibility === 'public' && base.visibility === 'private' && <p className="pin-form__notice">{PUBLICATION_NOTICE}</p>}
               <LongTextField kind="description" label="Description" value={description} onChange={setDescription} />

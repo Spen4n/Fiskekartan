@@ -35,7 +35,7 @@ function setup(options: { slots?: EditPhotoSlot[]; popup?: Partial<PinPopupBacke
       <PinPopupBackendContext.Provider value={popup}>
         <PinImagesContext.Provider value={images}>
           <EditPinForm pinId="existing" pinType={options.copy ? 'favorite' : 'normal'}
-            initial={{ updatedAt: 'version', name: 'Bay', description: '', permitRequired: 'no',
+            initial={{ updatedAt: 'version', name: 'Bay', description: '', permitRequired: 'no', permitInfo: '',
               note: '', speciesIds: [], visibility: options.copy ? 'private' : 'public' }} onSaved={onSaved} onClose={onClose} />
         </PinImagesContext.Provider>
       </PinPopupBackendContext.Provider>
@@ -59,7 +59,7 @@ describe('photo edits on an existing pin', () => {
     const user = userEvent.setup()
     const { popup, images, onClose, onSaved } = setup({ slots: [active] })
     await screen.findByAltText('Saved photo 1')
-    await user.click(screen.getByLabelText('Private (default)'))
+    await user.click(screen.getByLabelText('Private'))
     await user.type(screen.getByLabelText('Description'), 'Quiet water')
     await user.upload(screen.getByLabelText('Photos (optional)'), file('bay.jpg'))
     await screen.findByAltText('Photo 1 preview')
@@ -145,7 +145,7 @@ describe('photo edits on an existing pin', () => {
     const { images } = setup({ popup: { savePinEdit: vi.fn(async () => ({ imageIds: null, error: { code: 'FK005' } })) } })
     await user.upload(await screen.findByLabelText('Photos (optional)'), file('test.jpg'))
     await screen.findByAltText('Photo 1 preview')
-    await user.click(screen.getByLabelText('Private (default)'))
+    await user.click(screen.getByLabelText('Private'))
     await user.click(save())
     expect(await screen.findByText(/Check the occupied slots/)).toBeTruthy()
     expect(images.requestUpload).not.toHaveBeenCalled()

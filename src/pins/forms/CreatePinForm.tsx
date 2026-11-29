@@ -5,6 +5,7 @@ import { useSpeciesBackend } from '../../species/SpeciesContext'
 import { usePinImagesBackend } from '../gallery/PinImagesContext'
 import { usePinPhotos } from '../gallery/usePinPhotos'
 import { PhotoPicker, PhotoProgress } from '../gallery/PinPhotoQueue'
+import { usePinVisibilityPreference } from '../usePinVisibilityPreference'
 import { useOwnPins } from '../OwnPinsContext'
 import SpeciesPicker from '../species/SpeciesPicker'
 import {
@@ -14,6 +15,7 @@ import {
   MAX_NOTE,
   NOTE_HELP,
   PermitFieldset,
+  PermitInfoField,
   VisibilityFieldset,
 } from './PinFormFields'
 import { PUBLICATION_NOTICE } from './publicationNotice'
@@ -23,7 +25,7 @@ import '../pins.css'
 export interface CreatePinFormProps {
   latitude: number
   longitude: number
-  /** Initial value of the visibility choice. Defaults to private. */
+  /** An explicit initial choice takes precedence over the account preference. */
   visibility?: PinVisibility
   /** Keep entered fields and queued photos while the user checks the draft on the map. */
   reviewingPosition?: boolean
@@ -43,7 +45,7 @@ function plural(n: number): string {
 export default function CreatePinForm({
   latitude,
   longitude,
-  visibility: initialVisibility = 'private',
+  visibility: initialVisibility,
   reviewingPosition = false,
   onAdjustPosition,
   onClose,
@@ -59,7 +61,11 @@ export default function CreatePinForm({
   const [description, setDescription] = useState('')
   const [note, setNote] = useState('')
   const [permit, setPermit] = useState<PermitRequired | null>(null)
-  const [visibility, setVisibility] = useState<PinVisibility>(initialVisibility)
+  const [permitInfo, setPermitInfo] = useState('')
+  const [choice, setChoice] = useState<PinVisibility | null>(initialVisibility ?? null)
+  const preference = usePinVisibilityPreference(choice === null && !reviewingPosition ? auth.userId : null)
+  const visibility = choice ?? preference.value ?? 'private'
+  const awaitingDefault = choice === null && preference.loading
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -102,7 +108,7 @@ export default function CreatePinForm({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    if (reviewingPosition || savingRef.current || saved || pinIdRef.current || preparing > 0) return
+    if (reviewingPosition || awaitingDefault || savingRef.current || saved || pinIdRef.current || preparing > 0) return
     setError(null)
     const problem = validatePinForm({ name, permitRequired: permit })
     if (problem || permit === null) {
@@ -113,6 +119,7 @@ export default function CreatePinForm({
       setError(SESSION_MESSAGE)
       return
     }
+    setChoice(visibility)
     savingRef.current = true
     setSaving(true)
     let failure: string | null = null
@@ -123,6 +130,7 @@ export default function CreatePinForm({
         latitude,
         longitude,
         permitRequired: permit,
+        ...(permitInfo.trim() ? { permitInfo: permitInfo.trim() } : {}),
         visibility,
         ...(speciesIds.length > 0 ? { species: speciesIds } : {}),
         ...(description.trim() ? { description: description.trim() } : {}),
@@ -222,9 +230,15 @@ export default function CreatePinForm({
             Position: <span data-testid="pin-position">{formatPosition(latitude, longitude)}</span>
           </p>
           {onAdjustPosition && <button type="button" className="pin-panel__button" disabled={saving}
-            onClick={onAdjustPosition}>Adjust on map</button>}
+            onClick={() => {
+              if (!awaitingDefault) setChoice(visibility)
+              onAdjustPosition()
+            }}>Adjust on map</button>}
           <PermitFieldset value={permit} onChange={setPermit} />
-          <VisibilityFieldset value={visibility} onChange={setVisibility} />
+          <PermitInfoField value={permitInfo} onChange={setPermitInfo} />
+          <VisibilityFieldset value={visibility} onChange={setChoice} disabled={saving} />
+          {awaitingDefault && <p className="pin-form__hint">Loading your default visibility. You can choose a visibility now.</p>}
+          {choice === null && preference.failed && <p className="pin-form__hint">Your default visibility could not be loaded. Private is preselected.</p>}
           <LongTextField kind="description" label="Description (optional)" value={description} onChange={setDescription} />
           <LongTextField kind="note" label="Private notes (optional)" value={note} onChange={setNote} />
           {speciesBackend && <SpeciesPicker value={speciesIds} onChange={setSpeciesIds} />}
@@ -233,7 +247,7 @@ export default function CreatePinForm({
           )}
           {visibility === 'public' && <p className="pin-form__notice">{PUBLICATION_NOTICE}</p>}
           <div className="pin-form__actions">
-            <button type="submit" className="pin-panel__button" disabled={saving || preparing > 0}>
+            <button type="submit" className="pin-panel__button" disabled={saving || preparing > 0 || awaitingDefault}>
               {saving ? 'Saving…' : 'Save fishing spot'}
             </button>
             <button type="button" className="pin-panel__button" onClick={onClose} disabled={saving}>

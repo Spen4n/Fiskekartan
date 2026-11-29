@@ -21,13 +21,15 @@ import MapNavigationProvider, { MapNavigationBridge } from './map/MapNavigationP
 import { ProfileBackendContext } from './profile/ProfileBackendContext'
 import ProfileHost from './profile/ProfileHost'
 import ProfileNavigationProvider from './profile/ProfileNavigationProvider'
-import { createDefaultProfileBackend } from './supabase/client'
+import { createDefaultPinSettingsBackend, createDefaultProfileBackend } from './supabase/client'
+import { PinSettingsContext } from './pins/usePinVisibilityPreference'
 
 const STYLE_URL = `${import.meta.env.BASE_URL}map-styles/fiskekartan.json`
 const INITIAL_CENTER: [number, number] = [15, 30]
 
 function App() {
   const reducedMotion = useReducedMotion()
+  const [pinSettings] = useState(createDefaultPinSettingsBackend)
   const [profileBackend] = useState(() => createDefaultProfileBackend())
   // The underwater scene belongs to the globe/main menu; it hides in Map_View.
   const [mapView, setMapView] = useState(false)
@@ -44,6 +46,7 @@ function App() {
         <SpeciesProvider>
         <PinImagesProvider>
         <PlacementStateProvider>
+        <PinSettingsContext.Provider value={pinSettings}>
         <ProfileBackendContext.Provider value={profileBackend}>
         {/* The profile view is mounted by ProfileHost (inside the popup and map providers). */}
         <ProfileNavigationProvider viewAvailable>
@@ -73,6 +76,7 @@ function App() {
         </MapNavigationProvider>
         </ProfileNavigationProvider>
         </ProfileBackendContext.Provider>
+        </PinSettingsContext.Provider>
         </PlacementStateProvider>
         </PinImagesProvider>
         </SpeciesProvider>

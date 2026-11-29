@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AuthContext } from '../../auth/AuthContext'
 import { MapContext } from '../../components/MapContext'
-import type { PinsBackend } from '../../supabase/backend'
+import { PinSettingsContext } from '../usePinVisibilityPreference'
+import type { PinsBackend, PinSettingsBackend } from '../../supabase/backend'
 import { MockMap } from '../../test/maplibreMock'
 import OwnPinsProvider from '../OwnPinsProvider'
 import PinTools from '../PinTools'
@@ -42,7 +43,7 @@ afterEach(() => {
   else Reflect.deleteProperty(navigator, 'geolocation')
 })
 
-function setup(initialUser: string | null = 'angler') {
+function setup(initialUser: string | null = 'angler', settings: PinSettingsBackend | null = null) {
   const map = new MockMap()
   map.zoom = 10
   const createPin = vi.fn<PinsBackend['createPin']>(async () => ({ pinId: 'saved', error: null }))
@@ -50,9 +51,9 @@ function setup(initialUser: string | null = 'angler') {
   function tree(userId: string | null, mapView: boolean) {
     return <AuthContext.Provider value={{ status: userId ? 'signed-in' : 'signed-out', userId, email: null,
       username: null, configured: true, signIn: vi.fn(), signOut: vi.fn(), signUp: vi.fn() }}>
-      <OwnPinsProvider backend={pins}>
+      <OwnPinsProvider backend={pins}><PinSettingsContext.Provider value={settings}>
         <MapContext.Provider value={{ map: map as unknown as MapLibreMap, mapView }}><PinTools /></MapContext.Provider>
-      </OwnPinsProvider>
+      </PinSettingsContext.Provider></OwnPinsProvider>
     </AuthContext.Provider>
   }
   const view = render(tree(initialUser, true))
@@ -114,7 +115,7 @@ it('requests once on demand, centres the camera, shows an unsaved pin and sends 
   expect(createPin).not.toHaveBeenCalled()
   click('Continue to details')
   expect(map.container.querySelector('.pin-draft-marker')).toBeNull()
-  expect((screen.getByRole('radio', { name: 'Private (default)' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('radio', { name: 'Private' }) as HTMLInputElement).checked).toBe(true)
   expect(screen.queryByText(/including guests.*exact coordinates/)).toBeNull()
   expect(createPin).not.toHaveBeenCalled()
   nameSpot()
@@ -163,7 +164,7 @@ it('keeps the selected spot after a restricted-area rejection and saves privatel
   click('Save fishing spot')
   expect(await screen.findByText(RESTRICTED_AREA_MESSAGE)).toBeTruthy()
   expect(screen.queryByText('Fishing spot saved.')).toBeNull()
-  fireEvent.click(screen.getByRole('radio', { name: 'Private (default)' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Private' }))
   expect(createPin).toHaveBeenCalledTimes(1)
   click('Save fishing spot')
   await screen.findByText('Fishing spot saved.')
@@ -329,4 +330,26 @@ it('times out even if the permission prompt never resolves and accepts only an e
   expect(map.jumpTo).not.toHaveBeenCalled()
   fix(3, 4, 25, 1)
   expect(map.jumpTo).toHaveBeenCalledExactlyOnceWith({ center: [4, 3], zoom: 12 })
+})
+
+it('uses the saved Public preference for GPS and keeps the reading and map adjustment unsaved', async () => {
+  const settings: PinSettingsBackend = { readDefaultVisibility: vi.fn(async () => 'public' as const), saveDefaultVisibility: vi.fn() }
+  const { createPin, tap } = setup('angler', settings)
+  startGPS()
+  fix()
+  expect(settings.readDefaultVisibility).not.toHaveBeenCalled()
+  expect(createPin).not.toHaveBeenCalled()
+  click('Continue to details')
+  await waitFor(() => expect((screen.getByLabelText('Public') as HTMLInputElement).checked).toBe(true))
+  expect(screen.getByText(/including guests.*exact coordinates/)).toBeTruthy()
+  nameSpot()
+  click('Adjust on map')
+  tap(15, 55)
+  expect(createPin).not.toHaveBeenCalled()
+  click('Continue to details')
+  click('Save fishing spot')
+  await screen.findByText('Fishing spot saved.')
+  expect(createPin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ latitude: 55, longitude: 15, visibility: 'public' }))
+  expect(settings.readDefaultVisibility).toHaveBeenCalledOnce()
+  expect(settings.saveDefaultVisibility).not.toHaveBeenCalled()
 })

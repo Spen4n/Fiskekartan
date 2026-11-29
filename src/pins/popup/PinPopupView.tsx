@@ -18,7 +18,7 @@ import PinSlot3D from './PinSlot3D'
 import PinSpeciesView from './PinSpeciesView'
 import './pinPopup.css'
 
-const PERMIT_LABEL = { yes: 'Yes', no: 'No', unknown: 'Unknown' } as const
+const PERMIT_LABEL = { yes: 'Yes', no: 'No', unknown: "Don't know" } as const
 /** Thumbnails in the strip; the gallery window shows all of them. */
 export const GALLERY_STRIP_COUNT = 3
 
@@ -130,7 +130,6 @@ export default function PinPopupView(props: PinPopupViewProps) {
                   )}
                   <p className="pin-popup__permit">
                     Fishing permit: {permit}
-                    {props.permitInfo ? ` · ${props.permitInfo}` : ''}
                   </p>
                   {props.onViewOnMap && (
                     <button type="button" className="pin-popup__link" onClick={props.onViewOnMap}>
@@ -171,6 +170,12 @@ export default function PinPopupView(props: PinPopupViewProps) {
 
           {showPin && (
             <>
+              {props.permitInfo?.trim() && (
+                <section className="pin-popup__box" aria-label="Fishing permit information">
+                  <h3 className="pin-popup__section-title">Fishing permit information</h3>
+                  <p>{props.permitInfo}</p>
+                </section>
+              )}
               <div className="pin-popup__boxes">
                 <section className="pin-popup__box pin-popup__box--description" aria-label="Description">
                   <h3 className="pin-popup__section-title">Description</h3>

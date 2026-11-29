@@ -46,12 +46,18 @@ export interface AuthBackend {
 export type PinVisibility = 'private' | 'public'
 export type PermitRequired = 'yes' | 'no' | 'unknown'
 
+export interface PinSettingsBackend {
+  readDefaultVisibility(userId: string, signal: AbortSignal): Promise<PinVisibility>
+  saveDefaultVisibility(userId: string, visibility: PinVisibility): Promise<void>
+}
+
 /** Arguments of `public.create_pin` that the create form fills in. */
 export interface NewPinInput {
   name: string
   latitude: number
   longitude: number
   permitRequired: PermitRequired
+  permitInfo?: string
   visibility: PinVisibility
   /** Ordered `species_id`s (at most 15, approved, no duplicates). Sent as `p_species`; omitted means none. */
   species?: number[]
@@ -169,6 +175,7 @@ export interface PinEdit {
   changes: {
     name?: string
     permit_required?: PermitRequired
+    permit_info?: string | null
     description?: string | null
     note?: string | null
     species?: number[]

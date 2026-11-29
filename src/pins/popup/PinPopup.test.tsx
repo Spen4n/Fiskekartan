@@ -350,7 +350,7 @@ describe('pin popup edit dialog', () => {
     expect((dialog.getByLabelText('Private notes') as HTMLTextAreaElement).value).toBe('secret spot')
     expect(await dialog.findByText('Northern pike')).toBeTruthy()
     expect((dialog.getByLabelText('No') as HTMLInputElement).checked).toBe(true)
-    expect((dialog.getByLabelText('Private (default)') as HTMLInputElement).checked).toBe(true)
+    expect((dialog.getByLabelText('Private') as HTMLInputElement).checked).toBe(true)
   })
 
   it('sends changed fields and target visibility in one call, shows the publication notice, then reloads', async () => {
@@ -380,6 +380,27 @@ describe('pin popup edit dialog', () => {
     expect(listOwnPins.mock.calls.length).toBeGreaterThan(reloadsBefore)
   })
 
+  it.each([
+    { before: null, after: 'Club office', expected: 'Club office', copy: false },
+    { before: 'Old rules', after: 'New rules', expected: 'New rules', copy: false },
+    { before: 'Old rules', after: ' ', expected: null, copy: false },
+    { before: 'Saved rules', after: 'My copy', expected: 'My copy', copy: true },
+  ])('loads and atomically saves permit information $before → $expected', async ({before,after,expected,copy}) => {
+    const user = userEvent.setup()
+    const pinType = copy ? 'favorite' : 'normal'
+    const pin = details({visibility:'private', pinType, permitInfo:before})
+    const {popup} = ownerSetup({own:[ownPin({visibility:'private', pinType})],
+      popup:{getPinDetails:vi.fn(async () => ({pin, error:null}))}})
+    const dialog = await openEdit(user)
+    const field = dialog.getByLabelText<HTMLTextAreaElement>('Fishing permit information (optional)')
+    expect(field.value).toBe(before ?? '')
+    if (copy) expect(dialog.queryByLabelText('Public')).toBeNull()
+    fireEvent.change(field,{target:{value:after}})
+    await user.click(dialog.getByRole('button', {name:'Save changes'}))
+    await waitFor(() => expect(popup.savePinEdit).toHaveBeenCalledExactlyOnceWith('p1',
+      expect.objectContaining({ visibility:'private', changes:{permit_info:expected} })))
+  })
+
   it('an unchanged part is not saved; an emptied note deletes the row', async () => {
     const user = userEvent.setup()
     const { popup, pins } = ownerSetup()
@@ -401,7 +422,7 @@ describe('pin popup edit dialog', () => {
     const { pins, images, listOwnPins } = setup({ own: [ownPin()], popup: { savePinEdit } })
     const dialog = await openEdit(user)
     const loads = listOwnPins.mock.calls.length
-    await user.click(dialog.getByLabelText('Private (default)'))
+    await user.click(dialog.getByLabelText('Private'))
     await user.type(dialog.getByLabelText('Description'), ' private draft')
     await user.type(dialog.getByLabelText('Private notes'), '!')
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
@@ -527,7 +548,7 @@ describe('PinPopupView', () => {
     )
     expect(screen.getByRole('region', { name: '3D pin preview' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Spot')
-    expect(screen.getByText('Fishing permit: Unknown')).toBeTruthy()
+    expect(screen.getByText("Fishing permit: Don't know")).toBeTruthy()
     expect(screen.getByText('Someone').closest('p')?.textContent).toBe('Created by Someone')
     expect(within(screen.getByRole('region', { name: 'Description' })).getByText('Nice bay')).toBeTruthy()
     const gallery = screen.getByRole('region', { name: 'Image gallery' })
@@ -566,6 +587,20 @@ describe('PinPopupView', () => {
     render(<PinPopupView {...base} canDelete onDelete={vi.fn()} onEdit={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Delete fishing spot' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Edit fishing spot' })).toBeTruthy()
+  })
+
+  it('renders permit rules as literal text and omits the section when blank', () => {
+    const rules = '<b>Club card</b> & visitor pass.\n' + 'å'.repeat(460)
+    const view = render(<PinPopupView {...base} permitRequired="yes" permitInfo={rules} />)
+    const section = screen.getByRole('region', {name:'Fishing permit information'})
+    expect(section.querySelector('p')?.textContent).toBe(rules)
+    expect(section.querySelector('b')).toBeNull()
+    expect(screen.getByText('Fishing permit: Yes')).toBeTruthy()
+    for (const empty of [null, '', '  \n ']) {
+      view.rerender(<PinPopupView {...base} permitRequired="no" permitInfo={empty} />)
+      expect(screen.queryByRole('region', {name:'Fishing permit information'})).toBeNull()
+      expect(screen.getByText('Fishing permit: No')).toBeTruthy()
+    }
   })
 
   it('the favourite slot exists only with a number on a public pin (no fake heart)', () => {
