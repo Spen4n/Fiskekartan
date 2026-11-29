@@ -84,23 +84,19 @@ Plain values and callbacks only; no backend imports. Key props: `status`, `messa
 
 ## Edit dialog (pencil, owner only)
 
-`EditPinForm` (in `src/pins/forms/`) edits name, fishing permit, description, private notes, species (`SpeciesPicker`,
-ordered, max 15) and visibility. Position and photos are not edited here.
+The pencil opens after the owner’s pin fields, note and species have loaded. Positions are fixed at creation.
+The owner can change the name, permit, description, private note, ordered species and photos. Normal pins also
+have a visibility selector. Favourite copies stay private.
 
-- Pencil is shown (`canEdit`) only for the owner once the pin, the private note and the species list have loaded, so
-  a save can never overwrite data that failed to load.
-- Only changed parts are saved, in this order: pin fields (direct UPDATE of granted columns, RLS `pins_own_update`)
-  -> private note (upsert; empty text deletes the row) -> species (`set_pin_species`) -> visibility
-  (`set_pin_visibility`). Backend calls: `PinPopupBackend.updatePin / savePrivateNote / setPinSpecies` and
-  `PinsBackend.setPinVisibility`.
-- A failed part does not stop the others. The dialog names each part that was not saved (using the mapped messages of
-  `describePinError`, e.g. restricted area) and keeps those edits; a second Save sends only what is still unsaved.
-  After any success the popup data and the own pins are reloaded.
-- Switching to Public shows `PUBLICATION_NOTICE`. Cancel / Escape asks "Discard your changes?" when something changed.
-- **Favourite copies** (Requirement 14.7, 14.8): the owner may edit name, permit, description, species and the private
-  note of the copy; there is no visibility part because a copy always stays private and cannot be published.
-  The dialog says that only the copy changes.
-- Not covered: position editing, photo management and `permit_info` (the create form has no such field either).
+- `save_pin_edit` takes the pin version, target visibility, changed fields, confirmed removals and new photo sizes
+  in one transaction. A stale version prompts the owner to reload. Retrying the same saved request returns its
+  reservations. Switching to Public shows `PUBLICATION_NOTICE`.
+- The editor lists occupied slots, including unfinished uploads. A hidden inherited photo shows only its slot.
+  The owner may release that slot after confirmation. Keeping the reference allows it to reappear when readable.
+- The picker prepares previews locally. After the database confirms the edit, `request-upload` signs each
+  assigned reservation and `process-upload` activates it. The dialog shows per-file progress and retries.
+  Closing after a save refreshes details, notes, species, images and the owner’s pin list.
+- An individual removal uses `remove_image_from_pin`. The existing whole-pin delete action follows D-41.
 
 ## Dependencies a redesign must respect
 

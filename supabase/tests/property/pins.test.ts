@@ -27,7 +27,7 @@ describe('step C database properties', () => {
   it('Property 8: public writes inside a valid zone fail on every path; private pins are allowed', async () => {
     const offset = fc.double({ min: -0.4, max: 0.4, noNaN: true })
     await fc.assert(
-      fc.asyncProperty(offset, offset, fc.constantFrom('insert', 'publish', 'move'), async (dLat, dLng, path) => {
+      fc.asyncProperty(offset, offset, fc.constantFrom('insert', 'publish', 'edit-publish'), async (dLat, dLng, path) => {
         await withRollback(async (tx) => {
           const uid = await createUser(tx, 'p8@example.test')
           await addZone(tx, 60, 15, 0.25)
@@ -40,10 +40,7 @@ describe('step C database properties', () => {
           const attempt =
             path === 'insert' ? () => createPin(tx, 'public', lat, lng)
             : path === 'publish' ? () => tx`select public.set_pin_visibility(${priv}, 'public')`
-            : async () => {
-                const pub = await createPin(tx, 'public', 61, 15) // outside the zone
-                await tx`update public.pins set latitude = ${lat}, longitude = ${lng} where pin_id = ${pub}`
-              }
+            : () => tx`select public.save_pin_edit(${priv}, gen_random_uuid(), (select updated_at from public.pins where pin_id = ${priv}), 'public', '{"description":"New details"}')`
           await tx`savepoint s`
           if (inside) {
             expect((await expectError(attempt)).code).toBe('FK003')
@@ -66,7 +63,7 @@ describe('step C database properties', () => {
       const [row] = await tx`select visibility from public.pins where pin_id = ${pub}`
       expect(row.visibility).toBe('public')
       await asUser(tx, uid)
-      await tx`update public.pins set name = 'Renamed' where pin_id = ${pub}` // editing without moving is allowed
+      await tx`select tests.edit_pin(${pub}, '{"name":"Renamed"}')` // editing without moving is allowed
     })
   })
 
@@ -170,7 +167,7 @@ describe('step C database properties', () => {
   // Validates: Requirements 13.7, 13.8 (self-favourite part in task 11.6)
   it('Property 13: edits and deletions consume no quota and deleting restores none', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(fc.constantFrom('edit', 'move', 'delete', 'unpublish'), { maxLength: 8 }), async (ops) => {
+      fc.asyncProperty(fc.array(fc.constantFrom('edit', 'delete', 'unpublish'), { maxLength: 8 }), async (ops) => {
         await withRollback(async (tx) => {
           const uid = await createUser(tx, 'p13@example.test')
           await asUser(tx, uid)
@@ -186,8 +183,7 @@ describe('step C database properties', () => {
             const pin = pins[i % pins.length]
             const exists = (await tx`select 1 from public.pins where pin_id = ${pin}`).length > 0
             if (!exists) continue
-            if (op === 'edit') await tx`update public.pins set name = ${'Edit ' + i}, description = 'd' where pin_id = ${pin}`
-            if (op === 'move') await tx`update public.pins set latitude = 57.6 where pin_id = ${pin}`
+            if (op === 'edit') await tx`select tests.edit_pin(${pin}, jsonb_build_object('name', ${'Edit ' + i}::text, 'description', 'd'))`
             if (op === 'unpublish') await tx`select public.set_pin_visibility(${pin}, 'private')`
             if (op === 'delete') await tx`select public.delete_own_pin(${pin})`
           }
@@ -203,7 +199,7 @@ describe('step C database properties', () => {
   // Validates: Requirements 2.14, 2.15, 2.16
   it('Property 18: direct changes of protected columns fail and leave data unchanged', async () => {
     const column = fc.constantFrom(
-      ['owner_id', 'gen_random_uuid()'], ['pin_type', `'favorite'`], ['original_pin_id', 'gen_random_uuid()'],
+      ['latitude', '57.6'], ['longitude', '16.2'], ['owner_id', 'gen_random_uuid()'], ['pin_type', `'favorite'`], ['original_pin_id', 'gen_random_uuid()'],
       ['visibility', `'private'`], ['visibility', `'public'`], ['pin_design_snapshot', `'{}'::jsonb`], ['is_favorite', 'true'],
       ['pin_id', 'gen_random_uuid()'], ['created_at', 'now()'],
     )

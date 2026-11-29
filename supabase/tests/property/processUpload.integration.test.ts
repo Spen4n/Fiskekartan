@@ -86,15 +86,16 @@ async function makeUser(label: string): Promise<ApiUser> {
   expect(login.status, 'sign in').toBe(200)
   return { id, token: jsonOf(login).access_token as string }
 }
-async function newPin(): Promise<string> {
-  const r = await call('/rest/v1/rpc/create_pin', { method: 'POST', token: user.token, json: { p_name: 'Process', p_latitude: 57.5, p_longitude: 15.5, p_permit_required: 'yes', p_visibility: 'private' } })
+async function newPin(visibility: 'private' | 'public' = 'private'): Promise<string> {
+  const r = await call('/rest/v1/rpc/create_pin', { method: 'POST', token: user.token, json: { p_name: 'Process', p_latitude: 57.5, p_longitude: 15.5, p_permit_required: 'yes', p_visibility: visibility } })
   expect(r.status, r.body.toString('utf8')).toBe(200)
   return jsonOf(r) as string
 }
 /** request-upload plus the signed upload of the raw bytes, as the web client does. */
-async function upload(bytes: Uint8Array, contentType: string): Promise<{ imageId: string; rawPath: string }> {
-  const pin = await newPin()
-  const ru = await call('/functions/v1/request-upload', { method: 'POST', token: user.token, json: { pin_id: pin, content_type: contentType, byte_size: bytes.length } })
+async function upload(bytes: Uint8Array, contentType: string, reserved?: { pin: string; id: string }): Promise<{ imageId: string; rawPath: string }> {
+  const body = reserved ? { pin_id: reserved.pin, reserved_image_id: reserved.id }
+    : { pin_id: await newPin(), content_type: contentType, byte_size: bytes.length }
+  const ru = await call('/functions/v1/request-upload', { method: 'POST', token: user.token, json: body })
   expect(ru.status, ru.body.toString('utf8')).toBe(200)
   const j = jsonOf(ru) as { image_id: string; path: string; token: string }
   const form = new FormData()
@@ -181,6 +182,39 @@ describe('process-upload: full flow over HTTP (Requirements 17.5, 17.6, 17.11)',
     expect(Math.max(dims!.width, dims!.height), 'longest side').toBeLessThanOrEqual(2048)
     return dims!
   }
+
+  it('saves an existing spot privately, signs only the owner’s reserved ID, processes it and removes just its reference', async () => {
+    const pin = await newPin('public')
+    const jpeg = await spikeImage('jpeg', 100, 80, 1)
+    const readPin = () => call(`/rest/v1/pins?pin_id=eq.${pin}&select=updated_at,visibility`, { token: user.token })
+    const edit = async (changes: object) => {
+      const read = await readPin()
+      expect(read.status).toBe(200)
+      return call('/rest/v1/rpc/save_pin_edit', { method: 'POST', token: user.token, json: {
+        p_pin_id: pin, p_edit_id: randomUUID(), p_expected_updated_at: jsonOf(read)[0].updated_at,
+        p_visibility: 'private', ...changes,
+      } })
+    }
+    const saved = await edit({ p_changes: { description: 'Owner edit' }, p_photo_sizes: [jpeg.length] })
+    expect(saved.status).toBe(200)
+    const [id] = jsonOf(saved)
+    const guestRead = await call(`/rest/v1/pins?pin_id=eq.${pin}&select=pin_id`)
+    expect(guestRead.status).toBe(200)
+    expect(jsonOf(guestRead)).toEqual([])
+
+    const outsider = await makeUser('edit_other')
+    const denied = await call('/functions/v1/request-upload', { method: 'POST', token: outsider.token,
+      json: { pin_id: pin, reserved_image_id: id } })
+    expect(denied.status).toBe(403)
+    expect(jsonOf(denied)).toEqual({ error: 'not_owner' })
+    const { imageId } = await upload(jpeg, 'image/jpeg', { pin, id })
+    expect(imageId).toBe(id)
+    expect((await processUpload(id)).status).toBe(200)
+    await expectCleanWebp(id)
+    expect((await edit({ p_remove_images: [id] })).status).toBe(200)
+    expect(await slotCount(id)).toBe(0)
+    expect(jsonOf(await readPin())).toHaveLength(1)
+  })
 
   it('JPEG with EXIF orientation 6 and GPS: output is a clean, rotated WebP', async () => {
     const jpeg = await spikeImage('jpeg', 1200, 900, 6)

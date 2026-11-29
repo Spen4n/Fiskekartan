@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth'
 import { describePinError, SESSION_MESSAGE, type PermitRequired, type PinVisibility } from '../api'
 import { useSpeciesBackend } from '../../species/SpeciesContext'
 import { usePinImagesBackend } from '../gallery/PinImagesContext'
-import { prepareImage } from '../gallery/prepareImage'
-import { uploadPhoto } from '../gallery/uploadPhoto'
+import { usePinPhotos } from '../gallery/usePinPhotos'
+import { PhotoPicker, PhotoProgress } from '../gallery/PinPhotoQueue'
 import { useOwnPins } from '../OwnPinsContext'
 import SpeciesPicker from '../species/SpeciesPicker'
 import {
@@ -30,28 +30,8 @@ export interface CreatePinFormProps {
 
 export { DESCRIPTION_HELP, MAX_DESCRIPTION, MAX_NOTE, NOTE_HELP }
 
-export const MAX_PHOTOS = 7
-export const PHOTO_LIMIT_MESSAGE = 'You can add up to 7 photos.'
+export { MAX_PHOTOS, PHOTO_LIMIT_MESSAGE } from '../gallery/usePinPhotos'
 export const CLOSE_WHILE_UPLOADING_MESSAGE = 'Uploads are still running. Close anyway?'
-
-type PhotoStatus = 'ready' | 'waiting' | 'uploading' | 'processing' | 'done' | 'failed'
-
-interface PhotoItem {
-  key: number
-  blob: Blob
-  previewUrl: string
-  status: PhotoStatus
-  message?: string
-  /** Set when only processing failed transiently: the retry re-runs process-upload for this image. */
-  resumeImageId?: string
-}
-
-const STATUS_TEXT: Record<Exclude<PhotoStatus, 'failed' | 'ready'>, string> = {
-  waiting: 'Waiting',
-  uploading: 'Uploading…',
-  processing: 'Processing…',
-  done: 'Done',
-}
 
 function plural(n: number): string {
   return n === 1 ? '1 photo' : `${n} photos`
@@ -81,30 +61,17 @@ export default function CreatePinForm({
   const mounted = useRef(true)
   const savingRef = useRef(false)
 
-  // Photos. The ref is the source of truth (the upload loop keeps running after the form unmounts).
-  const [photos, setPhotos] = useState<PhotoItem[]>([])
-  const photosRef = useRef<PhotoItem[]>([])
-  const [preparing, setPreparing] = useState(0)
-  const pendingRef = useRef(0)
-  const prepareChain = useRef<Promise<void>>(Promise.resolve())
-  const nextKey = useRef(1)
-  const [photoProblems, setPhotoProblems] = useState<string[]>([])
-  const [uploading, setUploading] = useState(false)
-  const uploadingRef = useRef(false)
+  const queue = usePinPhotos(imagesBackend)
+  const { photos, preparing, uploading, uploadingRef } = queue
   const pinIdRef = useRef<string | null>(null)
   // Same value as pinIdRef, for rendering: the pin id once create_pin succeeded with photos ('' if unknown).
   const [createdPinId, setCreatedPinId] = useState<string | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
 
-  const updatePhotos = useCallback((change: (current: PhotoItem[]) => PhotoItem[]) => {
-    photosRef.current = change(photosRef.current)
-    if (mounted.current) setPhotos(photosRef.current)
-  }, [])
-
   const requestClose = useCallback(() => {
     if (uploadingRef.current) setConfirmClose(true)
     else onClose()
-  }, [onClose])
+  }, [onClose, uploadingRef])
 
   useEffect(() => {
     mounted.current = true
@@ -113,7 +80,6 @@ export default function CreatePinForm({
     return () => {
       mounted.current = false
       opener?.focus()
-      for (const photo of photosRef.current) URL.revokeObjectURL(photo.previewUrl)
     }
   }, [])
 
@@ -124,85 +90,6 @@ export default function CreatePinForm({
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [requestClose])
-
-  const photoCount = photos.length + preparing
-  const photosFull = photoCount >= MAX_PHOTOS
-
-  function onPickPhotos(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? [])
-    event.target.value = ''
-    if (files.length === 0 || pinIdRef.current) return
-    setPhotoProblems([])
-    const room = Math.max(0, MAX_PHOTOS - photosRef.current.length - pendingRef.current)
-    const accepted = files.slice(0, room)
-    if (accepted.length === 0) return
-    pendingRef.current += accepted.length
-    setPreparing(pendingRef.current)
-    // Prepared one after the other, in selection order, even across several selections.
-    prepareChain.current = prepareChain.current.then(async () => {
-      for (const file of accepted) {
-        try {
-          const prepared = await prepareImage(file)
-          if (mounted.current) {
-            updatePhotos((current) => [
-              ...current,
-              {
-                key: nextKey.current++,
-                blob: prepared.blob,
-                previewUrl: URL.createObjectURL(prepared.blob),
-                status: 'ready',
-              },
-            ])
-          }
-        } catch (problem) {
-          const message = problem instanceof Error ? problem.message : "This photo couldn't be read."
-          if (mounted.current) setPhotoProblems((current) => [...current, `${file.name || 'Photo'}: ${message}`])
-        }
-        pendingRef.current -= 1
-        if (mounted.current) setPreparing(pendingRef.current)
-      }
-    })
-  }
-
-  function removePhoto(key: number) {
-    if (pinIdRef.current) return
-    const target = photosRef.current.find((p) => p.key === key)
-    if (!target) return
-    URL.revokeObjectURL(target.previewUrl)
-    updatePhotos((current) => current.filter((p) => p.key !== key))
-  }
-
-  /** Uploads every waiting or failed photo, one at a time, in list order. Done photos are never touched. */
-  async function runUploads() {
-    const pinId = pinIdRef.current
-    if (!pinId || !imagesBackend || uploadingRef.current) return
-    const keys = photosRef.current.filter((p) => p.status === 'waiting' || p.status === 'failed').map((p) => p.key)
-    if (keys.length === 0) return
-    uploadingRef.current = true
-    if (mounted.current) setUploading(true)
-    updatePhotos((current) =>
-      current.map((p) => (keys.includes(p.key) ? { ...p, status: 'waiting', message: undefined } : p)),
-    )
-    for (const key of keys) {
-      const item = photosRef.current.find((p) => p.key === key)
-      if (!item || item.status === 'done') continue
-      const outcome = await uploadPhoto(imagesBackend, pinId, item.blob, {
-        resumeImageId: item.resumeImageId,
-        onStage: (stage) => updatePhotos((current) => current.map((p) => (p.key === key ? { ...p, status: stage } : p))),
-      })
-      updatePhotos((current) =>
-        current.map((p) =>
-          p.key !== key
-            ? p
-            : outcome.ok
-              ? { ...p, status: 'done', message: undefined, resumeImageId: undefined }
-              : { ...p, status: 'failed', message: outcome.message, resumeImageId: outcome.resumeImageId },
-        ),
-      )
-    }
-    uploadingRef.current = false
-    if (mounted.current) setUploading(false)
-  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -239,18 +126,13 @@ export default function CreatePinForm({
     }
     savingRef.current = false
     if (!failure) reload()
-    if (!failure && photosRef.current.length > 0) {
+    if (!failure && photos.length > 0) {
       // The pin exists now. From here on Save is gone, so the pin cannot be created twice, and
       // photos are uploaded only for this pin id. A failed create_pin never reaches this point.
       pinIdRef.current = pinId ?? ''
       if (mounted.current) setCreatedPinId(pinId ?? '')
-      updatePhotos((current) => current.map((p) => ({ ...p, status: 'waiting' })))
       if (mounted.current) setSaving(false)
-      if (pinId) await runUploads()
-      else
-        updatePhotos((current) =>
-          current.map((p) => ({ ...p, status: 'failed', message: "The photo couldn't be uploaded. Please try again." })),
-        )
+      await queue.startUploads(pinId ?? '')
       return
     }
     if (!mounted.current) return
@@ -287,18 +169,7 @@ export default function CreatePinForm({
         <>
           <p role="status">{summary}</p>
           {created && photos.length > 0 && (
-            <ul className="pin-photos__status" aria-label="Photo upload progress">
-              {photos.map((photo, index) => (
-                <li key={photo.key}>
-                  Photo {index + 1}:{' '}
-                  {photo.status === 'failed'
-                    ? `Failed. ${photo.message ?? ''}`.trim()
-                    : photo.status === 'ready'
-                      ? 'Waiting'
-                      : STATUS_TEXT[photo.status]}
-                </li>
-              ))}
-            </ul>
+            <PhotoProgress photos={photos} />
           )}
           {confirmClose && (
             <div className="pin-form__confirm" role="alertdialog" aria-label="Close while uploading">
@@ -315,7 +186,7 @@ export default function CreatePinForm({
           )}
           <div className="pin-form__actions">
             {canRetry && (
-              <button type="button" className="pin-panel__button" onClick={() => void runUploads()}>
+              <button type="button" className="pin-panel__button" onClick={() => void queue.runUploads(createdPinId!)}>
                 Retry failed photos
               </button>
             )}
@@ -346,50 +217,7 @@ export default function CreatePinForm({
           <LongTextField kind="note" label="Private notes (optional)" value={note} onChange={setNote} />
           {speciesBackend && <SpeciesPicker value={speciesIds} onChange={setSpeciesIds} />}
           {imagesBackend && (
-            <div className="pin-photos">
-              <label>
-                Photos (optional)
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  disabled={photosFull}
-                  onChange={onPickPhotos}
-                  data-testid="pin-photo-input"
-                />
-              </label>
-              {photosFull && <p className="pin-form__hint">{PHOTO_LIMIT_MESSAGE}</p>}
-              {preparing > 0 && <p role="status">Preparing photos…</p>}
-              {photoProblems.length > 0 && (
-                <ul className="pin-photos__problems" aria-label="Photo problems">
-                  {photoProblems.map((text) => (
-                    <li key={text} className="pin-panel__error">
-                      {text}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {photos.length > 0 && (
-                <ul className="pin-photos__list" aria-label="Selected photos">
-                  {photos.map((photo, index) => (
-                    <li key={photo.key} className="pin-photos__item">
-                      <img src={photo.previewUrl} alt={`Photo ${index + 1} preview`} />
-                      <span className="pin-photos__number" aria-hidden="true">
-                        {index + 1}
-                      </span>
-                      <button
-                        type="button"
-                        className="pin-photos__remove"
-                        aria-label={`Remove photo ${index + 1}`}
-                        onClick={() => removePhoto(photo.key)}
-                      >
-                        ×
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            <PhotoPicker queue={queue} disabled={saving} />
           )}
           {visibility === 'public' && <p className="pin-form__notice">{PUBLICATION_NOTICE}</p>}
           <div className="pin-form__actions">

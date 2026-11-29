@@ -136,6 +136,7 @@ export interface SpeciesBackend {
 
 /** Fields of one pin the popup shows (columns granted on `public.pins`; row-level security applies). */
 export interface PinDetails {
+  updatedAt: string
   id: string
   name: string
   description: string | null
@@ -161,6 +162,24 @@ export interface PinOwnerInfo {
   publishedAt?: string | null
 }
 
+export interface PinEdit {
+  editId: string
+  expectedUpdatedAt: string
+  visibility: PinVisibility
+  changes: {
+    name?: string
+    permit_required?: PermitRequired
+    description?: string | null
+    note?: string | null
+    species?: number[]
+  }
+  removeImages: string[]
+  releaseSlots: number[]
+  photoSizes: number[]
+}
+
+export type EditPhotoSlot = PinImageSlot | { sortOrder: number; state: 'unavailable'; imageId: null }
+
 /** Reads and the delete action of the large pin popup (D-48). Never rejects on database errors. */
 export interface PinPopupBackend {
   /** `pin: null` without an error when the pin does not exist or the caller may not see it. */
@@ -171,18 +190,9 @@ export interface PinPopupBackend {
   getPrivateNote(pinId: string): Promise<{ note: string | null; error: BackendError | null }>
   /** `delete_own_pin(uuid)` (D-41). */
   deletePin(pinId: string): Promise<{ error: BackendError | null }>
-  /**
-   * Direct UPDATE of the granted `pins` columns (RLS `pins_own_update`). Only the given fields are
-   * changed; `description: null` clears it. Error code `not_found` when no row was updated (not the owner).
-   */
-  updatePin(
-    pinId: string,
-    fields: { name?: string; permitRequired?: PermitRequired; description?: string | null },
-  ): Promise<{ error: BackendError | null }>
-  /** Owner-only `pin_private_notes`: a text is upserted, `null` deletes the row (empty note = no row). */
-  savePrivateNote(pinId: string, note: string | null): Promise<{ error: BackendError | null }>
-  /** `set_pin_species(p_pin_id, p_species)`: replaces the ordered species list (max 15). */
-  setPinSpecies(pinId: string, speciesIds: number[]): Promise<{ error: BackendError | null }>
+  /** One atomic edit. Returned IDs are the reservations in file-selection order. */
+  savePinEdit(pinId: string, edit: PinEdit): Promise<{ imageIds: string[] | null; error: BackendError | null }>
+  listEditPhotos(pinId: string): Promise<{ slots: EditPhotoSlot[] | null; error: BackendError | null }>
 }
 
 export interface PinsBackend {
@@ -219,6 +229,7 @@ export interface PinImagesBackend {
     pinId: string,
     contentType: string,
     byteSize: number,
+    reservedImageId?: string,
   ): Promise<{ ticket: UploadTicket | null; error: BackendError | null }>
   /** Uploads the (already downscaled) file to `uploads-raw` with the signed token. */
   uploadRaw(ticket: UploadTicket, file: Blob): Promise<{ error: BackendError | null }>

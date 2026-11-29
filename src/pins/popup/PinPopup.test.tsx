@@ -30,6 +30,7 @@ vi.mock('three', async (importOriginal) =>
 const ANN = { id: 'ann', email: 'ann@example.test' }
 
 const details = (over: Partial<PinDetails> = {}): PinDetails => ({
+  updatedAt: '2026-11-26T10:00:00.123456Z',
   id: 'p1',
   name: 'Storsjöviken',
   description: 'A nice bay.',
@@ -93,9 +94,8 @@ function setup(options: Options = {}) {
     })),
     getPrivateNote: vi.fn(async () => ({ note: 'secret spot', error: null })),
     deletePin: vi.fn(async () => ({ error: null })),
-    updatePin: vi.fn(async () => ({ error: null })),
-    savePrivateNote: vi.fn(async () => ({ error: null })),
-    setPinSpecies: vi.fn(async () => ({ error: null })),
+    savePinEdit: vi.fn(async () => ({ imageIds: [], error: null })),
+    listEditPhotos: vi.fn(async () => ({ slots: [], error: null })),
     ...options.popup,
   }
   const images: PinImagesBackend = {
@@ -314,7 +314,7 @@ describe('pin popup edit dialog', () => {
     expect((dialog.getByLabelText('Private (default)') as HTMLInputElement).checked).toBe(true)
   })
 
-  it('saves only the changed parts, in order, shows the publication notice, then reloads', async () => {
+  it('sends changed fields and target visibility in one call, shows the publication notice, then reloads', async () => {
     const user = userEvent.setup()
     const { popup, pins, listOwnPins } = ownerSetup()
     const dialog = await openEdit(user)
@@ -331,17 +331,11 @@ describe('pin popup edit dialog', () => {
     expect(dialog.getByText(PUBLICATION_NOTICE)).toBeTruthy()
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull())
-    expect(popup.updatePin).toHaveBeenCalledWith('p1', { name: 'New name' })
-    expect(popup.savePrivateNote).toHaveBeenCalledWith('p1', 'new note')
-    expect(popup.setPinSpecies).toHaveBeenCalledWith('p1', [1])
-    expect(pins.setPinVisibility).toHaveBeenCalledWith('p1', 'public')
-    const order = [
-      (popup.updatePin as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
-      (popup.savePrivateNote as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
-      (popup.setPinSpecies as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
-      (pins.setPinVisibility as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
-    ]
-    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(popup.savePinEdit).toHaveBeenCalledExactlyOnceWith('p1', expect.objectContaining({
+      expectedUpdatedAt: '2026-11-26T10:00:00.123456Z', visibility: 'public',
+      changes: { name: 'New name', note: 'new note', species: [1] },
+    }))
+    expect(pins.setPinVisibility).not.toHaveBeenCalled()
     await waitFor(() => expect((popup.getPinDetails as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(detailsBefore))
     expect(listOwnPins.mock.calls.length).toBeGreaterThan(reloadsBefore)
   })
@@ -355,44 +349,62 @@ describe('pin popup edit dialog', () => {
     await user.clear(dialog.getByLabelText('Private notes'))
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull())
-    expect(popup.savePrivateNote).toHaveBeenCalledWith('p1', null)
-    expect(popup.updatePin).not.toHaveBeenCalled()
-    expect(popup.setPinSpecies).not.toHaveBeenCalled()
+    expect(popup.savePinEdit).toHaveBeenCalledExactlyOnceWith('p1', expect.objectContaining({ changes: { note: null } }))
     expect(pins.setPinVisibility).not.toHaveBeenCalled()
   })
 
-  it('names the part that failed, keeps the dialog, and a retry saves only the failed part', async () => {
+  it('keeps a public-to-private draft on an ambiguous reply and retries the identical atomic edit', async () => {
     const user = userEvent.setup()
-    const updatePin = vi
-      .fn()
-      .mockResolvedValueOnce({ error: { code: 'x', message: 'boom' } })
-      .mockResolvedValue({ error: null })
-    const { popup, listOwnPins } = ownerSetup({ popup: { updatePin } })
+    const savePinEdit = vi.fn<PinPopupBackend['savePinEdit']>()
+      .mockRejectedValueOnce(new Error('connection lost'))
+      .mockResolvedValue({ imageIds: [], error: null })
+    const { pins, images, listOwnPins } = setup({ own: [ownPin()], popup: { savePinEdit } })
     const dialog = await openEdit(user)
-    await dialog.findByText('Northern pike')
-    const reloadsBefore = listOwnPins.mock.calls.length
-    await user.type(dialog.getByLabelText('Place name'), '!')
+    const loads = listOwnPins.mock.calls.length
+    await user.click(dialog.getByLabelText('Private (default)'))
+    await user.type(dialog.getByLabelText('Description'), ' private draft')
     await user.type(dialog.getByLabelText('Private notes'), '!')
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
-    const alert = await dialog.findByText(/Name, permit and description wasn't saved/)
-    expect(alert.textContent).toContain('Your other changes were saved')
-    expect(screen.getByRole('dialog', { name: dialogName })).toBeTruthy()
-    expect(popup.savePrivateNote).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(listOwnPins.mock.calls.length).toBeGreaterThan(reloadsBefore))
+    expect(await dialog.findByText(/Could not confirm the save/)).toBeTruthy()
+    expect(dialog.queryByText(/Spot saved as private/)).toBeNull()
+    expect(listOwnPins.mock.calls.length).toBe(loads)
+    expect(images.requestUpload).not.toHaveBeenCalled()
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull())
-    expect(updatePin).toHaveBeenCalledTimes(2)
-    expect(popup.savePrivateNote).toHaveBeenCalledTimes(1)
+    expect(savePinEdit.mock.calls[1]).toEqual(savePinEdit.mock.calls[0])
+    expect(savePinEdit.mock.calls[0][1]).toMatchObject({ visibility: 'private',
+      changes: { description: 'A nice bay. private draft', note: 'secret spot!' } })
+    expect(pins.setPinVisibility).not.toHaveBeenCalled()
   })
 
-  it('shows the restricted-area message when the visibility change is refused', async () => {
+  it('shows the restricted-area message when publication is refused', async () => {
     const user = userEvent.setup()
-    const setPinVisibility = vi.fn(async () => ({ error: { code: 'FK003', message: 'restricted_area' } }))
-    ownerSetup({ pins: { setPinVisibility } })
+    ownerSetup({ popup: { savePinEdit: vi.fn(async () => ({ imageIds: null, error: { code: 'FK003', message: 'restricted_area' } })) } })
     const dialog = await openEdit(user)
     await user.click(dialog.getByLabelText('Public'))
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
-    expect((await dialog.findByText(/Visibility wasn't saved/)).textContent).toMatch(/restricted area/)
+    await waitFor(() => expect(dialog.getByRole('alert').textContent).toMatch(/restricted area/))
+  })
+
+  it('reloads the real popup gallery immediately after a single confirmed reference removal', async () => {
+    const user = userEvent.setup()
+    let ids = ['keep', 'remove']
+    const slots = () => ids.map((imageId, sortOrder) => ({ imageId, sortOrder, state: 'active' as const }))
+    const { popup } = ownerSetup({ popup: {
+      listEditPhotos: vi.fn(async () => ({ slots: slots(), error: null })),
+      savePinEdit: vi.fn<PinPopupBackend['savePinEdit']>(async (_pin, edit) => { ids = ids.filter(id => !edit.removeImages.includes(id)); return { imageIds: [], error: null } }),
+    }, images: {
+      listPinImages: vi.fn(async () => ({ slots: slots(), error: null })),
+      getImageUrls: vi.fn<PinImagesBackend['getImageUrls']>(async ids => ({ urls: Object.fromEntries(ids.map(id => [id, '/photo/' + id])), error: null })),
+    } })
+    const dialog = await openEdit(user)
+    await user.click(await dialog.findByRole('button', { name: 'Remove saved photo 2' }))
+    await user.click(dialog.getByRole('button', { name: 'Confirm removal' }))
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(document.querySelector('img[src="/photo/keep"]')).toBeTruthy())
+    expect(document.querySelector('img[src="/photo/remove"]')).toBeNull()
+    expect(screen.getByRole('dialog', { name: /Storsjöviken/ })).toBeTruthy()
+    expect(popup.deletePin).not.toHaveBeenCalled()
   })
 
   it('Cancel closes a clean dialog; a dirty one asks first, Keep editing stays, Discard saves nothing', async () => {
@@ -412,7 +424,7 @@ describe('pin popup edit dialog', () => {
     await user.click(dialog.getByRole('button', { name: 'Discard' }))
     expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull()
     expect(screen.getByRole('dialog', { name: /Storsjöviken/ })).toBeTruthy()
-    expect(popup.updatePin).not.toHaveBeenCalled()
+    expect(popup.savePinEdit).not.toHaveBeenCalled()
   })
 
   it('a favourite copy has no visibility part and says that only the copy changes', async () => {
@@ -427,7 +439,7 @@ describe('pin popup edit dialog', () => {
     expect(dialog.getByText(/saved copy/)).toBeTruthy()
     await user.type(dialog.getByLabelText('Place name'), '!')
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(popup.updatePin).toHaveBeenCalledWith('p1', { name: 'Storsjöviken!' }))
+    await waitFor(() => expect(popup.savePinEdit).toHaveBeenCalledWith('p1', expect.objectContaining({ changes: { name: 'Storsjöviken!' }, visibility: 'private' })))
     expect(pins.setPinVisibility).not.toHaveBeenCalled()
   })
 })

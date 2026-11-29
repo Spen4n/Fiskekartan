@@ -24,6 +24,7 @@ vi.mock('three', async (importOriginal) =>
 void fakeWebGL
 
 const details = (over: Partial<PinDetails> = {}): PinDetails => ({
+  updatedAt: '2026-11-26T10:00:00.123456Z',
   id: 'p1',
   name: 'Storsjöviken',
   description: null,
@@ -71,9 +72,8 @@ function setup(opts: { details?: PinDetails; info?: PinOwnerInfo | null; withPro
     getPinOwnerInfo: vi.fn(async () => ({ info: opts.info === undefined ? info() : opts.info, error: null })),
     getPrivateNote: vi.fn(async () => ({ note: null, error: null })),
     deletePin: vi.fn(),
-    updatePin: vi.fn(),
-    savePrivateNote: vi.fn(),
-    setPinSpecies: vi.fn(),
+    savePinEdit: vi.fn(async () => ({ imageIds: [], error: null })),
+    listEditPhotos: vi.fn(async () => ({ slots: [], error: null })),
   }
   const images: PinImagesBackend = {
     requestUpload: vi.fn(),

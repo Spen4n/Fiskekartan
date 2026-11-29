@@ -30,7 +30,9 @@ insert into tests.function_allowlist values
   ('authenticated', 'create_pin(text,double precision,double precision,text,text,text,text,integer[],text)'),
   ('authenticated', 'set_pin_visibility(uuid,text)'),
   ('authenticated', 'delete_own_pin(uuid)'),  -- D-41: the boolean parameter was dropped (task 30.1)
-  ('authenticated', 'set_pin_species(uuid,integer[])'),
+  ('authenticated', 'list_pin_edit_photos(uuid)'),
+  ('authenticated', 'save_pin_edit(uuid,uuid,timestamp with time zone,text,jsonb,uuid[],integer[],integer[])'),
+  ('authenticated', 'resume_pin_upload(uuid,uuid)'),
   ('anon', 'search_species(text,text)'), ('authenticated', 'search_species(text,text)'),
   ('anon', 'get_profile_favorite_total(uuid)'), ('authenticated', 'get_profile_favorite_total(uuid)'),
   ('anon', 'list_profile_pins(uuid,text,integer,timestamp with time zone,uuid)'),

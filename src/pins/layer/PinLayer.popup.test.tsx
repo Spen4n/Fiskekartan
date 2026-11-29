@@ -57,6 +57,7 @@ async function setup() {
   const popup: PinPopupBackend = {
     getPinDetails: vi.fn(async () => ({
       pin: {
+        updatedAt: '2026-11-26T10:00:00.123456Z',
         id: 'a',
         name: 'Alpha',
         description: null,
@@ -70,9 +71,8 @@ async function setup() {
     getPinOwnerInfo: vi.fn(async () => ({ info: { ownerUsername: 'Ann', design: FLOTET_V1, isOwn: true }, error: null })),
     getPrivateNote: vi.fn(async () => ({ note: null, error: null })),
     deletePin: vi.fn(async () => ({ error: null })),
-    updatePin: vi.fn(async () => ({ error: null })),
-    savePrivateNote: vi.fn(async () => ({ error: null })),
-    setPinSpecies: vi.fn(async () => ({ error: null })),
+    savePinEdit: vi.fn(async () => ({ imageIds: [], error: null })),
+    listEditPhotos: vi.fn(async () => ({ slots: [], error: null })),
   }
   render(
     <AuthProvider backend={auth}>

@@ -29,6 +29,10 @@ export const GENERIC_PIN_ERROR_MESSAGE =
 export function describePinError(error: BackendError | null | undefined): string {
   const code = (error?.code ?? '').toLowerCase()
   const text = `${code} ${error?.message ?? ''}`.toLowerCase()
+  if (text.includes('edit_conflict') || text.includes('image_not_found')) return 'This spot or its photo slots changed. Close and reload the saved spot before editing again.'
+  if (text.includes('uploads_pending')) return 'Finish or remove pending uploads before making the spot public.'
+  if (code === 'fk005' || text.includes('image_limit_reached')) return 'The spot has room for 7 photos. Check the occupied slots.'
+  if (code === 'fk002' || text.includes('not_owner')) return 'Only the owner can change this fishing spot.'
   if (text.includes('too_many_species')) return TOO_MANY_SPECIES_MESSAGE
   if (text.includes('unknown_species') || text.includes('duplicate_species')) return INVALID_SPECIES_MESSAGE
   if (code === 'fk001' || text.includes('quota_exceeded')) return QUOTA_MESSAGE

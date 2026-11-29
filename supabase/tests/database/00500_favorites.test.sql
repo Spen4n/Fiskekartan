@@ -37,7 +37,7 @@ select throws_ok(format('select public.favorite_pin(%L)', :'privpin'), 'P0002', 
 select throws_ok(format('select public.favorite_pin(%L)', :'copy'), 'P0002', 'pin_not_found', 'a favourite copy cannot be favourited');
 select throws_ok(format('select public.set_pin_visibility(%L, %L)', :'copy', 'public'), 'FK002', 'not_owner', 'a copy can never be published');
 select throws_ok(format('select public.toggle_own_favorite(%L)', :'copy'), 'FK002', 'not_owner', 'a copy cannot be self-favourited');
-select lives_ok(format('update public.pins set name = %L, description = %L where pin_id = %L', 'My copy', 'Edited copy', :'copy'), 'the copy owner edits the copy');
+select lives_ok(format('select tests.edit_pin(%L, jsonb_build_object(''name'', %L, ''description'', %L))', :'copy', 'My copy', 'Edited copy'), 'the copy owner edits the copy');
 select lives_ok(format('insert into public.pin_private_notes values (%L, %L)', :'copy', 'fan note'), 'the copy owner adds an own note');
 select tests.clear_auth();
 select is((select name from public.pins where pin_id = :'orig'), 'Original', 'editing the copy leaves the original unchanged');

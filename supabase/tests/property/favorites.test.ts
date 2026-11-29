@@ -112,7 +112,7 @@ describe('step D database properties', () => {
         let last = false
         for (let i = 0; i < n; i++) last = (await tx`select public.toggle_own_favorite(${id}) as v`)[0].v
         expect(last).toBe(n % 2 === 1)
-        await tx`update public.pins set name = 'Still editable' where pin_id = ${id}`
+        await tx`select tests.edit_pin(${id}, '{"name":"Still editable"}')`
         await asUser(tx, other)
         await tx`savepoint s`
         expect((await expectError(() => tx`select public.toggle_own_favorite(${id})`)).code).toBe('FK002')

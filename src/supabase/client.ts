@@ -3,6 +3,7 @@ import type {
   AuthBackend,
   AuthUser,
   BackendError,
+  EditPhotoSlot,
   PermitRequired,
   PinDesignBackend,
   PinImagesBackend,
@@ -207,9 +208,11 @@ export async function signStoragePaths(
  */
 export function createSupabasePinImagesBackend(client: SupabaseClient): PinImagesBackend {
   return {
-    async requestUpload(pinId, contentType, byteSize) {
+    async requestUpload(pinId, contentType, byteSize, reservedImageId) {
       const { data, error } = await client.functions.invoke('request-upload', {
-        body: { pin_id: pinId, content_type: contentType, byte_size: byteSize },
+        body: reservedImageId
+          ? { pin_id: pinId, reserved_image_id: reservedImageId }
+          : { pin_id: pinId, content_type: contentType, byte_size: byteSize },
       })
       if (error) {
         const answer = await readFunctionError(error)
@@ -399,12 +402,13 @@ export function createSupabasePinPopupBackend(client: SupabaseClient): PinPopupB
     async getPinDetails(pinId) {
       const { data, error } = await client
         .from('pins')
-        .select('pin_id, name, description, permit_required, permit_info, visibility, pin_type, latitude, longitude')
+        .select('pin_id, name, description, permit_required, permit_info, visibility, pin_type, latitude, longitude, updated_at')
         .eq('pin_id', pinId)
         .maybeSingle()
       if (error) return { pin: null, error: toBackendError(error) }
       if (!data) return { pin: null, error: null }
       const row = data as {
+        updated_at: string
         pin_id: string
         name: string
         description: string | null
@@ -417,6 +421,7 @@ export function createSupabasePinPopupBackend(client: SupabaseClient): PinPopupB
       }
       return {
         pin: {
+          updatedAt: row.updated_at,
           latitude: row.latitude,
           longitude: row.longitude,
           id: row.pin_id,
@@ -464,28 +469,33 @@ export function createSupabasePinPopupBackend(client: SupabaseClient): PinPopupB
       const { error } = await client.rpc('delete_own_pin', { p_pin_id: pinId })
       return { error: error ? toBackendError(error) : null }
     },
-    async updatePin(pinId, fields) {
-      const patch: Record<string, unknown> = {}
-      if (fields.name !== undefined) patch.name = fields.name
-      if (fields.permitRequired !== undefined) patch.permit_required = fields.permitRequired
-      if (fields.description !== undefined) patch.description = fields.description
-      if (Object.keys(patch).length === 0) return { error: null }
-      const { data, error } = await client.from('pins').update(patch).eq('pin_id', pinId).select('pin_id')
-      if (error) return { error: toBackendError(error) }
-      // RLS turns "not your pin" into zero updated rows instead of an error.
-      if (!data || data.length === 0) return { error: { code: 'not_found', message: 'No pin was updated.' } }
-      return { error: null }
+    async savePinEdit(pinId, edit) {
+      const { data, error } = await client.rpc('save_pin_edit', {
+        p_pin_id: pinId, p_edit_id: edit.editId, p_expected_updated_at: edit.expectedUpdatedAt,
+        p_visibility: edit.visibility, p_changes: edit.changes, p_remove_images: edit.removeImages,
+        p_release_slots: edit.releaseSlots, p_photo_sizes: edit.photoSizes,
+      })
+      if (error) return { imageIds: null, error: toBackendError(error) }
+      if (!Array.isArray(data) || data.length !== edit.photoSizes.length || !data.every(id => typeof id === 'string')) {
+        return { imageIds: null, error: { code: 'unconfirmed_edit' } }
+      }
+      return { imageIds: data as string[], error: null }
     },
-    async savePrivateNote(pinId, note) {
-      const { error } =
-        note === null
-          ? await client.from('pin_private_notes').delete().eq('pin_id', pinId)
-          : await client.from('pin_private_notes').upsert({ pin_id: pinId, note }, { onConflict: 'pin_id' })
-      return { error: error ? toBackendError(error) : null }
-    },
-    async setPinSpecies(pinId, speciesIds) {
-      const { error } = await client.rpc('set_pin_species', { p_pin_id: pinId, p_species: speciesIds })
-      return { error: error ? toBackendError(error) : null }
+    async listEditPhotos(pinId) {
+      const { data, error } = await client.rpc('list_pin_edit_photos', { p_pin_id: pinId })
+      if (error) return { slots: null, error: toBackendError(error) }
+      const slots: EditPhotoSlot[] = []
+      if (!Array.isArray(data)) return { slots: null, error: { code: 'invalid_photo_slots' } }
+      for (const row of data) {
+        if (row.slot_state === 'unavailable') {
+          slots.push({ sortOrder: row.sort_order, state: 'unavailable', imageId: null })
+        } else if ((row.slot_state === 'active' || row.slot_state === 'reserved') && typeof row.image_id === 'string') {
+          slots.push({ sortOrder: row.sort_order, state: row.slot_state, imageId: row.image_id })
+        } else {
+          return { slots: null, error: { code: 'invalid_photo_slots' } }
+        }
+      }
+      return { slots, error: null }
     },
   }
 }

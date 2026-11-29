@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
-import { createSupabasePinImagesBackend, createSupabasePinsBackend } from './client'
+import { createSupabasePinImagesBackend, createSupabasePinPopupBackend, createSupabasePinsBackend } from './client'
 
 const row = (id: string, createdAt: string, visibility: 'private' | 'public') => ({
   pin_id: id,
@@ -65,5 +65,45 @@ describe('createSupabasePinImagesBackend.getImageUrls', () => {
     const result = await createSupabasePinImagesBackend(client).getImageUrls(['i1'])
     expect(result).toEqual({ urls: {}, error: null })
     expect(createSignedUrls).not.toHaveBeenCalled()
+  })
+})
+
+describe('existing pin edit contracts', () => {
+  const edit = { editId: 'attempt', expectedUpdatedAt: '2026-11-26T10:15:12.123456Z', visibility: 'private' as const,
+    changes: { description: 'Owner text', note: null }, removeImages: ['old'], releaseSlots: [], photoSizes: [123] }
+
+  it('sends one command with the exact version and all image changes', async () => {
+    const rpc = vi.fn(async () => ({ data: ['reserved'], error: null }))
+    const backend = createSupabasePinPopupBackend({ rpc } as unknown as SupabaseClient)
+    expect(await backend.savePinEdit('pin', edit)).toEqual({ imageIds: ['reserved'], error: null })
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('save_pin_edit', {
+      p_pin_id: 'pin', p_edit_id: 'attempt', p_expected_updated_at: edit.expectedUpdatedAt, p_visibility: 'private',
+      p_changes: edit.changes, p_remove_images: ['old'], p_release_slots: [], p_photo_sizes: [123],
+    })
+  })
+
+  it('treats a missing receipt as unconfirmed instead of a successful edit', async () => {
+    const rpc = vi.fn(async () => ({ data: [], error: null }))
+    const result = await createSupabasePinPopupBackend({ rpc } as unknown as SupabaseClient).savePinEdit('pin', edit)
+    expect(result).toEqual({ imageIds: null, error: { code: 'unconfirmed_edit' } })
+  })
+
+  it('keeps unavailable references opaque and preserves pending slots', async () => {
+    const rpc = vi.fn(async () => ({ data: [
+      { sort_order: 1, slot_state: 'unavailable', image_id: null },
+      { sort_order: 4, slot_state: 'reserved', image_id: 'pending' },
+    ], error: null }))
+    const backend = createSupabasePinPopupBackend({ rpc } as unknown as SupabaseClient)
+    expect((await backend.listEditPhotos('copy')).slots).toEqual([
+      { sortOrder: 1, state: 'unavailable', imageId: null }, { sortOrder: 4, state: 'reserved', imageId: 'pending' },
+    ])
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('list_pin_edit_photos', { p_pin_id: 'copy' })
+  })
+
+  it('the edit signing request cannot be mistaken for a new reservation by an old Edge Function', async () => {
+    const invoke = vi.fn(async () => ({ data: { image_id: 'id', path: 'own/id', sort_order: 2, token: 'ticket' }, error: null }))
+    const backend = createSupabasePinImagesBackend({ functions: { invoke } } as unknown as SupabaseClient)
+    expect((await backend.requestUpload('pin', 'image/jpeg', 123, 'id')).ticket?.imageId).toBe('id')
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('request-upload', { body: { pin_id: 'pin', reserved_image_id: 'id' } })
   })
 })

@@ -121,6 +121,13 @@ begin
 end
 $$;
 
+create or replace function tests.edit_pin(p_pin uuid, p_changes jsonb)
+returns uuid[] language sql security invoker set search_path = '' as $$
+  select public.save_pin_edit(p_pin, gen_random_uuid(),
+    (select updated_at from public.pins where pin_id = p_pin),
+    (select visibility from public.pins where pin_id = p_pin), p_changes)
+$$;
+
 grant execute on all functions in schema tests to anon, authenticated;
 
 select plan(1);

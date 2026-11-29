@@ -35,8 +35,8 @@ select throws_ok($$select public.create_pin('x', 1, 1, 'maybe')$$, '23514', null
 select throws_ok($$select public.create_pin('x', 1, 1, 'yes', repeat('p', 501))$$, '23514', null, 'permit info above 500 characters is rejected');
 select throws_ok($$select public.create_pin('x', 1, 1, 'yes', null, repeat('d', 2001))$$, '23514', null, 'description above 2000 characters is rejected');
 select throws_ok(format('select public.create_pin(%L, 1, 1, %L, null, null, null, array[%s])', 'x', 'yes', :draft), '22023', 'unknown_species', 'draft species cannot be attached');
-select throws_ok(format('select public.set_pin_species(%L, (select array_agg(g) from generate_series(1, 16) g))', :'priv'), '22023', 'too_many_species', 'more than 15 species is rejected');
-select lives_ok(format('select public.set_pin_species(%L, array[%s])', :'priv', :char), 'owner sets species on a pin');
+select throws_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', (select array_agg(g) from generate_series(1, 16) g)))', :'priv'), '22023', 'too_many_species', 'more than 15 species is rejected');
+select lives_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', array[%s]))', :'priv', :char), 'owner sets species on a pin');
 select lives_ok($$select public.create_pin('Tom anteckning', 1, 1, 'no', null, null, 'private', '{}', '')$$, 'an empty note is allowed');
 
 -- Protected writes (Property 18 examples)
@@ -51,7 +51,7 @@ select throws_ok($$select * from public.pin_registry$$, '42501', null, 'pin_regi
 select throws_ok($$select * from public.pin_activity_log$$, '42501', null, 'pin_activity_log is not readable');
 select throws_ok($$select owner_id from public.pins$$, '42501', null, 'owner_id is not selectable');
 select throws_ok($$delete from public.pins$$, '42501', null, 'pins cannot be deleted directly');
-select lives_ok(format('update public.pins set name = %L, description = %L where pin_id = %L', 'Augerumsån nedre', 'Edited', :'pub'), 'owner edits content columns');
+select lives_ok(format('select tests.edit_pin(%L, jsonb_build_object(''name'', %L, ''description'', %L))', :'pub', 'Augerumsån nedre', 'Edited'), 'owner edits content columns');
 select tests.clear_auth();
 select is((select count(*)::int from public.pin_activity_log where user_id = :'o'), 3, 'only the three successful creations consumed quota, not edits or failed calls');
 
@@ -60,7 +60,7 @@ select tests.authenticate_as(:'x');
 select is((select array_agg(pin_id) from public.pins), array[:'pub'::uuid], 'another user sees only the public pin');
 select is_empty($$select * from public.pin_private_notes$$, 'another user sees no notes, also on public pins');
 select is((select count(*)::int from public.pin_species), 2, 'species of visible pins only');
-select lives_ok(format('update public.pins set name = %L where pin_id = %L', 'hacked', :'pub'), 'update of a foreign pin runs');
+select throws_ok(format('update public.pins set name = %L where pin_id = %L', 'Changed', :'pub'), '42501', null, 'direct content updates are refused');
 select tests.clear_auth();
 select is((select name from public.pins where pin_id = :'pub'), 'Augerumsån nedre', 'but changes nothing on a foreign pin');
 select tests.authenticate_as(:'x');

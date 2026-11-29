@@ -54,7 +54,7 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
         }
       : undefined
 
-  const editOpen = editing && data.canEdit
+  const editOpen = editing && data.canEdit && data.updatedAt
   return (
     <div ref={rootRef}>
       <PinPopupView
@@ -88,6 +88,7 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
               pinId={pinId}
               pinType={data.pinType}
               initial={{
+                updatedAt: data.updatedAt!,
                 name: data.name,
                 permitRequired: data.permitRequired,
                 description: data.description ?? '',

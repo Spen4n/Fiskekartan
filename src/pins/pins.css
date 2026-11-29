@@ -221,3 +221,6 @@
   gap: 12px; padding: 16px; background: #021711e6;
 }
 .pin-photo-viewer img { max-width: 94vw; max-height: 80vh; object-fit: contain; border: 1px solid #a48954; border-radius: 6px; }
+
+.pin-edit__fields { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+.pin-edit__fields .pin-photos__status img { object-fit: cover; vertical-align: middle; margin-right: 8px; }

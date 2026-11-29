@@ -9,7 +9,7 @@ export type PhotoOutcome =
    * `resumeImageId` is set when the raw file is already uploaded and only processing failed
    * transiently: a retry re-runs process-upload for the same image instead of reserving another slot.
    */
-  | { ok: false; message: string; resumeImageId?: string }
+  | { ok: false; message: string; resumeImageId?: string; retryable?: boolean }
 
 export const UPLOAD_LIMIT_MESSAGE = 'This fishing spot already has 7 photos.'
 export const UPLOAD_NETWORK_MESSAGE = "The photo couldn't be uploaded. Check your connection and try again."
@@ -24,6 +24,8 @@ const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(reso
 
 function describeRequestError(code: string | undefined): string {
   switch (code) {
+    case 'upload_unavailable':
+      return 'This upload slot is no longer available. Reopen the editor to check the gallery.'
     case 'image_limit_reached':
       return UPLOAD_LIMIT_MESSAGE
     case 'not_authenticated':
@@ -45,6 +47,7 @@ export async function uploadPhoto(
   file: Blob,
   options: {
     resumeImageId?: string
+    reservedImageId?: string
     onStage?: (stage: PhotoStage) => void
     sleep?: (ms: number) => Promise<void>
   } = {},
@@ -54,14 +57,23 @@ export async function uploadPhoto(
 
   if (!imageId) {
     onStage?.('uploading')
+    const reserved = options.reservedImageId
     try {
-      const requested = await backend.requestUpload(pinId, file.type || 'image/jpeg', file.size)
-      if (requested.error || !requested.ticket) return { ok: false, message: describeRequestError(requested.error?.code) }
-      const uploaded = await backend.uploadRaw(requested.ticket, file)
-      if (uploaded.error) return { ok: false, message: UPLOAD_NETWORK_MESSAGE }
+      const requested = reserved
+        ? await backend.requestUpload(pinId, file.type || 'image/jpeg', file.size, reserved)
+        : await backend.requestUpload(pinId, file.type || 'image/jpeg', file.size)
+      if (requested.error || !requested.ticket) {
+        return { ok: false, message: describeRequestError(requested.error?.code),
+          retryable: !reserved || !['upload_unavailable', 'not_owner'].includes(requested.error?.code ?? '') }
+      }
+      if (reserved && requested.ticket.imageId !== reserved) return { ok: false, message: UPLOAD_GENERIC_MESSAGE }
       imageId = requested.ticket.imageId
+      const uploaded = await backend.uploadRaw(requested.ticket, file)
+      if (uploaded.error && !reserved) return { ok: false, message: UPLOAD_NETWORK_MESSAGE }
+      // For a reserved edit slot the upload response may be lost, or the raw file may
+      // already exist. Processing the same ID resolves both cases without overwriting it.
     } catch {
-      return { ok: false, message: UPLOAD_NETWORK_MESSAGE }
+      if (!reserved || !imageId) return { ok: false, message: UPLOAD_NETWORK_MESSAGE }
     }
   }
 
@@ -72,6 +84,8 @@ export async function uploadPhoto(
   return {
     ok: false,
     message: result.userMessage,
+    retryable: !options.reservedImageId || RESUMABLE_CODES.has(result.code) ||
+      result.code === 'upload_missing' || result.code === 'not_authenticated',
     ...(RESUMABLE_CODES.has(result.code) ? { resumeImageId: id } : {}),
   }
 }

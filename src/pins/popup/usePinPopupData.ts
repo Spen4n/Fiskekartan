@@ -12,14 +12,13 @@ import { useSpeciesBackend } from '../../species/SpeciesContext'
 import { useSpeciesNavigation } from '../../species/useSpeciesNavigation'
 import type { BackendError, OwnPin, PinDetails, PinOwnerInfo, Species } from '../../supabase/backend'
 import { describePinError } from '../api'
-import { usePinImagesBackend } from '../gallery/PinImagesContext'
+import { IMAGE_REFRESH_MS, usePinImagesBackend } from '../gallery/PinImagesContext'
 import { useOwnPins } from '../OwnPinsContext'
 import { usePinPopupBackend, type KnownPinFields } from './PinPopupContext'
 
 /** At most seven images per pin (Requirement 31.4). */
 export const MAX_POPUP_IMAGES = 7
-/** Signed URLs last 10 minutes; they are fetched again a little before that. */
-export const IMAGE_REFRESH_MS = 9 * 60 * 1000
+export { IMAGE_REFRESH_MS } from '../gallery/PinImagesContext'
 
 export const LOAD_ERROR_MESSAGE = "This fishing spot couldn't be loaded. Check your connection and try again."
 export const MISSING_MESSAGE = 'This fishing spot is not available.'
@@ -88,6 +87,7 @@ export interface PinPopupData {
    * The edit pencil may be shown: owner, pin loaded, and the private note and the species list were
    * read (saving over data that failed to load could overwrite it).
    */
+  updatedAt: string | null
   canEdit: boolean
   editing: boolean
   openEdit(): void
@@ -221,7 +221,7 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
 
   const details = loaded.details ?? undefined
   const pinType = ownPin?.pinType ?? details?.pinType ?? known?.pinType ?? 'normal'
-  const visibility = ownPin?.visibility ?? details?.visibility ?? known?.visibility ?? 'private'
+  const visibility = details?.visibility ?? ownPin?.visibility ?? known?.visibility ?? 'private'
 
   let status: PinPopupStatus = 'ready'
   let message: string | null = null
@@ -231,7 +231,7 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
   } else if (loaded.details === null) {
     status = 'missing'
     message = MISSING_MESSAGE
-  } else if (!details && !known && !ownPin) {
+  } else if (!details && (dataRound > 0 || (!known && !ownPin))) {
     status = 'loading'
   }
 
@@ -258,6 +258,8 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
   const openEdit = useCallback(() => setEditing(true), [])
   const closeEdit = useCallback(() => setEditing(false), [])
   const reloadAfterEdit = useCallback(() => {
+    setLoaded({})
+    setImageRound((n) => n + 1)
     setDataRound((n) => n + 1)
     reload()
   }, [reload])
@@ -301,7 +303,7 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
     message,
     name: details?.name ?? ownPin?.name ?? known?.name ?? '',
     description: details?.description ?? null,
-    permitRequired: ownPin?.permitRequired ?? details?.permitRequired ?? known?.permitRequired ?? 'unknown',
+    permitRequired: details?.permitRequired ?? ownPin?.permitRequired ?? known?.permitRequired ?? 'unknown',
     permitInfo: details?.permitInfo ?? null,
     visibility,
     pinType,
@@ -333,6 +335,7 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
     deleting,
     deleteError,
     deletePin,
+    updatedAt: details?.updatedAt ?? null,
     canEdit,
     editing,
     openEdit,

@@ -25,26 +25,26 @@ select public.create_pin('C', 3, 3, 'yes', null, null, 'private', array[:perch, 
 
 select is((select array_agg(species_id order by sort_order) from public.pin_species where pin_id = :'a'), array[:trout, :perch, :pike], 'create_pin keeps the given order');
 select is((select count(*)::int from public.pin_species where species_id = :perch), 3, 'one species is referenced by several pins');
-select lives_ok(format('select public.set_pin_species(%L, array[%s, %s, %s])', :'a', :pike, :trout, :perch), 'owner reorders the species');
-select is((select array_agg(species_id order by sort_order) from public.pin_species where pin_id = :'a'), array[:pike, :trout, :perch], 'set_pin_species keeps the new order');
+select lives_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', array[%s, %s, %s]))', :'a', :pike, :trout, :perch), 'owner reorders the species');
+select is((select array_agg(species_id order by sort_order) from public.pin_species where pin_id = :'a'), array[:pike, :trout, :perch], 'the edit keeps the new order');
 
 -- Duplicates and limits
 select throws_ok(format('select public.create_pin(%L, 1, 1, %L, null, null, null, array[%s, %s])', 'D', 'yes', :perch, :perch), '22023', 'duplicate_species', 'create_pin rejects a duplicate species');
-select throws_ok(format('select public.set_pin_species(%L, array[%s, %s])', :'a', :pike, :pike), '22023', 'duplicate_species', 'set_pin_species rejects a duplicate species');
+select throws_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', array[%s, %s]))', :'a', :pike, :pike), '22023', 'duplicate_species', 'the edit rejects a duplicate species');
 select is((select array_agg(species_id order by sort_order) from public.pin_species where pin_id = :'a'), array[:pike, :trout, :perch], 'a rejected change leaves the species as they were');
 select throws_ok(format('select public.create_pin(%L, 1, 1, %L, null, null, null, (select array_agg(g) from generate_series(1, 16) g))', 'E', 'yes'), '22023', 'too_many_species', 'create_pin rejects 16 species');
-select lives_ok(format('select public.set_pin_species(%L, (select array_agg(species_id order by species_id) from (select species_id from public.species where status = %L order by species_id limit 15) s))', :'a', 'approved'), 'exactly 15 species are allowed');
+select lives_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', (select array_agg(species_id order by species_id) from (select species_id from public.species where status = %L order by species_id limit 15) s)))', :'a', 'approved'), 'exactly 15 species are allowed');
 select is((select count(*)::int from public.pin_species where pin_id = :'a'), 15, 'all 15 species are stored');
 select is((select max(sort_order)::int from public.pin_species where pin_id = :'a'), 14, 'the 15th species has sort_order 14');
 
 -- Unapproved or unknown species
-select throws_ok(format('select public.set_pin_species(%L, array[%s])', :'a', :draft), '22023', 'unknown_species', 'a draft species is rejected');
-select throws_ok(format('select public.set_pin_species(%L, array[999999])', :'a'), '22023', 'unknown_species', 'a non-existent species id is rejected');
+select throws_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', array[%s]))', :'a', :draft), '22023', 'unknown_species', 'a draft species is rejected');
+select throws_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', array[999999]))', :'a'), '22023', 'unknown_species', 'a non-existent species id is rejected');
 select tests.clear_auth();
 
 -- Other users cannot change or read the species of a private pin
 select tests.authenticate_as(:'x');
-select throws_ok(format('select public.set_pin_species(%L, array[%s])', :'a', :perch), 'FK002', 'not_owner', 'another user cannot change the species of a pin');
+select throws_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', array[%s]))', :'a', :perch), 'FK002', 'not_owner', 'another user cannot change the species of a pin');
 select is((select count(*)::int from public.pin_species), 0, 'another user sees no species of private pins');
 select tests.clear_auth();
 select tests.as_anon();

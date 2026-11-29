@@ -105,7 +105,7 @@ export default function PinPopupView(props: PinPopupViewProps) {
               <h2 id="pin-popup-title" className="pin-popup__title">
                 {props.name || 'Fishing spot'}
               </h2>
-              {(props.visibility === 'public' || props.pinType === 'favorite') && (
+              {status === 'ready' && (props.visibility === 'public' || props.pinType === 'favorite') && (
                 <p className="pin-popup__badges">
                   {props.visibility === 'public' && <span className="pin-popup__badge">Public</span>}
                   {props.pinType === 'favorite' && <span className="pin-popup__badge">Saved copy</span>}
