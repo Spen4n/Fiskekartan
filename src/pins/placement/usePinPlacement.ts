@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
+import { SPOT_ZOOM } from '../../map/MapNavigationContext'
 import { normalizePosition } from '../forms/validation'
 import { isFlatMapMode } from '../layer/flatMapMode'
+import { requestDeviceLocation, type LocationError } from './deviceLocation'
 
 /** A pointer that moved further than this between press and click was a drag, not a tap. */
 const CLICK_SLOP_PX = 5
+// The browser's acquisition timeout excludes time spent waiting for permission.
+const REQUEST_DEADLINE_MS = 30_000
 
 export interface ContextMenuState {
   /** Viewport position of the right-click. */
@@ -17,48 +21,90 @@ export interface ContextMenuState {
 export interface Draft {
   latitude: number
   longitude: number
+  /** Metres reported by the device, null if unknown, omitted for a manual choice. */
+  accuracy?: number | null
 }
 
-export interface PinPlacement {
-  /** Placement mode: the next map click or tap picks the position. */
-  placing: boolean
-  menu: ContextMenuState | null
-  /** The chosen position; while set, the create form is open. */
-  draft: Draft | null
-  startPlacing(): void
-  cancelPlacing(): void
-  closeMenu(): void
-  /** Opens the create form at the right-clicked position and closes the menu. */
-  openFormAtMenu(): void
-  closeDraft(): void
-}
+type Flow = { step: 'idle' | 'pick' } | { step: 'review' | 'form'; position: Draft }
+type LocationStatus = 'idle' | 'pending' | LocationError
 
-/**
- * Placement state machine for new fishing spots.
- *
- * - Right-click (mouse only) opens a context menu; choosing its item sets the draft.
- * - Placement mode (started by the + button) turns the next click or tap into the draft.
- *   There is no long-press placement, and plain clicks outside placement mode do nothing.
- * - Placement happens only in Flat_Map_Mode. If the zoom drops below it during placement mode,
- *   the mode is cancelled, so a spot is never placed below zoom PROJECTION_TRANSITION_END.
- */
-export function usePinPlacement(map: MapLibreMap | null, flat: boolean): PinPlacement {
-  const [placing, setPlacing] = useState(false)
+/** A map click opens the form directly. A device reading first opens a draggable preview. */
+export function usePinPlacement(map: MapLibreMap | null, flat: boolean) {
+  const [flow, setFlow] = useState<Flow>({ step: 'idle' })
   const [menu, setMenu] = useState<ContextMenuState | null>(null)
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>('idle')
+  const pending = useRef<{ timer: number } | null>(null)
   const draggedRef = useRef(false)
   const downRef = useRef<{ x: number; y: number } | null>(null)
   const pointerTypeRef = useRef('mouse')
-  const draftOpenRef = useRef(false)
+  const picking = flow.step === 'pick' || flow.step === 'review'
+  const placing = picking && flat
+  const draft = 'position' in flow ? flow.position : null
+  const hasDraft = draft !== null
 
-  useEffect(() => {
-    draftOpenRef.current = draft !== null
-  }, [draft])
+  // getCurrentPosition has no abort handle. Disown the request synchronously so
+  // even a late result from a previous placement cannot move the camera or draft.
+  const cancelRequest = useCallback(() => {
+    if (pending.current) window.clearTimeout(pending.current.timer)
+    pending.current = null
+  }, [])
+  useLayoutEffect(() => cancelRequest, [map, flat, cancelRequest])
 
-  // A mode that is only valid in Flat_Map_Mode ends when the map leaves it.
-  const activePlacing = placing && flat
-  const activeMenu = menu
-  if (!flat && placing) setPlacing(false)
+  const cancelPlacing = useCallback(() => {
+    cancelRequest()
+    setLocationStatus('idle')
+    setFlow({ step: 'idle' })
+  }, [cancelRequest])
+
+  if (!flat && picking) {
+    // An empty placement ends at the globe. Keep an existing draft and its form fields.
+    setFlow(flow.step === 'review' ? { step: 'form', position: flow.position } : { step: 'idle' })
+    if (locationStatus !== 'denied') setLocationStatus('idle')
+  }
+
+  const stopLocating = useCallback(() => {
+    cancelRequest()
+    setLocationStatus(status => status === 'denied' ? status : 'idle')
+  }, [cancelRequest])
+
+  const chooseOnMap = useCallback((position: Draft) => {
+    stopLocating()
+    setFlow(current => {
+      if (current.step === 'review') return { step: 'review', position }
+      if (current.step === 'pick') return { step: 'form', position }
+      return current
+    })
+  }, [stopLocating])
+
+  const beginMarkerDrag = useCallback(() => {
+    draggedRef.current = true
+    stopLocating()
+  }, [stopLocating])
+
+  function locate() {
+    if (!map || !placing || pending.current || locationStatus === 'denied') return
+    const request = { timer: window.setTimeout(() => {
+      if (pending.current !== request) return
+      cancelRequest()
+      setLocationStatus('timeout')
+    }, REQUEST_DEADLINE_MS) }
+    pending.current = request
+    setLocationStatus('pending')
+    requestDeviceLocation(result => {
+      if (pending.current !== request) return
+      cancelRequest()
+      if (!isFlatMapMode(map.getZoom())) return
+      if ('error' in result) {
+        setLocationStatus(result.error)
+        return
+      }
+      const position = result.position
+      setLocationStatus('idle')
+      setFlow({ step: 'review', position })
+      // A long animated flight can pass through globe mode, which cancels placement.
+      map.jumpTo({ center: [position.longitude, position.latitude], zoom: Math.max(map.getZoom(), SPOT_ZOOM) })
+    })
+  }
 
   // Remember the last pointer press (drag guard) and whether it was touch.
   useEffect(() => {
@@ -77,18 +123,16 @@ export function usePinPlacement(map: MapLibreMap | null, flat: boolean): PinPlac
       draggedRef.current = true
     }
     const onContextMenu = (event: MapMouseEvent) => {
-      // A touch long-press can also raise `contextmenu`; long-press placement is not offered.
-      if (pointerTypeRef.current === 'touch') return
-      if (draftOpenRef.current) return
+      // A touch long-press can also raise `contextmenu`; it does not start placement.
+      if (pointerTypeRef.current === 'touch' || hasDraft) return
       const original = event.originalEvent as MouseEvent | undefined
       original?.preventDefault?.()
-      const { latitude, longitude } = normalizePosition(event.lngLat.lng, event.lngLat.lat)
-      setPlacing(false)
+      const position = normalizePosition(event.lngLat.lng, event.lngLat.lat)
+      cancelPlacing()
       setMenu({
         x: original?.clientX ?? event.point?.x ?? 0,
         y: original?.clientY ?? event.point?.y ?? 0,
-        latitude,
-        longitude,
+        ...position,
       })
     }
     const onMoveStart = () => setMenu(null)
@@ -100,14 +144,14 @@ export function usePinPlacement(map: MapLibreMap | null, flat: boolean): PinPlac
       map.off('contextmenu', onContextMenu)
       map.off('movestart', onMoveStart)
     }
-  }, [map])
+  }, [map, hasDraft, cancelPlacing])
 
-  // Placement mode: the next click picks the position. Crosshair cursor while waiting.
   useEffect(() => {
-    if (!map || !activePlacing) return
+    if (!map || !placing) return
     const onClick = (event: MapMouseEvent) => {
       if (draggedRef.current) return
       const original = event.originalEvent as MouseEvent | undefined
+      if (original?.target instanceof Element && original.target.closest('.pin-draft-marker')) return
       const down = downRef.current
       if (
         original &&
@@ -118,12 +162,10 @@ export function usePinPlacement(map: MapLibreMap | null, flat: boolean): PinPlac
         return
       }
       if (!isFlatMapMode(map.getZoom())) {
-        setPlacing(false)
+        cancelPlacing()
         return
       }
-      const { latitude, longitude } = normalizePosition(event.lngLat.lng, event.lngLat.lat)
-      setPlacing(false)
-      setDraft({ latitude, longitude })
+      chooseOnMap(normalizePosition(event.lngLat.lng, event.lngLat.lat))
     }
     const canvas = map.getCanvas?.()
     const previousCursor = canvas?.style.cursor ?? ''
@@ -133,42 +175,44 @@ export function usePinPlacement(map: MapLibreMap | null, flat: boolean): PinPlac
       map.off('click', onClick)
       if (canvas) canvas.style.cursor = previousCursor
     }
-  }, [map, activePlacing])
+  }, [map, placing, chooseOnMap, cancelPlacing])
 
-  // Escape cancels placement mode or closes the context menu.
   useEffect(() => {
-    if (!activePlacing && !activeMenu) return
+    if (!placing && !menu) return
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
-      setPlacing(false)
+      cancelPlacing()
       setMenu(null)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [activePlacing, activeMenu])
+  }, [placing, menu, cancelPlacing])
 
-  const startPlacing = useCallback(() => {
-    if (!flat) return
+  function startPlacing() {
+    if (!flat || flow.step !== 'idle') return
     draggedRef.current = false
     setMenu(null)
-    setPlacing(true)
-  }, [flat])
-  const cancelPlacing = useCallback(() => setPlacing(false), [])
-  const closeMenu = useCallback(() => setMenu(null), [])
-  const openFormAtMenu = useCallback(() => {
-    if (menu && flat) setDraft({ latitude: menu.latitude, longitude: menu.longitude })
+    setLocationStatus('idle')
+    setFlow({ step: 'pick' })
+  }
+  function openFormAtMenu() {
+    if (menu && flat) setFlow({ step: 'form', position: { latitude: menu.latitude, longitude: menu.longitude } })
     setMenu(null)
-  }, [menu, flat])
-  const closeDraft = useCallback(() => setDraft(null), [])
-
+  }
+  function adjustPosition() {
+    if (flat && flow.step === 'form') setFlow({ step: 'review', position: flow.position })
+  }
+  function confirmPosition() {
+    if (flow.step !== 'review') return
+    stopLocating()
+    setFlow({ step: 'form', position: flow.position })
+  }
+  const closeMenu = useCallback(() => setMenu(null), [])
   return {
-    placing: activePlacing,
-    menu,
-    draft,
-    startPlacing,
-    cancelPlacing,
-    closeMenu,
-    openFormAtMenu,
-    closeDraft,
+    placing, reviewing: flow.step === 'review', menu, draft, locationStatus, locate,
+    startPlacing, cancelPlacing, closeMenu, openFormAtMenu, closeDraft: cancelPlacing, adjustPosition, confirmPosition,
+    chooseOnMap, beginMarkerDrag,
   }
 }
+
+export type PinPlacement = ReturnType<typeof usePinPlacement>

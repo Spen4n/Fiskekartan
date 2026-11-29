@@ -61,9 +61,13 @@ export function VisibilityFieldset({
         Private (default)
       </label>
       <label className="pin-form__radio">
-        <input type="radio" name={name} value="public" checked={value === 'public'} onChange={() => onChange('public')} />
+        <input type="radio" name={name} value="public" checked={value === 'public'} onChange={() => onChange('public')}
+          aria-describedby={value === 'public' ? `${name}-coordinates` : undefined} />
         Public
       </label>
+      {value === 'public' && <p id={`${name}-coordinates`} className="pin-form__notice">
+        Anyone, including guests, can see this spot’s exact coordinates while it is public.
+      </p>}
     </fieldset>
   )
 }

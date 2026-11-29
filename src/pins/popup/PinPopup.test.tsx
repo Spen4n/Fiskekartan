@@ -203,6 +203,26 @@ describe('pin popup actions', () => {
   const ownerSetup = (extra: Options = {}) =>
     setup({ own: [ownPin()], info: { ownerUsername: 'Ann', design: FLOTET_V1, isOwn: true }, ...extra })
 
+  it('opens and edits a saved spot without looking up the device or offering to move it', async () => {
+    const getCurrentPosition = vi.fn()
+    const watchPosition = vi.fn()
+    const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation')
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition, watchPosition } })
+    try {
+      ownerSetup()
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit fishing spot' }))
+      expect(await screen.findByLabelText('Place name')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Use My Location|Adjust on map/i })).toBeNull()
+      expect(screen.queryByRole('spinbutton')).toBeNull()
+      expect(getCurrentPosition).not.toHaveBeenCalled()
+      expect(watchPosition).not.toHaveBeenCalled()
+    } finally {
+      if (original) Object.defineProperty(navigator, 'geolocation', original)
+      else Reflect.deleteProperty(navigator, 'geolocation')
+    }
+  })
+
   it('delete: confirm text, then delete_own_pin once, own pins reloaded, popup closed', async () => {
     const user = userEvent.setup()
     const { popup, listOwnPins } = ownerSetup()
@@ -340,6 +360,7 @@ describe('pin popup edit dialog', () => {
     expect(dialog.queryByText(PUBLICATION_NOTICE)).toBeNull()
     await user.click(dialog.getByLabelText('Public'))
     expect(dialog.getByText(PUBLICATION_NOTICE)).toBeTruthy()
+    expect(dialog.getByText(/including guests.*exact coordinates/)).toBeTruthy()
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull())
     expect(popup.savePinEdit).toHaveBeenCalledExactlyOnceWith('p1', expect.objectContaining({

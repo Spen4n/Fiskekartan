@@ -3,6 +3,9 @@ import { AuthPanel, useAuth } from '../auth'
 import { useMapContext } from '../components/MapContext'
 import { flyToSpot, SPOT_ZOOM } from '../map/MapNavigationContext'
 import CreatePinForm from './forms/CreatePinForm'
+import { formatPosition } from './forms/validation'
+import DraftPinMarker from './placement/DraftPinMarker'
+import { locationMessages } from './placement/deviceLocation'
 import { useFlatMapMode } from './layer/flatMapMode'
 import MyFishingSpotsPanel from './MyFishingSpotsPanel'
 import type { OwnPin } from './api'
@@ -25,6 +28,18 @@ const MENU_HEIGHT = 64
  */
 export default function PinTools() {
   const { map, mapView } = useMapContext()
+  const { userId } = useAuth()
+  const [session, setSession] = useState({ userId, key: 0 })
+  if (session.userId !== userId) {
+    // Discard an owner's draft, pending reading and panels when they leave. A context
+    // menu opened before the initial session resolves can stay open for that user.
+    setSession({ userId, key: session.userId === null ? session.key : session.key + 1 })
+  }
+  return mapView && map ? <MapPinTools key={session.key} /> : null
+}
+
+function MapPinTools() {
+  const { map } = useMapContext()
   const auth = useAuth()
   const flat = useFlatMapMode(map)
   const placement = usePinPlacement(map, flat)
@@ -47,11 +62,11 @@ export default function PinTools() {
 
   const signedIn = auth.status === 'signed-in'
 
-  // Signing out or leaving Map_View closes user-specific UI, so it cannot reappear for another user.
-  if ((!signedIn || !mapView) && (listOpen || placement.draft)) {
-    setListOpen(false)
-    placement.closeDraft()
-  }
+  const { draft, reviewing, locationStatus } = placement
+  const locating = locationStatus === 'pending'
+  const locationError = locationStatus !== 'idle' && locationStatus !== 'pending' ? locationMessages[locationStatus] : null
+  const continueRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (reviewing) continueRef.current?.focus() }, [reviewing])
 
   // Context menu: focus the item on open, close on a press outside it.
   useEffect(() => {
@@ -64,8 +79,6 @@ export default function PinTools() {
     document.addEventListener('pointerdown', onPointerDown, true)
     return () => document.removeEventListener('pointerdown', onPointerDown, true)
   }, [menu, closeMenu])
-
-  if (!mapView) return null
 
   function onPlaceButton() {
     if (!flat) return
@@ -123,7 +136,7 @@ export default function PinTools() {
           className="pin-tools__button pin-tools__button--add"
           aria-label="Place a fishing spot"
           aria-pressed={placement.placing}
-          aria-disabled={!flat}
+          aria-disabled={!flat || Boolean(draft && !reviewing)}
           aria-describedby={!flat ? 'pin-tools-hint' : undefined}
           onClick={onPlaceButton}
         >
@@ -132,11 +145,26 @@ export default function PinTools() {
       </div>
 
       {placement.placing && (
-        <div className="pin-banner" role="status">
-          <span>{PLACEMENT_HINT}</span>
-          <button type="button" className="pin-panel__button" onClick={placement.cancelPlacing}>
-            Cancel
-          </button>
+        <div className={reviewing ? 'pin-banner pin-banner--review' : 'pin-banner'} role="status">
+          <div className="pin-banner__text">
+            {reviewing && draft ? <>
+              <strong>Draft position</strong> {formatPosition(draft.latitude, draft.longitude)}
+              {draft.accuracy !== undefined && <span>{draft.accuracy === null ? 'Device accuracy is unknown.'
+                : `Estimated device accuracy: about ${Math.ceil(draft.accuracy).toLocaleString()} m.`}</span>}
+              <span>Drag the pin or tap the map to adjust it.</span>
+            </> : <><span>{PLACEMENT_HINT}</span><span>Use your device’s location once to position this new spot.</span></>}
+            {locating && <span>Finding your location… You can still tap the map.</span>}
+            {locationError && <span>{locationError}</span>}
+          </div>
+          <div className="pin-banner__actions">
+            {reviewing && <button type="button" className="pin-panel__button" ref={continueRef}
+              onClick={placement.confirmPosition}>Continue to details</button>}
+            <button type="button" className="pin-panel__button" onClick={placement.locate}
+              disabled={locating || locationStatus === 'denied'}>Use My Location</button>
+            <button type="button" className="pin-panel__button" onClick={placement.cancelPlacing}>
+              {reviewing ? 'Cancel creation' : 'Cancel'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -186,10 +214,15 @@ export default function PinTools() {
 
       {authOpen && <AuthPanel onClose={closeAuth} />}
 
-      {placement.draft && signedIn && (
+      {map && reviewing && draft && <DraftPinMarker map={map} position={draft}
+        onDragStart={placement.beginMarkerDrag} onPosition={placement.chooseOnMap} />}
+
+      {draft && signedIn && (
         <CreatePinForm
-          latitude={placement.draft.latitude}
-          longitude={placement.draft.longitude}
+          latitude={draft.latitude}
+          longitude={draft.longitude}
+          reviewingPosition={reviewing}
+          onAdjustPosition={flat ? placement.adjustPosition : undefined}
           onClose={placement.closeDraft}
         />
       )}

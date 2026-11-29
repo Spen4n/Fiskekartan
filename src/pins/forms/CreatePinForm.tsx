@@ -25,6 +25,9 @@ export interface CreatePinFormProps {
   longitude: number
   /** Initial value of the visibility choice. Defaults to private. */
   visibility?: PinVisibility
+  /** Keep entered fields and queued photos while the user checks the draft on the map. */
+  reviewingPosition?: boolean
+  onAdjustPosition?: () => void
   onClose: () => void
 }
 
@@ -41,6 +44,8 @@ export default function CreatePinForm({
   latitude,
   longitude,
   visibility: initialVisibility = 'private',
+  reviewingPosition = false,
+  onAdjustPosition,
   onClose,
 }: CreatePinFormProps) {
   const auth = useAuth()
@@ -76,7 +81,6 @@ export default function CreatePinForm({
   useEffect(() => {
     mounted.current = true
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    nameRef.current?.focus()
     return () => {
       mounted.current = false
       opener?.focus()
@@ -84,16 +88,21 @@ export default function CreatePinForm({
   }, [])
 
   useEffect(() => {
+    if (!reviewingPosition) nameRef.current?.focus()
+  }, [reviewingPosition])
+
+  useEffect(() => {
+    if (reviewingPosition) return
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && !savingRef.current) requestClose()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [requestClose])
+  }, [requestClose, reviewingPosition])
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    if (savingRef.current || saved || pinIdRef.current || preparing > 0) return
+    if (reviewingPosition || savingRef.current || saved || pinIdRef.current || preparing > 0) return
     setError(null)
     const problem = validatePinForm({ name, permitRequired: permit })
     if (problem || permit === null) {
@@ -157,6 +166,7 @@ export default function CreatePinForm({
   return (
     <div
       className="pin-panel pin-form"
+      hidden={reviewingPosition}
       role="dialog"
       aria-labelledby="pin-form-title"
       tabIndex={-1}
@@ -211,6 +221,8 @@ export default function CreatePinForm({
           <p className="pin-form__position">
             Position: <span data-testid="pin-position">{formatPosition(latitude, longitude)}</span>
           </p>
+          {onAdjustPosition && <button type="button" className="pin-panel__button" disabled={saving}
+            onClick={onAdjustPosition}>Adjust on map</button>}
           <PermitFieldset value={permit} onChange={setPermit} />
           <VisibilityFieldset value={visibility} onChange={setVisibility} />
           <LongTextField kind="description" label="Description (optional)" value={description} onChange={setDescription} />
