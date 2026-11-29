@@ -1,0 +1,26 @@
+.mod-overlay { position: fixed; inset: 0; z-index: 12; background: var(--fk-scrim); display: grid; place-items: center; padding: 12px; box-sizing: border-box; }
+.mod-panel { width: min(100%, 38rem); max-height: min(90vh, 56rem); max-height: min(calc(100dvh - 24px), 56rem); overflow: auto; overscroll-behavior: contain; box-sizing: border-box; border: 1px solid var(--fk-accent); border-radius: 10px; padding: clamp(14px,3vw,26px); color: var(--fk-text); background: linear-gradient(145deg,var(--fk-panel-top),var(--fk-panel-bottom)); font: 1rem/1.45 var(--fk-font-ui); overflow-wrap: anywhere; }
+.mod-panel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mod-panel h2,.mod-panel h3 { color: var(--fk-text-strong); font-family: var(--fk-font-display); margin: .5em 0; }
+.mod-panel label,.mod-panel form { display: grid; gap: 6px; margin: 12px 0; }
+.mod-panel :is(input,textarea,select,button) { font: inherit; color: var(--fk-text); background: var(--fk-panel-bottom); border: 1px solid var(--fk-accent); border-radius: 5px; padding: 7px 10px; box-sizing: border-box; min-width: 0; }
+.mod-panel button { cursor: pointer; min-height: 44px; }
+.mod-panel textarea { min-height: 4.5em; resize: vertical; }
+.mod-panel button:disabled { opacity: .6; cursor: default; }
+.mod-panel :focus-visible { outline: 2px solid var(--fk-text-strong); outline-offset: 2px; }
+.mod-panel fieldset,.mod-panel article,.mod-panel details { border: 1px solid var(--fk-accent); border-radius: 5px; padding: 10px; margin: 12px 0; min-width: 0; }
+.mod-panel summary { cursor: pointer; }
+.mod-panel article p { white-space: pre-wrap; }
+.mod-actions,.mod-photos { display: flex; gap: 8px; flex-wrap: wrap; }
+.mod-panel .mod-danger,.mod-confirm { border-color: var(--fk-danger); }
+.mod-panel [role=alert] { color: var(--fk-danger); }
+.mod-counts { display: grid; grid-template-columns: repeat(auto-fit,minmax(7rem,1fr)); gap: 8px; }
+.mod-counts div { border-bottom: 1px solid var(--fk-accent); padding: 7px; }
+.mod-panel small { display: block; color: var(--fk-text-muted); }
+.mod-queue { list-style:none; padding:0; }
+.mod-queue button { text-align: start; width:100%; margin-block: 3px; }
+.mod-photos figure { margin: 0; width: 7rem; }
+.mod-photos img { display: block; width: 100%; height: 5rem; object-fit: cover; }
+.mod-qr { display: block; background: white; padding: 6px; width: min(12rem,90%); }
+
+.mod-reported-photo { display:block; max-width:100%; max-height:9rem; object-fit:contain; }

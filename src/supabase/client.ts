@@ -1,4 +1,5 @@
-﻿import { createFavouritesBackend } from '../pins/favourites/favouritesApi'
+﻿import { createModerationApi } from '../moderation/moderationApi'
+import { createFavouritesBackend } from '../pins/favourites/favouritesApi'
 import { createMapZonesBackend } from '../pins/zones/mapZonesApi'
 import { createClient, FunctionsHttpError, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import type {
@@ -665,4 +666,9 @@ export function createDefaultPinDesignBackend(): PinDesignBackend | null {
 export function createDefaultProfileBackend(): ProfileBackend | null {
   const client = getDefaultClient()
   return client ? createSupabaseProfileBackend(client) : null
+}
+
+export function createDefaultModerationApi() {
+  const client = getDefaultClient()
+  return client ? createModerationApi(client) : null
 }

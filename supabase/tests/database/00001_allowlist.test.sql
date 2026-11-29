@@ -76,6 +76,15 @@ insert into tests.function_allowlist values
 -- insert into tests.function_allowlist values ('anon', 'public.example(text)');
 -- insert into tests.table_grant_allowlist values ('authenticated', 'public.example', 'SELECT');
 
+insert into tests.function_allowlist values
+  ('anon','report_guest_ticket(uuid,uuid)'),
+  ('anon','submit_content_report(uuid,uuid,text,text,text,integer)'),
+  ('authenticated','submit_content_report(uuid,uuid,text,text,text,integer)'),
+  ('authenticated','moderation_status()'), ('authenticated','moderation_cases(text,bigint)'),
+  ('authenticated','moderation_case(bigint,bigint)'), ('authenticated','moderation_review(bigint,integer,text,text)'),
+  ('authenticated','moderation_prepare(bigint,text,integer,text)'), ('authenticated','moderation_execute(bigint,uuid,text,text)'),
+  ('authenticated','moderation_set_moderator(uuid,boolean,text)'), ('authenticated','moderation_audit(bigint)');
+
 select plan(1);
 select pass('allow-lists installed');
 select * from finish();

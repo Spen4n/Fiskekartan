@@ -1,4 +1,7 @@
+import { tr } from '../../moderation/labels'
+
 export interface GalleryViewerProps {
+  onReport?: (index:number)=>void
   urls: string[]
   /** Index of the enlarged image, or null while the grid of all images is shown. */
   index: number | null
@@ -13,7 +16,7 @@ export interface GalleryViewerProps {
  * Gallery window. Grid mode shows ALL images (at most seven) at once; selecting one shows it
  * enlarged with previous/next and a way back to the grid. Escape is handled by the container.
  */
-export default function GalleryViewer({ urls, index, onSelect, onBackToGrid, onClose }: GalleryViewerProps) {
+export default function GalleryViewer({ urls, index, onSelect, onBackToGrid, onClose, onReport }: GalleryViewerProps) {
   const last = urls.length - 1
   if (index === null) {
     return (
@@ -49,6 +52,7 @@ export default function GalleryViewer({ urls, index, onSelect, onBackToGrid, onC
         </button>
       </div>
       <div className="pin-popup__actions">
+        {onReport && <button type="button" className="pin-popup__button" onClick={()=>onReport(at)}>{tr('Report photo','Rapportera bild')}</button>}
         <button type="button" className="pin-popup__button" onClick={onBackToGrid} autoFocus>
           All photos
         </button>

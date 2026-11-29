@@ -1,3 +1,4 @@
+import { ModerationProvider } from './moderation/ModerationProvider'
 import { useState } from 'react'
 import { AuthProvider } from './auth'
 import BackgroundScene from './components/BackgroundScene'
@@ -37,6 +38,7 @@ function App() {
   return (
     <FullscreenProvider>
     <AuthProvider>
+    <ModerationProvider>
       <OwnDesignProvider>
       <OwnPinsProvider>
         <SpeciesProvider>
@@ -76,6 +78,7 @@ function App() {
         </SpeciesProvider>
       </OwnPinsProvider>
       </OwnDesignProvider>
+    </ModerationProvider>
     </AuthProvider>
     </FullscreenProvider>
   )

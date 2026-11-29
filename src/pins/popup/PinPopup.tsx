@@ -1,5 +1,7 @@
 /** Container: wires the data/logic hook to the presentational view (D-48). */
-import { useEffect, useRef } from 'react'
+import ReportDialog from '../../moderation/ReportDialog'
+import { useModeration } from '../../moderation/ModerationContext'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../auth'
 import { useViewOnMap } from '../../map/MapNavigationContext'
 import { useProfileNavigation } from '../../profile/ProfileNavigationContext'
@@ -17,6 +19,8 @@ export interface PinPopupProps {
 }
 
 export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
+  const {api:reportApi}=useModeration()
+  const [report,setReport]=useState<{image:string|null}|null>(null)
   const data = usePinPopupData(pinId, known, onClose)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -86,6 +90,7 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
         design={data.design}
         favouriteCount={data.showFavouriteCount ? data.favouriteCount : null}
         favouriteAction={favouriteAction}
+        onReport={publicOriginal && reportApi && data.status==='ready' ? image=>setReport({image}) : undefined}
         images={data.images}
         species={data.species}
         canSeeNotes={data.canSeeNotes}
@@ -131,6 +136,7 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
             : null
         }
       />
+      {report && publicOriginal && data.status==='ready' && reportApi && <ReportDialog key={(userId??'guest')+pinId+(report.image??'')} name={data.name} photoUrl={data.images.find(i=>i.imageId===report.image)?.url} pin={pinId} image={report.image} close={()=>setReport(null)}/>}
     </div>
   )
 }

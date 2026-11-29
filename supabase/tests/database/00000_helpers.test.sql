@@ -129,6 +129,8 @@ returns uuid[] language sql security invoker set search_path = '' as $$
 $$;
 
 grant execute on all functions in schema tests to anon, authenticated;
+-- Creating a fixture administrator is a job for the database test owner.
+revoke all on function tests.make_admin(uuid) from public, anon, authenticated;
 
 select plan(1);
 select pass('test helpers installed');

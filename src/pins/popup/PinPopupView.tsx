@@ -12,6 +12,7 @@ import type { PinDesign } from '../../pin-design/types'
 import type { Species } from '../../supabase/backend'
 import ConfirmDelete from './ConfirmDelete'
 import FishRow from './FishRow'
+import { tr } from '../../moderation/labels'
 import GalleryViewer from './GalleryViewer'
 import PinSlot3D from './PinSlot3D'
 import PinSpeciesView from './PinSpeciesView'
@@ -40,6 +41,7 @@ export interface PinPopupViewProps {
   design: PinDesign
   /** Rendered at the top right only when not null (and the pin is public). */
   favouriteCount: number | null
+  onReport?: (image:string|null)=>void
   favouriteAction?: ReactNode
   images: Array<{ imageId: string; url: string }>
   species: Species[]
@@ -220,6 +222,7 @@ export default function PinPopupView(props: PinPopupViewProps) {
           )}
 
           {showPin && props.favouriteAction}
+          {showPin && props.onReport && <button className="pin-popup__button" onClick={()=>props.onReport?.(null)}>{tr('Report','Rapportera')}</button>}
 
           {showDelete && (
             <div className="pin-popup__footer">
@@ -238,6 +241,7 @@ export default function PinPopupView(props: PinPopupViewProps) {
           onSelect={props.onGalleryIndexChange}
           onBackToGrid={props.onGalleryBack}
           onClose={props.onCloseGallery}
+          onReport={props.onReport ? index=>props.onReport?.(props.images[index].imageId) : undefined}
         />
       )}
       {props.confirmDelete && <ConfirmDelete {...props.confirmDelete} />}

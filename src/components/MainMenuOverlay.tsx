@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import Administration from '../moderation/Administration'
+import Authenticator from '../moderation/Authenticator'
+import ModDialog from '../moderation/ModDialog'
+import { useModeration } from '../moderation/ModerationContext'
+import { tr } from '../moderation/labels'
 import { AuthPanel, useAuth } from '../auth'
 import { useProfileNavigation } from '../profile/ProfileNavigationContext'
 import { useFavourites } from '../pins/favourites/FavouritesContext'
@@ -19,6 +24,8 @@ export default function MainMenuOverlay() {
   const closeProfile = useCallback(() => setProfileOpen(false), [])
   const { openList, closeList } = useFavourites()
   const auth = useAuth()
+  const {api,access,refresh}=useModeration()
+  const [staffWindow,setStaffWindow]=useState<{user:string;view:'admin'|'factor'}|null>(null)
   const signedIn = auth.status === 'signed-in'
   const { profileViewAvailable, openOwnProfile } = useProfileNavigation()
   // Signed in: My Profile is the profile view. Guests (and a sign-in in progress) get the AuthPanel,
@@ -32,6 +39,14 @@ export default function MainMenuOverlay() {
   const closeCompendium = useCallback(() => setCompendiumOpen(false), [])
   // Shared by the Sidebar (desktop, Main_Menu and Map_View) and the Mobile_Menu.
   const onSelect = (id: MainMenuItemId) => {
+    if ((id==='administration' && access?.role || id==='options') && auth.userId && api) {
+      setProfileOpen(false)
+      setCompendiumOpen(false)
+      closeList()
+      setStaffWindow({user:auth.userId,view:id==='administration'?'admin':'factor'})
+      return
+    }
+    setStaffWindow(null)
     if (id === 'my-favourites' && signedIn) {
       setProfileOpen(false)
       setCompendiumOpen(false)
@@ -57,6 +72,11 @@ export default function MainMenuOverlay() {
       <MobileMenu mapView={mapView} onSelect={onSelect} />
       {/* On mobile the profile stays reachable in Map_View through the Mobile_Menu. */}
       {profileOpen && (!mapView || isMobile) && <AuthPanel onClose={closeProfile} />}
+      {staffWindow?.user===auth.userId && auth.userId && api && (staffWindow?.view==='admin' && access?.role ?
+        <Administration key={auth.userId} close={()=>setStaffWindow(null)} /> : staffWindow?.view==='factor' ?
+        <ModDialog title={tr('Authenticator','Autentiseringsapp')} close={()=>setStaffWindow(null)}>
+          <Authenticator key={auth.userId} api={api} onVerified={()=>{refresh();setStaffWindow(null)}} />
+        </ModDialog> : null)}
       {/* Works for guests, in Main_Menu and in Map_View. */}
       {compendiumOpen && <FishCompendium onClose={closeCompendium} />}
       {/* Hidden in Map_View. Task 10.1 (RightPanels) adds the slide animation. */}

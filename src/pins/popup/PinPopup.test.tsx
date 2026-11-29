@@ -22,6 +22,8 @@ import { useOwnPins } from '../OwnPinsContext'
 import OwnPinsProvider from '../OwnPinsProvider'
 import { DELETE_CONFIRM_TEXT } from './ConfirmDelete'
 import PinPopupProvider from './PinPopupProvider'
+import { ModerationContext } from '../../moderation/ModerationContext'
+import type { ModerationApi } from '../../moderation/moderationApi'
 import { usePinPopup } from './PinPopupContext'
 import PinPopupView, { type PinPopupViewProps } from './PinPopupView'
 
@@ -68,6 +70,7 @@ function Opener({ id = 'p1', personalListOpen }: { id?: string; personalListOpen
 }
 
 interface Options {
+  reports?: ModerationApi
   own?: OwnPin[]
   popup?: Partial<PinPopupBackend>
   pins?: Partial<PinsBackend>
@@ -118,9 +121,11 @@ function setup(options: Options = {}) {
       <OwnPinsProvider backend={pins}>
         <SpeciesContext.Provider value={species}>
           <PinImagesContext.Provider value={images}>
+            <ModerationContext.Provider value={{ api: options.reports ?? null, access:null, refresh:()=>{} }}>
             <PinPopupProvider backend={popup}>
               <Opener personalListOpen={options.own !== undefined} />
             </PinPopupProvider>
+            </ModerationContext.Provider>
           </PinImagesContext.Provider>
         </SpeciesContext.Provider>
       </OwnPinsProvider>
@@ -601,4 +606,30 @@ describe('PinPopupView', () => {
     fireEvent.click(card)
     expect(onOpenSpecies).toHaveBeenCalledWith(PIKE.id)
   })
+})
+
+
+it('reports the enlarged public image through the actual popup and keeps Escape inside the report', async () => {
+  const report = vi.fn(async () => {})
+  setup({reports:{report} as unknown as ModerationApi, images:{
+    listPinImages:vi.fn(async()=>({slots:[{imageId:'photo-id',sortOrder:0,state:'active' as const}],error:null})),
+    getImageUrls:vi.fn(async()=>({urls:{'photo-id':'https://example.test/p.webp'},error:null})),
+  }})
+  await open()
+  fireEvent.click(await screen.findByRole('button',{name:'Report'}))
+  await screen.findByRole('dialog',{name:'Report fishing spot'})
+  fireEvent.keyDown(document,{key:'Escape'})
+  expect(screen.queryByRole('dialog',{name:'Report fishing spot'})).toBeNull()
+  fireEvent.click(await screen.findByRole('button',{name:'Open photo 1'}))
+  fireEvent.click(await screen.findByRole('button',{name:'Report photo'}))
+  fireEvent.click(screen.getByRole('button',{name:'Send report'}))
+  await screen.findByText('Thank you. Your report has been submitted.')
+  expect(report).toHaveBeenCalledWith('p1','photo-id','illegal','',false,expect.any(AbortSignal))
+})
+
+it('private pins and saved copies have no report entry', async () => {
+  setup({reports:{} as ModerationApi, own:[ownPin({visibility:'private',pinType:'favorite'})],
+    popup:{getPinDetails:vi.fn(async()=>({pin:details({visibility:'private',pinType:'favorite'}),error:null}))}})
+  await open()
+  expect(screen.queryByRole('button',{name:'Report'})).toBeNull()
 })
