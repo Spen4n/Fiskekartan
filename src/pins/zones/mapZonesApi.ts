@@ -20,6 +20,9 @@ export interface MapZone { zone: number; total: number; spot: MapSpot }
 export interface ZonePage {
   total: number
   leader: MapSpot | null
+  /** Added by the map preview migration. Earlier servers still serve the area panel. */
+  topSpots?: Pick<MapSpot, 'id' | 'name'>[]
+  original?: { creator: string; favourites: number } | null
   spots: Pick<MapSpot,'id' | 'name' | 'isOwn' | 'visibility'>[]
   next: string | null
   species: Species[]

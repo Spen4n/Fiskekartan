@@ -169,6 +169,9 @@
 .pin-panel__button[disabled] { opacity: .6; cursor: default; }
 
 .pin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pin-list__heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.pin-list__heading .pin-panel__title { margin: 0; }
+.pin-list__heart { flex: none; min-width: 44px; min-height: 44px; padding: 0 6px; font: 1.75rem/1 var(--fk-font-ui); }
 .pin-list__item { width: 100%; display: flex; justify-content: space-between; gap: 8px; text-align: left; }
 .pin-list__tag { color: #b79f6c; font-size: 13px; }
 
@@ -216,8 +219,6 @@
   box-shadow: 0 4px 16px #021711cc;
   font: 400 15px / 1.35 Georgia, serif;
 }
-/* Desktop hover preview: informative only, never takes the pointer. */
-.pin-info--hover { pointer-events: none; }
 .pin-info__title { margin: 0 0 4px; color: #ffe2a2; font: 500 18px / 1.25 Georgia, serif; overflow-wrap: anywhere; }
 .pin-info__row { margin: 0 0 8px; }
 .pin-info button:focus-visible { outline: 3px solid #ffe4a1; outline-offset: 2px; }

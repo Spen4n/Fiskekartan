@@ -50,9 +50,20 @@ describe('geographic screen cells', () => {
 
 it('matches MapLibre Mercator northing at the equator and high latitudes', () => {
   const map = camera(1200, 800, 176)
-  for (const latitude of [-82, 0, 79]) {
+  for (const latitude of [-82, -34.125, 0, 79]) {
     map.unproject = () => ({lng: 176, lat: latitude}) as ReturnType<MapLibreMap['unproject']>
     const actual = viewportCells(map)[0][0][1]
     expect(actual).toBeCloseTo((0.5 - MercatorCoordinate.fromLngLat([176,latitude]).y) * 360, 10)
+  }
+})
+
+it('centres the FL4 test cell on the independently projected fixture at southern and northern latitudes', () => {
+  for (const lat of [-75, -34.125, 0, 62]) {
+    const mercator = (0.5 - MercatorCoordinate.fromLngLat([-124.375,lat]).y) * 360
+    const y = Math.log(Math.tan(Math.PI/4 + lat*Math.PI/360)) * 180/Math.PI
+    expect(y).toBeCloseTo(mercator, 10)
+    expect(mercator - (y-0.005)).toBeCloseTo(0.005, 10)
+    expect((y+0.005) - mercator).toBeCloseTo(0.005, 10)
+    if (lat === -34.125) expect(y).toBeCloseTo(-36.3422327781, 9)
   }
 })

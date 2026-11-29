@@ -12,14 +12,23 @@ values ('FL4 synthetic restriction',
 
 -- The selected point is in the first cell. Match only the fixture ID so other pins
 -- in the same viewport cannot change the expected result.
-select jsonb_agg(jsonb_build_array(jsonb_build_array(x,y), jsonb_build_array(x+0.01,y),
-       jsonb_build_array(x+0.01,y+0.01), jsonb_build_array(x,y+0.01)) order by i) as grid
-from (select i, -124.38 + (i%5)*0.01 as x, -36.35 + (i/5)*0.01 as y from generate_series(0,19) i) cells \gset
+select -34.125::float8 as lat, -124.375::float8 as lng \gset
+-- Use the independent log-tan form of spherical Mercator. map_point uses asinh(tan(phi)).
+-- Both axes have longitude-degree units. Centre cell zero on the fixture, away from all edges.
+with centre as (
+  select :'lng'::float8 as x, degrees(ln(tan(pi()/4 + radians(:'lat'::float8)/2))) as y
+), cells as (
+  select i, x + (i%5 - 0.5)*0.01 as west, y + (i/5 - 0.5)*0.01 as south
+  from centre cross join generate_series(0,19) i
+)
+select jsonb_agg(jsonb_build_array(jsonb_build_array(west,south), jsonb_build_array(west+0.01,south),
+       jsonb_build_array(west+0.01,south+0.01), jsonb_build_array(west,south+0.01)) order by i) as grid
+from cells \gset
 
 select tests.authenticate_as(:'owner');
-select public.create_pin('FL4 selected point', -34.125, -124.375, 'unknown', null, null, 'private') as pin \gset
-select is((select latitude from public.pins where pin_id = :'pin'), -34.125::double precision, 'chosen latitude is stored');
-select is((select longitude from public.pins where pin_id = :'pin'), -124.375::double precision, 'chosen longitude is stored');
+select public.create_pin('FL4 selected point', :'lat', :'lng', 'unknown', null, null, 'private') as pin \gset
+select is((select latitude from public.pins where pin_id = :'pin'), :'lat'::float8, 'chosen latitude is stored');
+select is((select longitude from public.pins where pin_id = :'pin'), :'lng'::float8, 'chosen longitude is stored');
 select is((select visibility from public.pins where pin_id = :'pin'), 'private', 'the private choice is preserved');
 select is((select spot->>'id' from public.get_map_zones(:'grid',2) where zone = 0),
           :'pin', 'the owner can find the selected point in its expected map cell');

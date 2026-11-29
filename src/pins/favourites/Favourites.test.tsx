@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import userEvent from '@testing-library/user-event'
+import MyFishingSpotsPanel from '../MyFishingSpotsPanel'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -28,12 +31,14 @@ const frozen = {...FLOTET_V1, shapes:[{...FLOTET_V1.shapes[0],color:7}]}
 const copy: SavedSpot = { id:'my-copy', name:'First bay',type:'favorite',visibility:'private',latitude:56,longitude:15,design:frozen }
 const button = (name:string) => screen.getByRole('button',{name})
 const click = (name:string) => fireEvent.click(button(name))
-function Entries() {
+function Entries({ showSpots = false }: { showSpots?: boolean }) {
+  const [spotsOpen, setSpotsOpen] = useState(showSpots)
   const { openPinPopup } = usePinPopup(), {openList} = useFavourites()
   return <><MainMenuItems onSelect={id => { if(id==='my-favourites') openList() }}/>
-    <button onClick={()=>openPinPopup('original')}>Visit spot</button></>
+    <button onClick={()=>openPinPopup('original')}>Visit spot</button>
+    {spotsOpen && <MyFishingSpotsPanel onClose={()=>setSpotsOpen(false)} onSelect={vi.fn()} />}</>
 }
-function mount(opts: {user?: string | null; saved?: boolean; private?: boolean; own?: boolean; map?: boolean} = {}) {
+function mount(opts: {user?: string | null; saved?: boolean; private?: boolean; own?: boolean; map?: boolean; showSpots?: boolean} = {}) {
   let saved = opts.saved ?? false
   const api = {
     savedId:vi.fn<FavouritesBackend['savedId']>(async()=> saved ? (opts.own?'original':copy.id) : null),
@@ -60,7 +65,7 @@ function mount(opts: {user?: string | null; saved?: boolean; private?: boolean; 
     username:null,email:null,signIn:vi.fn(),signUp:vi.fn(),signOut:vi.fn()}}>
     <OwnPinsProvider backend={ownBackend}><FavouritesProvider backend={api}>
       <MapNavigationContext.Provider value={{available:true,viewOnMap:fly,register:vi.fn()}}>
-        <PinPopupProvider backend={popup}><Entries/><FavouritesPanel/>
+        <PinPopupProvider backend={popup}><Entries showSpots={opts.showSpots}/><FavouritesPanel/>
           {opts.map && <MapContext.Provider value={{map:map as unknown as MapLibreMap,mapView:true}}><MapDiscovery backend={zones}/></MapContext.Provider>}
         </PinPopupProvider>
       </MapNavigationContext.Provider>
@@ -200,4 +205,24 @@ it('aborts a previous account’s list and suppresses its delayed private respon
   as('C')
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByText(copy.name)).toBeNull()
+})
+
+it.each(['keyboard','touch'])('opens the existing favourites list with the heading heart via %s', async input => {
+  const user=userEvent.setup()
+  const {api}=mount({saved:true,showSpots:true})
+  const panel=await screen.findByRole('dialog',{name:'My Fishing Spots'})
+  const heart=within(panel).getByRole('button',{name:'My Favourites'})
+  expect(heart.title).toBe('My Favourites')
+  expect(heart.parentElement?.querySelector('h2')?.textContent).toBe('My Fishing Spots')
+  if (input==='keyboard') {
+    await user.tab()
+    expect(document.activeElement).toBe(heart)
+    await user.keyboard('{Enter}')
+  } else {
+    await user.pointer([{keys:'[TouchA>]',target:heart},{keys:'[/TouchA]'}])
+  }
+  expect(screen.queryByRole('dialog',{name:'My Fishing Spots'})).toBeNull()
+  const list=await screen.findByRole('dialog',{name:'My Favourites'})
+  expect(await within(list).findByRole('button',{name:copy.name})).toBeTruthy()
+  expect(api.list).toHaveBeenCalledOnce()
 })

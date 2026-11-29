@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AuthProvider from '../../auth/AuthProvider'
+import { useAuth } from '../../auth/AuthContext'
 import { FLOTET_V1 } from '../../pin-design/defaults'
 import { fakeSpeciesBackend, CHAR, GARFISH, PERCH, PIKE, TROUT } from '../../species/testing'
 import { PUBLICATION_NOTICE } from '../forms/publicationNotice'
@@ -56,7 +57,9 @@ const ownPin = (over: Partial<OwnPin> = {}): OwnPin => ({
 function Opener({ id = 'p1', personalListOpen }: { id?: string; personalListOpen: boolean }) {
   // Owner-list scenarios also exercise refresh of a previously requested collection.
   useOwnPins(personalListOpen)
+  const { status } = useAuth()
   const { openPinPopup } = usePinPopup()
+  if (status === 'loading') return null
   return (
     <button type="button" onClick={() => openPinPopup(id)}>
       open-popup

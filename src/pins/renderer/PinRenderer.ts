@@ -49,6 +49,9 @@ export interface PinHit {
   y: number
   /** Pixels the pin extends above its anchor. */
   height: number
+  /** Existing screen-space extents used to place a preview clear of the model. */
+  halfWidth?: number
+  below?: number
 }
 
 export interface PinRenderer extends PinRendererHost {
@@ -224,7 +227,10 @@ export class ThreePinRenderer implements PinRenderer {
         bestDist = dist
       }
     }
-    return best ? { id: best.id, x: best.x, y: best.y, height: best.box.maxY } : null
+    return best ? {
+      id: best.id, x: best.x, y: best.y, height: best.box.maxY,
+      halfWidth: Math.max(-best.box.minX, best.box.maxX), below: Math.max(0, -best.box.minY),
+    } : null
   }
 
   /** Ids of the pins drawn in the last frame (for tests and diagnostics). */

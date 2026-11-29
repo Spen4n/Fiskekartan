@@ -110,12 +110,11 @@ describe('opening the pin popup from the map', () => {
   it('desktop: hover shows the small preview, leaving hides it, a click opens the full popup', async () => {
     const { map } = await setup()
     act(() => map.emit('mousemove', { point: { x: 400, y: 290 } }))
-    await waitFor(() => expect(preview()).not.toBeNull())
-    expect(preview()!.className).toContain('pin-info--hover')
+    expect(await screen.findByRole('tooltip', { name: 'Fishing spot preview' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull()
     expect(popup()).toBeNull()
     act(() => map.emit('mousemove', { point: { x: 10, y: 10 } }))
-    await waitFor(() => expect(preview()).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
 
     press('mouse', map, 400, 290)
     await waitFor(() => expect(popup()).not.toBeNull())

@@ -72,10 +72,13 @@ export default function MyFishingSpotsPanel({ onSelect, onClose }: MyFishingSpot
       tabIndex={-1}
       ref={panelRef}
     >
-      <h2 id="pin-list-title" className="pin-panel__title">
-        My Fishing Spots
-      </h2>
-      <button type="button" className="pin-panel__button" onClick={() => { onClose(); openList() }}>My Favourites</button>
+      <div className="pin-list__heading">
+        <h2 id="pin-list-title" className="pin-panel__title">My Fishing Spots</h2>
+        <button type="button" className="pin-panel__button pin-list__heart" aria-label="My Favourites"
+          title="My Favourites" onClick={() => { onClose(); openList() }}>
+          <span aria-hidden="true">♡</span>
+        </button>
+      </div>
       {body}
       <button type="button" className="pin-panel__button pin-panel__close" onClick={onClose}>
         Close
