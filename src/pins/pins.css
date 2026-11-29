@@ -224,3 +224,76 @@
 
 .pin-edit__fields { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
 .pin-edit__fields .pin-photos__status img { object-fit: cover; vertical-align: middle; margin-right: 8px; }
+
+/* Map discovery controls use the existing pin-panel colours and typography. */
+.zone-filters, .zone-error { position: absolute; z-index: 3; left: 12px; bottom: 56px; }
+.zone-menu, .zone-error {
+  max-width: min(19rem, 74vw); color: #ead5a5; background: #092a22f5;
+  border: 1px solid #a58a53; border-radius: 8px; padding: .5rem .8rem;
+}
+.zone-filters label { display: flex; align-items: center; gap: .5rem; min-height: 36px; }
+.zone-error { bottom: 112px; }
+.zone-badge {
+  position: absolute; z-index: 2; transform: translate(-50%,-100%); width: 40px; height: 46px;
+  padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation;
+}
+.zone-badge span {
+  position: absolute; left: 65%; top: 0; padding: 1px 5px; min-width: 16px; white-space: nowrap;
+  border: 1px solid #c6a76d; border-radius: 12px; color: #fff1c9; background: #102c27;
+  font: 600 13px/1.35 system-ui,sans-serif;
+}
+.zone-panel {
+  z-index: 8;
+  width: min(92vw, 32rem);
+  max-height: 76vh;
+  overflow: auto;
+  padding: 20px clamp(12px, 4vw, 22px) 16px;
+}
+.zone-panel__close { float: right; }
+.zone-panel__leader {
+  clear: both;
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding-top: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.zone-panel__leader p { margin: 0.25rem 0 0; }
+.zone-panel__model { display: grid; place-items: center; min-height: 80px; }
+/* The shared canvas has a taller minimum in the individual pin popup. */
+.zone-panel__model canvas { display: block; width: 100%; height: 80px; min-height: 0; }
+.zone-panel__model .pin-popup__pin-fallback { margin: 0; text-align: center; }
+.zone-panel > h3 { margin: 1.25rem 0 0.625rem; }
+.zone-panel__species, .zone-panel__spots { list-style: none; margin: 0; padding: 0; }
+.zone-panel__species {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.25rem), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 0.625rem;
+}
+.zone-panel__species > li { display: flex; min-width: 0; }
+.zone-panel__species .fish-card {
+  flex-wrap: wrap;
+  align-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.5rem 10px;
+  gap: 0.25rem 10px;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+/* At large text sizes the label can take a full line below the illustration. */
+.zone-panel__species .fish-card__text { flex: 1 1 8.5em; }
+.zone-panel__species .fish-card__name { min-width: 0; overflow-wrap: break-word; }
+.zone-panel .zone-panel__spots { overflow-wrap: anywhere; }
+.zone-panel__spots { display: grid; gap: 4px; margin-bottom: 10px; }
+.zone-panel__spots button { width: 100%; text-align: left; }
+
+.pin-list__actions { display: flex; align-items: stretch; gap: 6px; }
+.pin-list__actions .pin-list__item { min-width: 0; overflow-wrap: anywhere; }
+
+.zone-menu { max-height: min(56vh, 29rem); overflow: auto; }
+.zone-menu fieldset { border: 0; padding: 0; margin: 0 0 .5rem; }
+.zone-menu p { margin: .25rem; }

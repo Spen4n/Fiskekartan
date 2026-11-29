@@ -44,7 +44,7 @@ export default function CreatePinForm({
   onClose,
 }: CreatePinFormProps) {
   const auth = useAuth()
-  const { backend, reload } = useOwnPins()
+  const { backend, reload } = useOwnPins(false)
   const speciesBackend = useSpeciesBackend()
   const imagesBackend = usePinImagesBackend()
   const [speciesIds, setSpeciesIds] = useState<number[]>([])

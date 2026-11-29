@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
-import type { MapMouseEvent } from 'maplibre-gl'
+import type { MapMouseEvent, MapTouchEvent } from 'maplibre-gl'
 import { useMapContext } from '../../components/MapContext'
-import { FLOTET_V1 } from '../../pin-design/defaults'
 import { useOwnDesign } from '../../pin-creator/OwnDesignContext'
 import type { PermitRequired } from '../../supabase/backend'
 import FishCard from '../../species/FishCard'
@@ -11,7 +10,12 @@ import type { Species } from '../../supabase/backend'
 import PhotoViewer from '../gallery/PhotoViewer'
 import PinPhotoRow from '../gallery/PinPhotoRow'
 import PinVisibilityControl from '../gallery/PinVisibilityControl'
-import { useOwnPins } from '../OwnPinsContext'
+import MapSpotMenu from '../zones/MapSpotMenu'
+import ClusterBadges from '../zones/ClusterBadges'
+import ZonePanel from '../zones/ZonePanel'
+import type { MapSpot, MapZone, MapZonesBackend } from '../zones/mapZonesApi'
+import type { ZoneFrame } from '../zones/useMapZones'
+import { useClusterActions } from '../zones/useClusterActions'
 import { usePlacementState } from '../placement/PlacementStateContext'
 import type { PinHit, PinRenderer, RenderPin } from '../renderer/PinRenderer'
 import { usePinPopup } from '../popup/PinPopupContext'
@@ -30,17 +34,17 @@ const PERMIT_TEXT: Record<PermitRequired, string> = {
 /** The card sits above the pin; below it when there is no room above. */
 const CARD_MIN_SPACE_ABOVE = 150
 const CARD_GAP = 10
+const EMPTY_ZONES: MapZone[] = []
 
-/**
- * Draws the signed-in user's own spots as 3D pins and shows an info card when one is clicked or
- * tapped. The renderer module (and Three.js) is loaded on first use, so the globe and main menu do
- * not pay for it. If the renderer cannot be created, nothing is drawn and the rest of the app works.
- */
-export default function PinLayer() {
+/** Draws server-selected representatives with the existing Three.js renderer. */
+export default function PinLayer({ frame, backend, filter, onFilterChange }: {
+  frame: ZoneFrame | null; backend: MapZonesBackend | null; filter: number
+  onFilterChange?: (filter: number) => void
+}) {
   const { map, mapView } = useMapContext()
   const flat = useFlatMapMode(map)
-  const { pins } = useOwnPins()
-  const { design: ownDesign } = useOwnDesign()
+  const zones = frame?.zones ?? EMPTY_ZONES
+  const { design: ownDesign, status: designStatus } = useOwnDesign()
   const { placing } = usePlacementState()
   const [renderer, setRenderer] = useState<PinRenderer | null>(null)
   // `selected` is the touch preview (interactive card); `hovered` is the desktop hover preview.
@@ -60,6 +64,9 @@ export default function PinLayer() {
   const placingRef = useRef(placing)
   const failureLogged = useRef(false)
   const active = Boolean(renderer) && flat && mapView
+  const { area, close: closeArea, press: pressArea, zoom: zoomArea } = useClusterActions(map, frame, flat && mapView && !placing)
+  const byId = useMemo(() => new Map(zones.map(z => [z.spot.id, z])), [zones])
+
 
   useEffect(() => {
     placingRef.current = placing
@@ -112,20 +119,12 @@ export default function PinLayer() {
   }, [map])
 
   const renderPins = useMemo<RenderPin[]>(
-    () =>
-      pins.map((p) => ({
-        id: p.id,
-        lng: p.longitude,
-        lat: p.latitude,
-        // Normal pins show the user's own design (Requirement 8.5). Only own pins are listed, so
-        // get_pin_owner_info (other users' designs) is not needed yet.
-        // TODO: a favourite copy must show the design snapshot stored with the copy (Requirement 8.6);
-        // until that is read, copies keep Flötet. Do not use the personal design for them.
-        design: p.pinType === 'normal' ? ownDesign : FLOTET_V1,
-        isPrivate: p.visibility === 'private',
-        popularity: 0,
-      })),
-    [pins, ownDesign],
+    () => zones.map(({ spot }) => ({
+      id: spot.id, lng: spot.longitude, lat: spot.latitude,
+      design: spot.isOwn && spot.pinType === 'normal' && designStatus === 'ready' ? ownDesign : spot.design,
+      isPrivate: spot.visibility === 'private', popularity: spot.popularity,
+    })),
+    [zones, ownDesign, designStatus],
   )
 
   // Feed pins and the enabled state to the renderer.
@@ -147,12 +146,12 @@ export default function PinLayer() {
 
   const pinKnown = useCallback(
     (id: string) => {
-      const p = pins.find((x) => x.id === id)
-      return p
+      const p = byId.get(id)?.spot
+      return p?.isOwn
         ? { name: p.name, permitRequired: p.permitRequired, visibility: p.visibility, pinType: p.pinType }
         : undefined
     },
-    [pins],
+    [byId],
   )
 
   // Click on a pin: mouse opens the popup; touch shows the preview first and the second tap opens
@@ -163,8 +162,13 @@ export default function PinLayer() {
       if (placingRef.current) return
       const hit = renderer.pickPin(event.point)
       setHovered(null)
-      if (!hit) {
+      const z = hit && byId.get(hit.id)
+      if (!hit || !z) {
+        closeArea()
         setSelected(null)
+      } else if (z.total > 1) {
+        setSelected(null)
+        pressArea(z)
       } else if (pointerTypeRef.current === 'touch' && selectedRef.current?.id !== hit.id) {
         setSelected(hit)
       } else {
@@ -172,17 +176,32 @@ export default function PinLayer() {
         openPinPopup(hit.id, pinKnown(hit.id))
       }
     }
+    const onDouble = (e: MapMouseEvent) => {
+      const hit = renderer.pickPin(e.point)
+      const z = hit && byId.get(hit.id)
+      if (!z || placingRef.current) return
+      e.preventDefault()
+      if (z.total > 1) zoomArea(z)
+    }
+    const onTouchStart = (e: MapTouchEvent) => {
+      if (!placingRef.current && e.points.length === 1 && renderer.pickPin(e.point)) e.preventDefault()
+    }
     const onMoveStart = () => {
+      closeArea()
       setSelected(null)
       setHovered(null)
     }
+    map.on('touchstart', onTouchStart)
+    map.on('dblclick', onDouble)
     map.on('click', onClick)
     map.on('movestart', onMoveStart)
     return () => {
+      map.off('touchstart', onTouchStart)
+      map.off('dblclick', onDouble)
       map.off('click', onClick)
       map.off('movestart', onMoveStart)
     }
-  }, [map, renderer, active, openPinPopup, pinKnown])
+  }, [map, renderer, active, openPinPopup, pinKnown, byId, closeArea, pressArea, zoomArea])
 
   // Desktop: pointer cursor and, after a short rest, the small hover preview (mousemove, throttled
   // with requestAnimationFrame).
@@ -203,7 +222,7 @@ export default function PinLayer() {
         shown = over
         canvas.style.cursor = over ? 'pointer' : ''
       }
-      if (hit && pointerTypeRef.current !== 'touch') {
+      if (hit && byId.get(hit.id)?.total === 1 && pointerTypeRef.current !== 'touch') {
         if (pendingId !== hit.id) {
           pendingId = hit.id
           if (timer) clearTimeout(timer)
@@ -226,7 +245,7 @@ export default function PinLayer() {
       if (timer) clearTimeout(timer)
       if (shown) canvas.style.cursor = ''
     }
-  }, [map, renderer, active, placing])
+  }, [map, renderer, active, placing, byId])
 
   // Escape closes the card (an open Fish Compendium takes the Escape first).
   const cardOpen = selected !== null
@@ -242,29 +261,59 @@ export default function PinLayer() {
 
   // Species of the open card, loaded when it opens. A response for another pin is ignored.
   const shownHit = selected ?? hovered
-  const selectedId = shownHit?.id ?? null
+  const selectedZone = shownHit ? byId.get(shownHit.id) : undefined
+  const previewZone = selectedZone?.total === 1 ? selectedZone : undefined
+  const ownId = previewZone?.spot.isOwn ? previewZone.spot.id : null
+  const [publicPreview, setPublicPreview] = useState<{
+    hit: PinHit; frame: ZoneFrame; spot: MapSpot; species: Species[]
+  } | null>(null)
+  // A hover or first touch is a new read. A marker from an earlier authorized
+  // viewport must not reveal a spot that has since become private.
   useEffect(() => {
-    if (!speciesBackend || selectedId === null) return
+    if (!shownHit || !previewZone || previewZone.spot.isOwn || !frame || !backend) return
+    const request = new AbortController()
+    backend.detail(frame.cells, filter, previewZone.zone, null, request.signal).then(page => {
+      if (request.signal.aborted || page.total !== 1 || page.leader?.id !== shownHit.id ||
+          page.leader.visibility !== 'public') return
+      setPublicPreview({ hit: shownHit, frame, spot: page.leader, species: page.species })
+    }, () => {})
+    return () => request.abort()
+  }, [shownHit, previewZone, frame, backend, filter])
+  useEffect(() => {
+    if (!speciesBackend || ownId === null) return
     let current = true
-    speciesBackend.listPinSpecies(selectedId).then(
+    speciesBackend.listPinSpecies(ownId).then(
       (result) => {
-        if (current && !result.error && result.species) setPinSpecies({ pinId: selectedId, species: result.species })
+        if (current && !result.error && result.species) setPinSpecies({ pinId: ownId, species: result.species })
       },
       () => {},
     )
     return () => {
       current = false
     }
-  }, [speciesBackend, selectedId])
+  }, [speciesBackend, ownId])
 
   const compendium =
     compendiumSpeciesId !== null ? (
       <FishCompendium initialSpeciesId={compendiumSpeciesId} onClose={closeCompendium} />
     ) : null
-  const pin = shownHit ? pins.find((p) => p.id === shownHit.id) : undefined
-  if (!shownHit || !pin) return compendium
+  const fresh = publicPreview?.hit === shownHit && publicPreview.frame === frame ? publicPreview : null
+  const pin = ownId ? previewZone?.spot : fresh?.spot
+  const clusterUI = flat && mapView && map && !placing && <>
+    {backend && <MapSpotMenu zones={zones} filter={filter} onFilterChange={onFilterChange}
+      onChoose={z => {
+        setSelected(null)
+        setHovered(null)
+        if (z.total > 1) pressArea(z, true)
+        else openPinPopup(z.spot.id, pinKnown(z.spot.id))
+      }} />}
+    {active && <ClusterBadges map={map} zones={zones} press={pressArea} zoom={zoomArea} />}
+    {area !== null && frame && backend && <ZonePanel key={area} frame={frame} zone={area} filter={filter}
+      backend={backend} onClose={closeArea} onOpen={id => { closeArea(); openPinPopup(id) }} />}
+  </>
+  if (!shownHit || !pin || area !== null) return <>{clusterUI}{compendium}</>
   const isHover = selected === null
-  const shownSpecies = pinSpecies && pinSpecies.pinId === pin.id ? pinSpecies.species : []
+  const shownSpecies = fresh?.species ?? (pinSpecies?.pinId === pin.id ? pinSpecies.species : [])
 
   const above = shownHit.y - shownHit.height >= CARD_MIN_SPACE_ABOVE
   const style = above
@@ -280,6 +329,7 @@ export default function PinLayer() {
 
   return (
     <>
+      {clusterUI}
       {/* The click handler is a tap convenience; the Open button is the keyboard path. */}
       <div
         className={isHover ? 'pin-info pin-info--hover' : 'pin-info'}
@@ -289,6 +339,7 @@ export default function PinLayer() {
         onClick={openFromCard}
       >
         <h2 className="pin-info__title">{pin.name}</h2>
+        {pin.creator && <p className="pin-info__row">By {pin.creator}</p>}
         <p className="pin-info__row">Fishing permit: {PERMIT_TEXT[pin.permitRequired]}</p>
         <PinPhotoRow key={`photos-${pin.id}`} pinId={pin.id} onOpen={setViewerUrl} />
         {shownSpecies.length > 0 && (
@@ -302,7 +353,7 @@ export default function PinLayer() {
         )}
         {!isHover && (
           <>
-            <PinVisibilityControl key={`visibility-${pin.id}`} pin={pin} />
+            {pin.isOwn && <PinVisibilityControl key={`visibility-${pin.id}`} pin={pin} />}
             <div className="pin-form__actions">
               <button
                 type="button"

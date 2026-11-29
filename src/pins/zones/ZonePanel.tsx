@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react'
+import FishCard from '../../species/FishCard'
+import SpeciesDetail from '../../species/SpeciesDetail'
+import PinSlot3D from '../popup/PinSlot3D'
+import type { ZoneFrame } from './useMapZones'
+import type { MapZonesBackend, ZonePage } from './mapZonesApi'
+
+interface Props {
+  backend: MapZonesBackend
+  frame: ZoneFrame
+  filter: number
+  zone: number
+  onOpen(id: string): void
+  onClose(): void
+}
+
+export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClose }: Props) {
+  const [cursors, setCursors] = useState<(string | null)[]>([null])
+  const after = cursors[cursors.length - 1]
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<{ frame: ZoneFrame; after: string | null; page: ZonePage | null } | null>(null)
+  const [fish, setFish] = useState<number | null>(null)
+  const close = useRef<HTMLButtonElement>(null)
+  const page = result?.frame === frame && result.after === after ? result.page : undefined
+  useEffect(() => { close.current?.focus() }, [])
+  useEffect(() => {
+    const controller = new AbortController()
+    backend.detail(frame.cells, filter, zone, after, controller.signal).then(page => {
+      if (!controller.signal.aborted) setResult({ frame, after, page })
+    }, () => {
+      if (!controller.signal.aborted) setResult({ frame, after, page: null })
+    })
+    return () => controller.abort()
+  }, [backend, frame, filter, zone, after, attempt])
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (fish !== null) setFish(null)
+        else onClose()
+      }
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [onClose, fish])
+
+  const locale = document.documentElement.lang.toLowerCase().startsWith('sv') ? 'sv' : 'en'
+  const fishName = locale === 'sv' ? 'nameSv' : 'nameEn'
+  const species = [...(page?.species ?? [])].sort((a, b) => a[fishName].localeCompare(b[fishName], locale) || a.id - b.id)
+  return <section className="pin-panel zone-panel" role="dialog" aria-label="Fishing area">
+    <button className="pin-panel__button zone-panel__close" ref={close} onClick={onClose}>Close</button>
+    <h2 className="pin-panel__title">Fishing area</h2>
+    {page === undefined ? <p role="status">Loading fishing spots…</p> :
+      page === null ? <p role="alert">This area could not be loaded. <button className="pin-panel__button" onClick={() => {
+        setResult(null)
+        setAttempt(n => n + 1)
+      }}>Retry</button></p> :
+      !page.leader ? <p>No fishing spots available in this area.</p> :
+      fish !== null && page.species.some(s => s.id === fish) ? <SpeciesDetail speciesId={fish} onBack={() => setFish(null)} backLabel="Back to area" /> :
+      <>
+        <div className="zone-panel__leader">
+          <div className="zone-panel__model"><PinSlot3D design={page.leader.design} /></div>
+          <div><strong>{page.leader.name}</strong><p>{page.total} fishing spots</p></div>
+        </div>
+        <h3>Fish in This Area</h3>
+        {species.length ? <ul className="zone-panel__species">{species.map(s => <li key={s.id}>
+          <FishCard species={s} displayName={s[fishName]} size="compact" onSelect={setFish} />
+        </li>)}</ul> : <p>No species reported on public spots in this area.</p>}
+        <h3>Fishing spots</h3>
+        <ul className="zone-panel__spots">{page.spots.map(p => <li key={p.id}>
+          <button className="pin-list__item" onClick={() => onOpen(p.id)}>
+            {p.name}{p.isOwn && p.visibility === 'private' ? ' · Private' : ''}
+          </button>
+        </li>)}</ul>
+        <div className="pin-form__actions">
+          {cursors.length > 1 && <button className="pin-panel__button" onClick={() => setCursors(xs => xs.slice(0,-1))}>Previous</button>}
+          {page.next && <button className="pin-panel__button" onClick={() => setCursors(xs => [...xs, page.next])}>Next</button>}
+        </div>
+      </>}
+  </section>
+}

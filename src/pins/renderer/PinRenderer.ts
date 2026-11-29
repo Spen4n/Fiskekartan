@@ -9,6 +9,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { PinDesign } from '../../pin-design/types'
 import { isFlatMapMode } from '../layer/flatMapMode'
 import { addLights, buildPin } from './pinModel'
+import { flameLevel } from './flameLevel'
 import { PIN_SPIN_DEG_PER_S, PIN_SPIN_FPS, PIN_TILT_DEG } from './pinMotion'
 import { PinPreview, type PreviewHandle, type PreviewOptions } from './PinPreview'
 import { selectVisiblePins, type ProjectedPin } from './selectVisiblePins'
@@ -51,7 +52,7 @@ export interface PinHit {
 }
 
 export interface PinRenderer extends PinRendererHost {
-  /** At most 20 are drawn; the rest are kept and selected per view (see selectVisiblePins). */
+  /** Receives one representative per occupied zone, at most 20. */
   setPins(pins: RenderPin[]): void
   /** false: draw nothing and release per-frame work. */
   setEnabled(enabled: boolean): void
@@ -304,7 +305,9 @@ export class ThreePinRenderer implements PinRenderer {
     }
     const placed: Placed[] = []
     for (const s of selected) {
-      const entry = this.ensureEntry(byId.get(s.id)!)
+      const pin = byId.get(s.id)!
+      const entry = this.ensureEntry(pin)
+      entry.wrapper.userData.flameLevel = flameLevel(pin.popularity)
       entry.wrapper.position.set(s.x, -s.y, 0)
       entry.wrapper.visible = true
       if (entry.lock) {

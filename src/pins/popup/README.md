@@ -115,8 +115,7 @@ have a visibility selector. Favourite copies stay private.
 
 ## Integration points not yet working (controls are NOT rendered)
 
-- **Favourite / un-favourite**: `favorite_pin` and `toggle_own_favorite` exist, but other users' pins are not reachable
-  on the map yet (no `get_map_zones`, Z1 pending). Add the button when popups open for other users' pins.
+- **Favourite / un-favourite**: `favorite_pin` and `toggle_own_favorite` exist, and the map now opens public pins. The favourite actions remain outside delivery 2.
 - **Report**: the report flow (step F) does not exist.
 - **Creator profile link** (`onOpenCreatorProfile`): rendered as a link only when `get_pin_owner_info` gave the owner id
   AND a profile view is registered (`useProfileNavigation().profileViewAvailable`, true once M3 passes `renderView` to
@@ -130,5 +129,4 @@ have a visibility selector. Favourite copies stay private.
 - **View on Map** (`onViewOnMap`): shown when the pin coordinates are known and the map has registered with
   `MapNavigationProvider` (`src/map/`). It closes the popup and the profile view, then flies to the spot with
   `flyToSpot` (zoom `max(current, SPOT_ZOOM)`, `SPOT_ZOOM = PROJECTION_TRANSITION_END + 5`). Crossing the Map_View
-  threshold switches the app to Map_View by itself. It receives only coordinates the caller can already read. Other
-  users' pins are not drawn on the main map yet (map zones, task 25 / Z1, are pending), but the fly-to works.
+  threshold switches the app to Map_View by itself. It receives only coordinates the caller can already read. Public spots appear through the geographic zone query; an overlapping spot is accessible from the area list.

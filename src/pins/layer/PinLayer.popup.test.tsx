@@ -10,7 +10,7 @@ import { MockMap, resetMaplibreMock } from '../../test/maplibreMock'
 import OwnPinsProvider from '../OwnPinsProvider'
 import PlacementStateProvider from '../placement/PlacementStateProvider'
 import PinPopupProvider from '../popup/PinPopupProvider'
-import PinLayer from './PinLayer'
+import PinLayer from '../../test/OwnPinLayerFixture'
 
 vi.mock('three', async (importOriginal) =>
   (await import('../../test/fakeWebGL')).withFakeWebGL(await importOriginal<object>()),

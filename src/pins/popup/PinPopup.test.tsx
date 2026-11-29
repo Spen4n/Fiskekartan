@@ -17,6 +17,7 @@ import type {
 } from '../../supabase/backend'
 import { fakeWebGL, resetFakeWebGL } from '../../test/fakeWebGL'
 import { PinImagesContext } from '../gallery/PinImagesContext'
+import { useOwnPins } from '../OwnPinsContext'
 import OwnPinsProvider from '../OwnPinsProvider'
 import { DELETE_CONFIRM_TEXT } from './ConfirmDelete'
 import PinPopupProvider from './PinPopupProvider'
@@ -52,7 +53,9 @@ const ownPin = (over: Partial<OwnPin> = {}): OwnPin => ({
   ...over,
 })
 
-function Opener({ id = 'p1' }: { id?: string }) {
+function Opener({ id = 'p1', personalListOpen }: { id?: string; personalListOpen: boolean }) {
+  // Owner-list scenarios also exercise refresh of a previously requested collection.
+  useOwnPins(personalListOpen)
   const { openPinPopup } = usePinPopup()
   return (
     <button type="button" onClick={() => openPinPopup(id)}>
@@ -113,7 +116,7 @@ function setup(options: Options = {}) {
         <SpeciesContext.Provider value={species}>
           <PinImagesContext.Provider value={images}>
             <PinPopupProvider backend={popup}>
-              <Opener />
+              <Opener personalListOpen={options.own !== undefined} />
             </PinPopupProvider>
           </PinImagesContext.Provider>
         </SpeciesContext.Provider>
@@ -149,6 +152,14 @@ describe('pin popup permissions (hook)', () => {
     expect(await screen.findByRole('button', { name: 'Edit fishing spot' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Make (public|private)/ })).toBeNull()
     expect(popup.getPrivateNote).toHaveBeenCalledWith('p1')
+  })
+
+  it('opens an owner pin from the map with the server ownership check and no personal collection download', async () => {
+    const { listOwnPins } = setup({ info: {ownerUsername: 'Ann', design: FLOTET_V1, isOwn: true} })
+    await open()
+    expect(await screen.findByRole('button', { name: 'Edit fishing spot' })).toBeTruthy()
+    expect(screen.getByText('secret spot')).toBeTruthy()
+    expect(listOwnPins).not.toHaveBeenCalled()
   })
 
   it('non-owner: no note request, no note, no bin, no visibility control, creator as plain text, no favourite count', async () => {

@@ -15,7 +15,7 @@ import OwnPinsProvider from '../OwnPinsProvider'
 import { useOwnPins } from '../OwnPinsContext'
 import PlacementStateProvider from '../placement/PlacementStateProvider'
 import PinTools from '../PinTools'
-import PinLayer from './PinLayer'
+import PinLayer from '../../test/OwnPinLayerFixture'
 
 vi.mock('three', async (importOriginal) =>
   (await import('../../test/fakeWebGL')).withFakeWebGL(await importOriginal<object>()),

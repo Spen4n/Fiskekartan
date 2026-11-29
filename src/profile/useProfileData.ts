@@ -146,12 +146,12 @@ export function useProfileData(target: ProfileTarget | null, backendOverride?: P
   const backend = backendOverride === undefined ? contextBackend : backendOverride
   const auth = useAuth()
   const { design: ownDesign } = useOwnDesign()
-  const { pins: ownAllPins } = useOwnPins()
   const [visibilityFilter, setVisibilityFilter] = useState<OwnPinsVisibilityFilter>('all')
 
   const signedInId = auth.status === 'signed-in' ? auth.userId : null
   const userId = target === 'self' ? signedInId : (target?.userId ?? null)
   const isOwn = userId !== null && userId === signedInId
+  const { pins: ownAllPins } = useOwnPins(isOwn)
   const needsLookup = userId !== null && !isOwn
   const identityKey = userId === null ? null : `${userId}|${isOwn ? 'own' : 'other'}`
 

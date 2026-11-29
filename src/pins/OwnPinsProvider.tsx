@@ -27,6 +27,8 @@ export default function OwnPinsProvider({ backend: backendProp, children }: OwnP
   const backend = backendProp === undefined ? defaultBackend : backendProp
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const generation = useRef(0)
+  const requested = useRef<(() => void) | null>(null)
+  const [revision, setRevision] = useState(0)
 
   const load = useCallback(() => {
     if (!backend || !userId) return
@@ -44,13 +46,24 @@ export default function OwnPinsProvider({ backend: backendProp, children }: OwnP
     )
   }, [backend, userId])
 
+  const ensureList = useCallback(() => {
+    if (!userId || !backend || requested.current === load) return
+    requested.current = load
+    load()
+  }, [backend, userId, load])
+
   useEffect(() => {
     const counter = generation
-    load()
     return () => {
       // Invalidates any request still in flight for the previous user.
       counter.current++
+      if (requested.current === load) requested.current = null
     }
+  }, [load])
+
+  const reload = useCallback(() => {
+    setRevision(n => n + 1)
+    if (requested.current === load) load()
   }, [load])
 
   const current = loaded && loaded.userId === userId ? loaded : null
@@ -59,9 +72,9 @@ export default function OwnPinsProvider({ backend: backendProp, children }: OwnP
       backend,
       pins: current ? current.pins : [],
       status: !userId ? 'idle' : !current ? 'loading' : current.failed ? 'error' : 'ready',
-      reload: load,
+      ensureList, reload, revision,
     }),
-    [backend, current, userId, load],
+    [backend, current, userId, ensureList, reload, revision],
   )
 
   return <OwnPinsContext.Provider value={value}>{children}</OwnPinsContext.Provider>

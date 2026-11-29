@@ -10,8 +10,8 @@ import '../pins.css'
  * The server decides (restricted areas, publish quota); its answer is shown as a plain message.
  * Mount with `key={pin.id}` so the state resets when another pin is opened.
  */
-export default function PinVisibilityControl({ pin }: { pin: OwnPin }) {
-  const { backend, reload } = useOwnPins()
+export default function PinVisibilityControl({ pin }: { pin: Pick<OwnPin, 'id' | 'pinType' | 'visibility'> }) {
+  const { backend, reload } = useOwnPins(false)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

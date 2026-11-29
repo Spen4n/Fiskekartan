@@ -11,7 +11,7 @@ import { PUBLICATION_NOTICE } from '../forms/publicationNotice'
 import { PinImagesContext } from '../gallery/PinImagesContext'
 import OwnPinsProvider from '../OwnPinsProvider'
 import PlacementStateProvider from '../placement/PlacementStateProvider'
-import PinLayer from './PinLayer'
+import PinLayer from '../../test/OwnPinLayerFixture'
 
 vi.mock('three', async (importOriginal) =>
   (await import('../../test/fakeWebGL')).withFakeWebGL(await importOriginal<object>()),

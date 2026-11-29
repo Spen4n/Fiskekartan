@@ -14,18 +14,12 @@ describe('selectVisiblePins', () => {
     expect(selectVisiblePins([pin('edge', -40, 300)], 800, 600)).toHaveLength(1)
   })
 
-  it('keeps the 20 nearest to the centre and breaks ties by id', () => {
-    const pins: ProjectedPin[] = []
-    for (let i = 0; i < 25; i++) pins.push(pin(`p${String(i).padStart(2, '0')}`, 400 + i, 300))
-    // Two pins at exactly the same distance from the centre (left and right of it).
-    pins.push(pin('left', 400 - 5, 300), pin('right', 400 + 5, 300))
-    const ids = selectVisiblePins(pins, 800, 600).map((p) => p.id)
+  it('keeps the supplied zone winners, including a winner at the far edge', () => {
+    const pins = Array.from({ length: 19 }, (_, i) => pin('centre-' + i, 395 + i, 300))
+    pins.push(pin('edge-winner', 799, 599))
+    const ids = selectVisiblePins(pins, 800, 600).map(p => p.id)
     expect(ids).toHaveLength(MAX_VISIBLE_PINS)
-    expect(ids).toContain('p00')
-    expect(ids).not.toContain('p24')
-    // p05 (x=405), 'left' (395) and 'right' (405) are equally far: all of them rank by id.
-    expect(ids.indexOf('left')).toBeLessThan(ids.indexOf('p05'))
-    expect(ids.indexOf('p05')).toBeLessThan(ids.indexOf('right'))
+    expect(ids).toContain('edge-winner')
   })
 
   it('property: never more than 20, always inside the margin, independent of input order', () => {

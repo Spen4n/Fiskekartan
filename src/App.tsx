@@ -9,7 +9,7 @@ import { initialGlobeZoom } from './map/initialGlobeZoom'
 import OwnDesignProvider from './pin-creator/OwnDesignProvider'
 import OwnPinsProvider from './pins/OwnPinsProvider'
 import PinImagesProvider from './pins/gallery/PinImagesProvider'
-import PinLayer from './pins/layer/PinLayer'
+import MapDiscovery from './pins/zones/MapDiscovery'
 import PinPopupProvider from './pins/popup/PinPopupProvider'
 import PlacementStateProvider from './pins/placement/PlacementStateProvider'
 import PinTools from './pins/PinTools'
@@ -55,7 +55,7 @@ function App() {
           >
             <MapNavigationBridge />
             <PinTools />
-            <PinLayer />
+            <MapDiscovery />
             {/* After PinLayer so the open Mobile_Menu stacks above the pin info card. */}
             <MainMenuOverlay />
           </MapLibreContainer>

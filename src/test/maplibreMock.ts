@@ -87,6 +87,8 @@ export class MockMap {
   getCanvas = vi.fn(() => this.canvas)
   /** Identity projection by default: lng is the pixel x and lat the pixel y. Override per test. */
   project = vi.fn((lngLat: [number, number]) => ({ x: lngLat[0], y: lngLat[1] }))
+  /** Small invertible flat viewport for geographic query tests, independent of the renderer fixture. */
+  unproject = vi.fn(([x, y]: [number, number]) => ({ lng: this.center.lng + (x - 400) / 200, lat: this.center.lat + (300 - y) / 200 }))
   setProjection = vi.fn()
   addControl = vi.fn()
   /** Sources by id; tests may add entries. */

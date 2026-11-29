@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { usePinPopup } from './popup/PinPopupContext'
 import { useOwnPins } from './OwnPinsContext'
 import type { OwnPin } from './api'
 import './pins.css'
@@ -11,6 +12,7 @@ export interface MyFishingSpotsPanelProps {
 /** Lists the signed-in user's own spots (normal spots and private favourite copies). */
 export default function MyFishingSpotsPanel({ onSelect, onClose }: MyFishingSpotsPanelProps) {
   const { pins, status, reload } = useOwnPins()
+  const { openPinPopup } = usePinPopup()
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -45,10 +47,14 @@ export default function MyFishingSpotsPanel({ onSelect, onClose }: MyFishingSpot
     body = (
       <ul className="pin-list">
         {pins.map((pin) => (
-          <li key={pin.id}>
-            <button type="button" className="pin-list__item" onClick={() => onSelect(pin)}>
+          <li className="pin-list__actions" key={pin.id}>
+            <button type="button" className="pin-list__item" title="Show on map" onClick={() => onSelect(pin)}>
               <span className="pin-list__name">{pin.name}</span>
               {pin.pinType === 'favorite' && <span className="pin-list__tag">Copy</span>}
+            </button>
+            <button type="button" className="pin-panel__button" aria-label={`Open ${pin.name}`}
+              onClick={() => { onClose(); openPinPopup(pin.id) }}>
+              Open
             </button>
           </li>
         ))}

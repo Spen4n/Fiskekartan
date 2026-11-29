@@ -2,7 +2,7 @@
  * Narrow, mockable view of the Supabase client used by the auth UI.
  * Components depend on this interface only, so tests inject a fake.
  */
-import type { PinDesign } from '../pin-design/types'
+import type { PinDesign } from '../pin-design/types.ts'
 
 export interface AuthUser {
   id: string

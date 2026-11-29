@@ -117,7 +117,7 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
   const backend = usePinPopupBackend()
   const speciesBackend = useSpeciesBackend()
   const imagesBackend = usePinImagesBackend()
-  const { pins: ownPins, reload } = useOwnPins()
+  const { pins: ownPins, reload } = useOwnPins(false)
   const { design: ownDesign } = useOwnDesign()
   const [loaded, setLoaded] = useState<Loaded>({})
   const [imageRound, setImageRound] = useState(0)

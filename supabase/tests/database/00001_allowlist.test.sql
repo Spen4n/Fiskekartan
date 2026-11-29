@@ -46,6 +46,10 @@ insert into tests.table_grant_allowlist values
   ('anon', 'public.restricted_zones', 'SELECT'), ('authenticated', 'public.restricted_zones', 'SELECT'),
   ('anon', 'public.species', 'SELECT'), ('authenticated', 'public.species', 'SELECT'),
   ('anon', 'public.species_aliases', 'SELECT'), ('authenticated', 'public.species_aliases', 'SELECT');
+-- Map discovery: summaries and area pages are read-only for both caller roles.
+insert into tests.function_allowlist values
+  ('anon','get_map_zones(jsonb,integer)'), ('authenticated','get_map_zones(jsonb,integer)'),
+  ('anon','get_map_zone_detail(jsonb,integer,integer,uuid)'), ('authenticated','get_map_zone_detail(jsonb,integer,integer,uuid)');
 -- Step D
 insert into tests.function_allowlist values
   ('authenticated', 'favorite_pin(uuid)'),
