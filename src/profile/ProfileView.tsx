@@ -42,8 +42,8 @@ export interface ProfileViewProps {
   filter: { value: OwnFilter; onChange: (value: OwnFilter) => void } | null
   /** Own profile only: Edit Pin Design, Sign out. */
   actions: ReactNode
-  /** Own profile only: reserved "My favourites" area (M5). */
-  showMyFavourites: boolean
+  /** Own profile only. */
+  onOpenFavourites?: () => void
   onBack: () => void
   onClose: () => void
 }
@@ -112,9 +112,9 @@ export default function ProfileView(props: ProfileViewProps) {
                     />
                   )}
                 </ProfileSection>
-                {props.showMyFavourites && (
+                {props.onOpenFavourites && (
                   <ProfileSection title="My favourites">
-                    <ProfilePlaceholder title="My favourites" icon="♥" />
+                    <button className="pf-button" type="button" onClick={props.onOpenFavourites}>Open my favourites</button>
                   </ProfileSection>
                 )}
                 <ProfileSection title="Photos">

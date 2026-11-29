@@ -5,6 +5,7 @@ import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, expect, it } from 'vitest'
+import { createFavouritesBackend } from '../../../src/pins/favourites/favouritesApi.ts'
 import { createMapZonesBackend } from '../../../src/pins/zones/mapZonesApi.ts'
 import type { MapCell } from '../../../src/pins/zones/mapGrid.ts'
 import { sql } from './harness.ts'
@@ -32,7 +33,7 @@ afterAll(async () => {
   } finally { await sql.end() }
 })
 
-it('serves the authorized viewport and members over HTTP to two users and an anonymous visitor, including after privatization',async()=>{
+async function actors() {
   const output = execSync('npx supabase status -o env',{stdio:['ignore','pipe','ignore']}).toString()
   const env = Object.fromEntries([...output.matchAll(/^([A-Z0-9_]+)="?([^"\r\n]*)"?$/gm)].map(m=>[m[1],m[2]]))
   if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(env.API_URL) || !env.ANON_KEY || !env.SERVICE_ROLE_KEY)
@@ -49,7 +50,11 @@ it('serves the authorized viewport and members over HTTP to two users and an ano
     if(login.error) throw login.error
     return client
   }
-  const a=await user(), b=await user()
+  return { a: await user(), b: await user(), guest }
+}
+
+it('serves the authorized viewport and members over HTTP to two users and an anonymous visitor, including after privatization',async()=>{
+  const { a, b, guest } = await actors()
   async function pin(visibility:string,name:string) {
     const {data,error}=await a.rpc('create_pin',{p_name:name,p_latitude:-0.5,p_longitude:151.3,p_permit_required:'no',
       p_visibility:visibility,p_note:'Only the test owner can read this'})
@@ -78,4 +83,46 @@ it('serves the authorized viewport and members over HTTP to two users and an ano
     const fresh=await api.detail(grid,7,0,null,signal)
     expect(fresh).toMatchObject({leader:null,total:0,spots:[],species:[]})
   }
+})
+
+
+it('serializes concurrent favourite requests and removes only the caller’s copy through PostgREST', async () => {
+  const { a, b, guest } = await actors()
+  const created = await a.rpc('create_pin', { p_name: 'Tidal inlet', p_description: 'Old account',
+    p_latitude: 38.3, p_longitude: -19.1, p_permit_required: 'no', p_visibility: 'public', p_note: 'Owner only' })
+  if (created.error) throw created.error
+  const original = created.data as string
+  const signal = new AbortController().signal
+  const api = createFavouritesBackend(b)
+  const attempts = await Promise.allSettled([api.saveCopy(original), api.saveCopy(original)])
+  expect(attempts.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+  expect(attempts.find(result => result.status === 'rejected')).toMatchObject({ reason: { code: '23505' } })
+  const copy = await api.savedId(original)
+  expect(copy).toEqual(expect.any(String))
+  if (!copy) throw new Error('Missing private copy')
+  expect((await api.list(null, signal)).spots).toMatchObject([{ id: copy, name: 'Tidal inlet', visibility: 'private' }])
+  expect((await createFavouritesBackend(a).list(null, signal)).spots).toEqual([])
+  expect((await guest.rpc('list_my_favorites')).error?.code).toBe('42501')
+  const count = async () => {
+    const { data, error } = await a.rpc('get_pin_owner_info', { p_pin_ids: [original] })
+    if (error) throw error
+    return data[0]?.favorite_count
+  }
+  expect(await count()).toBe(1)
+  for (const client of [guest, a]) {
+    const response = await client.from('pins').select('pin_id').eq('pin_id', copy)
+    expect(response.error).toBeNull()
+    expect(response.data).toEqual([])
+  }
+  expect((await a.rpc('set_owned_favorite', { p_pin_id: copy, p_saved: false })).error?.code).toBe('FK002')
+  expect((await a.rpc('set_pin_visibility', { p_pin_id: original, p_visibility: 'private' })).error).toBeNull()
+  expect((await b.from('pins').select('pin_id').eq('pin_id', original)).data).toEqual([])
+  expect(await api.savedId(original)).toBe(copy)
+  const snapshot = await b.from('pins').select('name,description').eq('pin_id', copy).single()
+  expect(snapshot.error).toBeNull()
+  expect(snapshot.data).toEqual({ name: 'Tidal inlet', description: 'Old account' })
+  await api.setOwned(copy, false)
+  expect(await api.savedId(original)).toBeNull()
+  expect((await api.list(null, signal)).spots).toEqual([])
+  expect(await count()).toBe(0)
 })

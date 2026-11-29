@@ -7,6 +7,8 @@ import { FullscreenButton, FullscreenProvider } from './fullscreen'
 import { useReducedMotion } from './hooks/useReducedMotion'
 import { initialGlobeZoom } from './map/initialGlobeZoom'
 import OwnDesignProvider from './pin-creator/OwnDesignProvider'
+import FavouritesProvider from './pins/favourites/FavouritesProvider'
+import FavouritesPanel from './pins/favourites/FavouritesPanel'
 import OwnPinsProvider from './pins/OwnPinsProvider'
 import PinImagesProvider from './pins/gallery/PinImagesProvider'
 import MapDiscovery from './pins/zones/MapDiscovery'
@@ -44,6 +46,7 @@ function App() {
         {/* The profile view is mounted by ProfileHost (inside the popup and map providers). */}
         <ProfileNavigationProvider viewAvailable>
         <MapNavigationProvider>
+        <FavouritesProvider>
         <PinPopupProvider>
           <BackgroundScene reducedMotion={reducedMotion} hidden={mapView} />
           <MapLibreContainer
@@ -60,9 +63,11 @@ function App() {
             <MainMenuOverlay />
           </MapLibreContainer>
           <ProfileHost />
+          <FavouritesPanel />
           {/* The one global fullscreen control. Last in the DOM, above every modal. */}
           <FullscreenButton />
         </PinPopupProvider>
+        </FavouritesProvider>
         </MapNavigationProvider>
         </ProfileNavigationProvider>
         </ProfileBackendContext.Provider>

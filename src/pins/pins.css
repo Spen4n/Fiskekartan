@@ -291,6 +291,31 @@
 .zone-panel__spots { display: grid; gap: 4px; margin-bottom: 10px; }
 .zone-panel__spots button { width: 100%; text-align: left; }
 
+.zone-panel__disclosure {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  width: 100%; min-height: 44px; padding: .35rem .5rem; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; background: transparent;
+  border: 0; border-bottom: 1px solid var(--fk-accent-muted);
+}
+/* Give the cards room for their keyboard outlines without narrowing the existing grid. */
+.zone-panel__fish-scroll {
+  box-sizing: border-box; max-height: min(38vh, 18rem); overflow-y: auto;
+  margin: 0 -5px; padding: 5px;
+}
+.zone-panel__fish-scroll[hidden] { display: none; }
+
+.favourites-panel { z-index: 9; width: min(92vw, 31rem); }
+.favourites-panel__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.favourites-panel .pin-list__item { overflow-wrap: anywhere; }
+.favourites-panel .pin-list__item[aria-pressed='true'] { border-color: var(--fk-focus); color: var(--fk-text-strong); }
+.favourites-panel .pin-form__actions:not(:empty) { margin-top: .6rem; }
+.favourite-action p { margin: .5rem 0; }
+.favourites-notice {
+  position: fixed; z-index: 9; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  max-width: 90vw; margin: 0; padding: .6rem 1rem; border: 1px solid var(--fk-accent); border-radius: 6px;
+  color: var(--fk-text-strong); background: var(--fk-panel-bottom); pointer-events: none;
+}
+
 .pin-list__actions { display: flex; align-items: stretch; gap: 6px; }
 .pin-list__actions .pin-list__item { min-width: 0; overflow-wrap: anywhere; }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AuthPanel, useAuth } from '../auth'
 import { useProfileNavigation } from '../profile/ProfileNavigationContext'
+import { useFavourites } from '../pins/favourites/FavouritesContext'
 import FishCompendium from '../species/FishCompendium'
 import { useMapContext } from './MapContext'
 import Sidebar from './Sidebar'
@@ -16,6 +17,7 @@ export default function MainMenuOverlay() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [compendiumOpen, setCompendiumOpen] = useState(false)
   const closeProfile = useCallback(() => setProfileOpen(false), [])
+  const { openList, closeList } = useFavourites()
   const auth = useAuth()
   const signedIn = auth.status === 'signed-in'
   const { profileViewAvailable, openOwnProfile } = useProfileNavigation()
@@ -30,6 +32,13 @@ export default function MainMenuOverlay() {
   const closeCompendium = useCallback(() => setCompendiumOpen(false), [])
   // Shared by the Sidebar (desktop, Main_Menu and Map_View) and the Mobile_Menu.
   const onSelect = (id: MainMenuItemId) => {
+    if (id === 'my-favourites' && signedIn) {
+      setProfileOpen(false)
+      setCompendiumOpen(false)
+      openList()
+      return
+    }
+    closeList()
     if (id === 'my-profile') {
       setCompendiumOpen(false)
       setProfileOpen(true)

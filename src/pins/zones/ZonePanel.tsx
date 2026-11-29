@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import FishCard from '../../species/FishCard'
 import SpeciesDetail from '../../species/SpeciesDetail'
 import PinSlot3D from '../popup/PinSlot3D'
@@ -20,6 +20,8 @@ export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClos
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{ frame: ZoneFrame; after: string | null; page: ZonePage | null } | null>(null)
   const [fish, setFish] = useState<number | null>(null)
+  const [speciesOpen, setSpeciesOpen] = useState(false)
+  const speciesRegion = useId()
   const close = useRef<HTMLButtonElement>(null)
   const page = result?.frame === frame && result.after === after ? result.page : undefined
   useEffect(() => { close.current?.focus() }, [])
@@ -45,7 +47,11 @@ export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClos
 
   const locale = document.documentElement.lang.toLowerCase().startsWith('sv') ? 'sv' : 'en'
   const fishName = locale === 'sv' ? 'nameSv' : 'nameEn'
-  const species = [...(page?.species ?? [])].sort((a, b) => a[fishName].localeCompare(b[fishName], locale) || a.id - b.id)
+  const unique = new Map(page?.species.map(s => [s.id, s]))
+  const species = [...unique.values()].sort((a, b) => a[fishName].localeCompare(b[fishName], locale) || a.id - b.id)
+  const count = species.length
+  const heading = locale === 'sv' ? `Fiskar i området (${count} ${count === 1 ? 'art' : 'arter'})`
+    : `Fish in This Area (${count} species)`
   return <section className="pin-panel zone-panel" role="dialog" aria-label="Fishing area">
     <button className="pin-panel__button zone-panel__close" ref={close} onClick={onClose}>Close</button>
     <h2 className="pin-panel__title">Fishing area</h2>
@@ -61,10 +67,16 @@ export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClos
           <div className="zone-panel__model"><PinSlot3D design={page.leader.design} /></div>
           <div><strong>{page.leader.name}</strong><p>{page.total} fishing spots</p></div>
         </div>
-        <h3>Fish in This Area</h3>
-        {species.length ? <ul className="zone-panel__species">{species.map(s => <li key={s.id}>
-          <FishCard species={s} displayName={s[fishName]} size="compact" onSelect={setFish} />
-        </li>)}</ul> : <p>No species reported on public spots in this area.</p>}
+        <h3><button type="button" className="zone-panel__disclosure" aria-expanded={speciesOpen}
+          aria-controls={speciesRegion} onClick={() => setSpeciesOpen(open => !open)}>
+          {heading}<span aria-hidden="true">{speciesOpen ? '▴' : '▾'}</span>
+        </button></h3>
+        <div id={speciesRegion} className="zone-panel__fish-scroll" hidden={!speciesOpen}>
+          {speciesOpen && (count ? <ul className="zone-panel__species">{species.map(s => <li key={s.id}>
+            <FishCard species={s} displayName={s[fishName]} size="compact" onSelect={setFish} />
+          </li>)}</ul> : <p>{locale === 'sv' ? 'Inga fiskarter rapporterade på offentliga platser i området.'
+            : 'No species reported on public spots in this area.'}</p>)}
+        </div>
         <h3>Fishing spots</h3>
         <ul className="zone-panel__spots">{page.spots.map(p => <li key={p.id}>
           <button className="pin-list__item" onClick={() => onOpen(p.id)}>

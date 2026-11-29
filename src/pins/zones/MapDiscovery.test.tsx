@@ -84,6 +84,7 @@ it('opens a counted cluster, sorts its species, pages through collocated spots a
   fireEvent.click(button,{detail:1})
   expect(screen.queryByRole('dialog',{name:'Fishing area'})).toBeNull()
   expect(await screen.findByText('Quiet inlet')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Fish in This Area (2 species)' }))
   expect(screen.getAllByRole('button',{name:/^(Perch|Trout)$/}).map(b=>b.textContent)).toEqual(['Perch','Trout'])
   fireEvent.click(screen.getByText('Next'))
   fireEvent.click(await screen.findByText('Last overlapping spot'))

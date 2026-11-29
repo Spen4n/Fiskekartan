@@ -95,6 +95,7 @@ export interface PinPopupData {
   /** Species ids of the pin in order (for the edit form). */
   speciesIds: number[]
   /** Re-reads pin fields, species and note, and the caller's own pins (after the edit form saved). */
+  refreshDetails(): void
   reloadAfterEdit(): void
 }
 
@@ -257,6 +258,12 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
   const canEdit = isOwner && Boolean(backend) && Boolean(details) && noteReady && speciesReady
   const openEdit = useCallback(() => setEditing(true), [])
   const closeEdit = useCallback(() => setEditing(false), [])
+  const refreshDetails = useCallback(() => {
+    // Recheck public availability and the server count after a write. A failed
+    // follow-up read must not leave the previous count on screen.
+    setLoaded(old => old.info ? { ...old, info: { ...old.info, favoriteCount: null } } : old)
+    setDataRound(n => n + 1)
+  }, [])
   const reloadAfterEdit = useCallback(() => {
     setLoaded({})
     setImageRound((n) => n + 1)
@@ -341,6 +348,7 @@ export function usePinPopupData(pinId: string, known: KnownPinFields | undefined
     openEdit,
     closeEdit,
     speciesIds: (loaded.species ?? []).map((s) => s.id),
+    refreshDetails,
     reloadAfterEdit,
   }
 }

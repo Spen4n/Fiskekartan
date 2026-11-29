@@ -40,6 +40,7 @@ export interface PinPopupViewProps {
   design: PinDesign
   /** Rendered at the top right only when not null (and the pin is public). */
   favouriteCount: number | null
+  favouriteAction?: ReactNode
   images: Array<{ imageId: string; url: string }>
   species: Species[]
   /** Private notes box: rendered only when `canSeeNotes`. Never mixed with the description. */
@@ -217,6 +218,8 @@ export default function PinPopupView(props: PinPopupViewProps) {
               </section>
             </>
           )}
+
+          {showPin && props.favouriteAction}
 
           {showDelete && (
             <div className="pin-popup__footer">

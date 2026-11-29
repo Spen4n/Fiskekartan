@@ -9,6 +9,7 @@ import { useIsMobile } from '../hooks/useIsMobile'
 import { useViewOnMap } from '../map/MapNavigationContext'
 import PinCreator from '../pin-creator/PinCreator'
 import { usePinPopup, type KnownPinFields } from '../pins/popup/PinPopupContext'
+import { useFavourites } from '../pins/favourites/FavouritesContext'
 import PinSlot3D from '../pins/popup/PinSlot3D'
 import type { OwnPin, ProfilePin } from '../supabase/backend'
 import type { ProfileTarget } from './ProfileNavigationContext'
@@ -37,6 +38,7 @@ const sortKey = (p: OwnPin) => p.publishedAt ?? p.createdAt
 
 export default function ProfilePanel({ target, onClose, onBack }: ProfilePanelProps) {
   const data = useProfileData(target)
+  const { openList: openFavourites } = useFavourites()
   const auth = useAuth()
   const { openPinPopup, openPinId } = usePinPopup()
   const { available: mapAvailable, viewOnMap } = useViewOnMap()
@@ -163,7 +165,7 @@ export default function ProfilePanel({ target, onClose, onBack }: ProfilePanelPr
         onLoadMore={canSeePrivatePins ? () => setOwnVisible((n) => n + OWN_LIST_PAGE) : published.loadMore}
         filter={canSeePrivatePins ? { value: data.visibilityFilter, onChange: setFilter } : null}
         actions={actions}
-        showMyFavourites={data.canSeeFavourites}
+        onOpenFavourites={data.canSeeFavourites ? () => { onClose(); openFavourites() } : undefined}
         onBack={onBack}
         onClose={onClose}
       />

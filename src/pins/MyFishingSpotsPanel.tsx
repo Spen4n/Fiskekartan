@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useFavourites } from './favourites/FavouritesContext'
 import { usePinPopup } from './popup/PinPopupContext'
 import { useOwnPins } from './OwnPinsContext'
 import type { OwnPin } from './api'
@@ -12,6 +13,7 @@ export interface MyFishingSpotsPanelProps {
 /** Lists the signed-in user's own spots (normal spots and private favourite copies). */
 export default function MyFishingSpotsPanel({ onSelect, onClose }: MyFishingSpotsPanelProps) {
   const { pins, status, reload } = useOwnPins()
+  const { openList } = useFavourites()
   const { openPinPopup } = usePinPopup()
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -73,6 +75,7 @@ export default function MyFishingSpotsPanel({ onSelect, onClose }: MyFishingSpot
       <h2 id="pin-list-title" className="pin-panel__title">
         My Fishing Spots
       </h2>
+      <button type="button" className="pin-panel__button" onClick={() => { onClose(); openList() }}>My Favourites</button>
       {body}
       <button type="button" className="pin-panel__button pin-panel__close" onClick={onClose}>
         Close

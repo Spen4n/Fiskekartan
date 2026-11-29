@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import AuthProvider from '../auth/AuthProvider'
 import { FLOTET_V1 } from '../pin-design/defaults'
 import OwnPinsProvider from '../pins/OwnPinsProvider'
+import { FavouritesContext } from '../pins/favourites/FavouritesContext'
 import { PinPopupContext } from '../pins/popup/PinPopupContext'
 import type { AuthBackend, AuthUser, OwnPin, PinsBackend, ProfileBackend, ProfilePin } from '../supabase/backend'
 import { ProfileBackendContext } from './ProfileBackendContext'
@@ -100,17 +101,19 @@ function setup(user: AuthUser | null, backend: ProfileBackend, ownPins: OwnPin[]
 const BOB = { userId: 'bob' }
 
 describe('ProfilePanel', () => {
-  it('own profile: filter, Edit Pin Design, Sign out and a non-interactive favourites placeholder', async () => {
+  it('own profile: filter, Edit Pin Design, Sign out and a shortcut to the private favourites list', async () => {
     const { wrap } = setup(ANN, fakeProfile(), [
       own('a', { visibility: 'private' }),
       own('bb', { visibility: 'public', publishedAt: '2026-01-02T00:00:00Z' }),
     ])
-    render(wrap(<ProfilePanel target="self" onClose={vi.fn()} onBack={vi.fn()} />))
+    const openList = vi.fn()
+    render(wrap(<FavouritesContext.Provider value={{ backend: null, listOpen: false, openList, closeList: vi.fn(), notify: vi.fn() }}>
+      <ProfilePanel target="self" onClose={vi.fn()} onBack={vi.fn()} />
+    </FavouritesContext.Provider>))
     expect(await screen.findByRole('button', { name: 'Edit Pin Design' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
-    const fav = screen.getByRole('group', { name: /My favourites/ })
-    expect(fav.closest('button')).toBeNull()
-    expect(within(fav).queryByRole('button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open my favourites' }))
+    expect(openList).toHaveBeenCalledOnce()
     await waitFor(() => expect(screen.getByTestId('profile-favourites').textContent).toContain('12'))
 
     fireEvent.click(screen.getByRole('button', { name: /Show more/ }))

@@ -53,6 +53,8 @@ insert into tests.function_allowlist values
 -- Step D
 insert into tests.function_allowlist values
   ('authenticated', 'favorite_pin(uuid)'),
+  ('authenticated', 'get_my_favorite(uuid)'), ('authenticated', 'list_my_favorites(uuid,integer)'),
+  ('authenticated', 'set_owned_favorite(uuid,boolean)'),
   ('authenticated', 'toggle_own_favorite(uuid)'),
   ('anon', 'is_active_image(uuid)'), ('authenticated', 'is_active_image(uuid)');
 insert into tests.table_grant_allowlist values

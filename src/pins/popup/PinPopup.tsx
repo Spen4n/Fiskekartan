@@ -4,6 +4,7 @@ import { useAuth } from '../../auth'
 import { useViewOnMap } from '../../map/MapNavigationContext'
 import { useProfileNavigation } from '../../profile/ProfileNavigationContext'
 import SpeciesDetail from '../../species/SpeciesDetail'
+import FavouriteAction from '../favourites/FavouriteAction'
 import EditPinForm from '../forms/EditPinForm'
 import type { KnownPinFields } from './PinPopupContext'
 import PinPopupView from './PinPopupView'
@@ -54,6 +55,15 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
         }
       : undefined
 
+  const publicOriginal = data.pinType === 'normal' && data.visibility === 'public'
+  const favouriteAction = userId && (data.isOwner || (publicOriginal && data.creatorId))
+    ? <FavouriteAction key={userId + ':' + pinId} pinId={pinId}
+        kind={data.pinType === 'favorite' ? 'copy' : data.isOwner ? 'own' : 'foreign'}
+        onChanged={saved => {
+          if (!saved && data.pinType === 'favorite') onClose()
+          else if (!data.isOwner) data.refreshDetails()
+        }} />
+    : !userId && publicOriginal ? <p className="favourite-action">Sign in through My Profile to save this spot to your favourites.</p> : null
   const editOpen = editing && data.canEdit && data.updatedAt
   return (
     <div ref={rootRef}>
@@ -75,11 +85,12 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
         }
         design={data.design}
         favouriteCount={data.showFavouriteCount ? data.favouriteCount : null}
+        favouriteAction={favouriteAction}
         images={data.images}
         species={data.species}
         canSeeNotes={data.canSeeNotes}
         note={data.note}
-        canDelete={data.canDelete}
+        canDelete={data.canDelete && data.pinType === 'normal'}
         onDelete={data.canDelete ? data.askDelete : undefined}
         onEdit={data.canEdit ? data.openEdit : undefined}
         editDialog={

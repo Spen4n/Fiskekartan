@@ -1,4 +1,5 @@
-﻿import { createMapZonesBackend } from '../pins/zones/mapZonesApi'
+﻿import { createFavouritesBackend } from '../pins/favourites/favouritesApi'
+import { createMapZonesBackend } from '../pins/zones/mapZonesApi'
 import { createClient, FunctionsHttpError, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import type {
   AuthBackend,
@@ -629,6 +630,11 @@ export function createDefaultBackend(): AuthBackend | null {
 export function createDefaultMapZonesBackend() {
   const client = getDefaultClient()
   return client ? createMapZonesBackend(client) : null
+}
+
+export function createDefaultFavouritesBackend() {
+  const client = getDefaultClient()
+  return client ? createFavouritesBackend(client) : null
 }
 
 export function createDefaultPinsBackend(): PinsBackend | null {
