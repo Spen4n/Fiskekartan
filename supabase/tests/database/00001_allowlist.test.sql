@@ -85,6 +85,11 @@ insert into tests.function_allowlist values
   ('authenticated','moderation_prepare(bigint,text,integer,text)'), ('authenticated','moderation_execute(bigint,uuid,text,text)'),
   ('authenticated','moderation_set_moderator(uuid,boolean,text)'), ('authenticated','moderation_audit(bigint)');
 
+-- B1 public catalogue readers.
+insert into tests.function_allowlist values
+  ('anon','list_compendium_species(integer,integer)'),('authenticated','list_compendium_species(integer,integer)'),
+  ('anon','get_compendium_profile(integer)'),('authenticated','get_compendium_profile(integer)');
+
 select plan(1);
 select pass('allow-lists installed');
 select * from finish();

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "status": "draft",
+  "revision": 1,
+  "slug": "gadda",
+  "scientificName": "Esox lucius",
+  "taxon": {
+    "authority": "gbif",
+    "key": "2346633"
+  },
+  "names": {
+    "en": "Northern pike",
+    "sv": "Gädda"
+  },
+  "aliases": {},
+  "regions": [],
+  "waterTypes": [],
+  "facts": {
+    "sizeWeight": {
+      "lengthCm": null,
+      "lengthGap": null,
+      "weightKg": null,
+      "weightGap": null,
+      "exceptional": null
+    },
+    "family": {
+      "text": null,
+      "gap": null
+    },
+    "diet": {
+      "text": null,
+      "gap": null
+    },
+    "habitat": {
+      "text": null,
+      "gap": null
+    }
+  },
+  "description": null,
+  "distributionHabitat": null,
+  "preferredBaits": [],
+  "sources": [],
+  "review": {
+    "facts": null,
+    "art": null
+  },
+  "image": {
+    "desktop": "temporary",
+    "mobile": null,
+    "focus": [
+      0.5,
+      0.32
+    ]
+  },
+  "assets": {
+    "temporary": {
+      "status": "temporary",
+      "file": "TEMPORARY.svg",
+      "sha256": null,
+      "alt": "Temporary editorial artwork",
+      "credit": null,
+      "rights": null
+    }
+  }
+}

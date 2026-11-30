@@ -14,7 +14,10 @@
     "db:reset": "supabase db reset",
     "test:db": "vitest --run --config vitest.db.config.ts",
     "test:db:pgtap": "supabase test db",
-    "check:secrets": "node scripts/check-secrets.mjs"
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "compendium:import": "node scripts/compendium/import.mjs",
+    "test:compendium": "node --test scripts/compendium/tests/catalog.test.mjs scripts/compendium/tests/editorial-server.test.mjs",
+    "test:compendium:db": "node --test scripts/compendium/tests/publication.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",
@@ -24,6 +27,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@jsquash/webp": "1.5.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.12",
     "@types/node": "^24.19.2",
