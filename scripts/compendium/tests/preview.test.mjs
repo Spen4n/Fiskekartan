@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
-import { createServer } from 'vite'
+import { build, createServer } from 'vite'
 import { sha256 } from '../artwork.mjs'
 import { loadCatalog } from '../catalog.mjs'
 import { startPreview } from '../preview.mjs'
@@ -89,4 +89,14 @@ test('pilot files validate through the ordinary B1 import path and share the sam
       assert.ok(!e.fingerprint)
     }
   }
+})
+
+test('ordinary dev and production build reject a private handoff unpacked under public assets', async (t) => {
+  const input = await workspace(t)
+  const nested = resolve(input, 'misplaced-catalogue')
+  await mkdir(nested)
+  await writeFile(resolve(nested, 'delivery-lock.json'), '[]')
+  const config = { publicDir: input, logLevel: 'silent' }
+  await assert.rejects(createServer(config), /Move the private Fish Compendium handoff/)
+  await assert.rejects(build({ ...config, build: { write: false } }), /Move the private Fish Compendium handoff/)
 })
