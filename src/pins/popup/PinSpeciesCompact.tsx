@@ -4,7 +4,7 @@
  * "View in Fish Compendium" is rendered only when the container passes a handler (a profile exists).
  */
 import { useEffect, useRef } from 'react'
-import FishIllustration from '../../species/FishIllustration'
+import FishIllustration, { IllustrationImage } from '../../species/FishIllustration'
 import type { SpeciesContentState } from '../../species/speciesContent'
 
 export const NO_VERIFIED_INFO = 'No verified information yet.'
@@ -50,7 +50,7 @@ export default function PinSpeciesCompact({
       <div className="pin-species-compact__head">
         {profile?.illustration ? (
           <span className="fish-illustration fish-illustration--large fish-illustration--photo" data-species-id={speciesId}>
-            <img src={profile.illustration} alt={name} decoding="async" />
+            <IllustrationImage art={profile.illustration} name={name} size="large" lazy={false} />
           </span>
         ) : (
           <FishIllustration speciesId={speciesId} slug={slug} size="large" />

@@ -36,7 +36,7 @@ describe('species content resolver', () => {
     const c = result.current
     if (c.status !== 'published') throw new Error('unreachable')
     expect(c.facts).toEqual({ size: '11–22 cm', habitat: null, diet: 'Diet for gadda', baits: [] })
-    expect(c.illustration).toBe('/compendium/images/' + 'a'.repeat(64) + '.webp')
+    expect(c.illustration).toEqual({ url: '/compendium/images/' + 'a'.repeat(64) + '.webp', width: 100, height: 120 })
     expect(c.names.sv).toBe('Gädda')
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -66,7 +66,7 @@ describe('species content resolver', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/__compendium_review/profile/77')
     expect(reader.profile).not.toHaveBeenCalled()
     const c = result.current
-    expect(c.status === 'review' && c.illustration).toBe('/__compendium_review/compendium/images/' + 'a'.repeat(64) + '.webp')
+    expect(c.status === 'review' && c.illustration && c.illustration.url).toBe('/__compendium_review/compendium/images/' + 'a'.repeat(64) + '.webp')
   })
 
   it('selects the reader by mode only', () => {

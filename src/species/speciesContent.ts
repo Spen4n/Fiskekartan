@@ -21,14 +21,24 @@ export interface SpeciesFacts {
   /** Preferred bait categories from the profile. Empty when none are present. */
   baits: string[]
 }
+/**
+ * subject is the recorded subject box as fractions of the image (the profile's subjectBand gives the
+ * vertical extent; the horizontal extent is not recorded, so x=0, w=1). Absent for older plates.
+ */
+export interface SpeciesIllustration {
+  url: string
+  width: number
+  height: number
+  subject?: { x: number; y: number; w: number; h: number }
+}
 export type SpeciesContent =
   | {
       status: 'published' | 'review'
       names: Record<string, string>
       scientificName: string
       facts: SpeciesFacts
-      /** Resolved image URL of the profile illustration, or null. */
-      illustration: string | null
+      /** The profile illustration (desktop habitat artwork) with its recorded subject bounds, or null. */
+      illustration: SpeciesIllustration | null
     }
   | { status: 'unavailable' }
 export type SpeciesContentState = SpeciesContent | { status: 'loading' }
@@ -50,6 +60,18 @@ export function useContentSource(): ContentSource {
 
 const range = (pair: [number, number] | null, unit: string) =>
   pair ? `${pair[0] === pair[1] ? pair[0] : pair.join('–')} ${unit}` : null
+function toIllustration(profile: SpeciesProfile, source: ContentSource): SpeciesIllustration | null {
+  const { desktop, subjectBand: band } = profile.artwork
+  const url = catalogueImage(desktop.path, source.reader?.artworkBase ?? import.meta.env.BASE_URL)
+  if (!url) return null
+  const valid = band && band[0] >= 0 && band[0] < band[1] && band[1] <= 1
+  return {
+    url,
+    width: desktop.width,
+    height: desktop.height,
+    ...(valid && { subject: { x: 0, y: band[0], w: 1, h: band[1] - band[0] } }),
+  }
+}
 function toContent(profile: SpeciesProfile, source: ContentSource): SpeciesContent {
   const size = profile.facts.sizeWeight
   const text = (t: string | null) => (t && t.trim() ? t : null)
@@ -64,8 +86,7 @@ function toContent(profile: SpeciesProfile, source: ContentSource): SpeciesConte
       diet: text(profile.facts.diet.text),
       baits: profile.preferredBaits.map((b) => b.category).filter(Boolean),
     },
-    illustration:
-      catalogueImage(profile.artwork.desktop.path, source.reader?.artworkBase ?? import.meta.env.BASE_URL) ?? null,
+    illustration: toIllustration(profile, source),
   }
 }
 

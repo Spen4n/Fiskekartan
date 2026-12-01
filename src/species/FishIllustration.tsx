@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { useSpeciesContent } from './speciesContent'
+import { useState, type CSSProperties } from 'react'
+import { useSpeciesContent, type SpeciesIllustration } from './speciesContent'
+import { subjectPosition } from './subjectPosition'
 import './species.css'
 
 export interface FishIllustrationProps {
@@ -30,12 +31,40 @@ function Silhouette() {
   )
 }
 
-function Resolved({ speciesId, name }: { speciesId: number; name: string }) {
+/** Width / height of the photo frame per size (matches species.css). */
+const FRAME_ASPECT = { compact: 4 / 3, regular: 4 / 3, large: 3 / 2 } as const
+
+/** The illustration image: whole plate visible (contain), subject centred when bounds are known. */
+export function IllustrationImage({
+  art, name, size, lazy = true, onError,
+}: {
+  art: SpeciesIllustration
+  name: string
+  size: keyof typeof FRAME_ASPECT
+  lazy?: boolean
+  onError?: () => void
+}) {
+  const style: CSSProperties = { objectPosition: '50% ' + subjectPosition(art, FRAME_ASPECT[size]) + '%' }
+  return (
+    <img
+      src={art.url}
+      alt={name}
+      style={style}
+      data-framed={art.subject ? '' : undefined}
+      loading={lazy ? 'lazy' : undefined}
+      decoding="async"
+      draggable={false}
+      onError={onError}
+    />
+  )
+}
+
+function Resolved({ speciesId, name, size }: { speciesId: number; name: string; size: keyof typeof FRAME_ASPECT }) {
   const content = useSpeciesContent(speciesId)
   const [broken, setBroken] = useState<string | null>(null)
-  const url = 'illustration' in content ? content.illustration : null
-  if (!url || broken === url) return <Silhouette />
-  return <img src={url} alt={name} loading="lazy" decoding="async" draggable={false} onError={() => setBroken(url)} />
+  const art = 'illustration' in content ? content.illustration : null
+  if (!art || broken === art.url) return <Silhouette />
+  return <IllustrationImage art={art} name={name} size={size} onError={() => setBroken(art.url)} />
 }
 
 /**
@@ -50,7 +79,7 @@ export default function FishIllustration({ speciesId, slug, size = 'regular', il
       data-slug={slug}
       aria-hidden={size === 'large' && illustrated ? undefined : true}
     >
-      {illustrated ? <Resolved speciesId={speciesId} name={name} /> : <Silhouette />}
+      {illustrated ? <Resolved speciesId={speciesId} name={name} size={size} /> : <Silhouette />}
     </span>
   )
 }

@@ -5,7 +5,7 @@ import PinSpeciesCompact, { NO_FULL_PROFILE, NO_VERIFIED_INFO } from './PinSpeci
 
 const facts = { size: '11–22 cm', habitat: 'Lakes', diet: null, baits: [] as string[] }
 const published = (over: Partial<typeof facts> = {}): SpeciesContentState => ({
-  status: 'published', names: { en: 'Pike' }, scientificName: 'Esox lucius', facts: { ...facts, ...over }, illustration: '/x.webp',
+  status: 'published', names: { en: 'Pike' }, scientificName: 'Esox lucius', facts: { ...facts, ...over }, illustration: { url: '/x.webp', width: 300, height: 100, subject: { x: 0, y: 0.2, w: 1, h: 0.4 } },
 })
 function mount(content: SpeciesContentState, onView?: () => void) {
   const onBack = vi.fn()
@@ -22,6 +22,13 @@ describe('PinSpeciesCompact', () => {
     expect(screen.getByText('Lakes')).toBeTruthy()
     expect(screen.getAllByText(NO_VERIFIED_INFO)).toHaveLength(2) // diet + baits
     expect(screen.getByAltText('Northern pike')).toBeTruthy()
+  })
+  it('uses the shared illustration image: whole plate, subject-bound positioning', () => {
+    mount(published())
+    const img = screen.getByAltText('Northern pike') as HTMLImageElement
+    expect(img.getAttribute('src')).toBe('/x.webp')
+    expect(img.hasAttribute('data-framed')).toBe(true)
+    expect(img.style.objectPosition).toMatch(/^50% /)
   })
   it('lists baits only when the profile has them', () => {
     mount(published({ baits: ['Soft plastics', 'Spinners'] }))

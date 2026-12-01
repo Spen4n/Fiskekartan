@@ -112,7 +112,7 @@
 .pin-info__species li { flex: none; }
 /* Illustrated species (pin gallery and compact species view). Silhouette stays the fallback. */
 .fish-illustration--photo { overflow: hidden; align-items: center; justify-content: center; border-radius: 6px; }
-.fish-illustration--photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fish-illustration--photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .fish-illustration--photo svg { width: 50%; }
 .fish-illustration--compact.fish-illustration--photo { width: 100%; aspect-ratio: 4 / 3; }
 .fish-illustration--large.fish-illustration--photo { width: min(100%, 420px); aspect-ratio: 3 / 2; }

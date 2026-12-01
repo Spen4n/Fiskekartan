@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { FLOTET_V1 } from '../../pin-design/defaults'
 import { SpeciesContext } from '../../species/SpeciesContext'
 import { fakeSpeciesBackend } from '../../species/testing'
+import type { CatalogueReader } from '../../species/catalogue'
+import { pike, sampleProfile } from '../../species/catalogue.fixtures.test-support'
 import type { Species } from '../../supabase/backend'
 import type { MapSpot } from './mapZonesApi'
 import ZonePanel from './ZonePanel'
@@ -59,4 +61,34 @@ it.each([[0,'0 arter'],[1,'1 art'],[32,'32 arter']] as const)('follows Swedish d
   fireEvent.click(title)
   if (n) expect(screen.getByRole('button',{name:species[0].nameSv})).toBeTruthy()
   else expect(screen.getByText('Inga fiskarter rapporterade på offentliga platser i området.')).toBeTruthy()
+})
+it('shows illustrated cards only once opened, resolves lazily, and opens the compact view with the same illustration',async()=>{
+  const fish=species.slice(0,3)
+  const profile=vi.fn(async(id:number)=>{
+    const p=sampleProfile(pike)
+    const hex='0123456789'[id]
+    return {...p,species_id:id,artwork:{...p.artwork,desktop:{...p.artwork.desktop,path:'compendium/images/'+hex.repeat(64)+'.webp'},subjectBand:[0.2,0.6] as [number,number]}}
+  })
+  const reader:CatalogueReader={list:async()=>[],profile}
+  document.documentElement.lang='en'
+  const detail=vi.fn(async()=>({leader,spots:[leader],species:fish,total:2,next:null}))
+  render(<SpeciesContext.Provider value={fakeSpeciesBackend({catalogue:reader,getSpecies:async id=>({species:fish.find(s=>s.id===id)??null,error:null})})}>
+    <ZonePanel backend={{list:vi.fn(),detail}} frame={{cells:[],zones:[]}} filter={1} zone={3} onOpen={vi.fn()} onClose={vi.fn()}/>
+  </SpeciesContext.Provider>)
+  const title=await screen.findByRole('button',{name:'Fish in This Area (3 species)'})
+  await new Promise(r=>setTimeout(r,20))
+  expect(profile).not.toHaveBeenCalled()
+  const region=document.getElementById(title.getAttribute('aria-controls')!)!
+  expect(region.className).toContain('zone-panel__fish-scroll')
+  fireEvent.click(title)
+  const first=await within(region).findByAltText(fish[0].nameEn)
+  const second=await within(region).findByAltText(fish[1].nameEn)
+  expect(first.getAttribute('src')).toContain('1'.repeat(64))
+  expect(second.getAttribute('src')).toContain('2'.repeat(64))
+  expect(first.hasAttribute('data-framed')).toBe(true)
+  expect(profile).toHaveBeenCalledTimes(3)
+  fireEvent.click(within(region).getByRole('button',{name:fish[0].nameEn}))
+  await screen.findByRole('heading',{name:fish[0].nameEn})
+  expect(screen.getAllByAltText(fish[0].nameEn)[0].getAttribute('src')).toContain('1'.repeat(64))
+  expect(profile).toHaveBeenCalledTimes(3) // shared resolver cache
 })
