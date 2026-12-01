@@ -13,13 +13,15 @@ function Range({ pair, unit, gap }: { pair: [number, number] | null; unit: strin
 export default function CompendiumProfile({
   profile: p,
   lang,
+  artworkBase = import.meta.env.BASE_URL,
 }: {
   profile: SpeciesProfile
   lang: FishLanguage
+  artworkBase?: string
 }) {
   const [broken, setBroken] = useState(false)
-  const desktop = catalogueImage(p.artwork.desktop.path, import.meta.env.BASE_URL)
-  const mobile = p.artwork.mobile && catalogueImage(p.artwork.mobile.path, import.meta.env.BASE_URL)
+  const desktop = catalogueImage(p.artwork.desktop.path, artworkBase)
+  const mobile = p.artwork.mobile && catalogueImage(p.artwork.mobile.path, artworkBase)
   const size = p.facts.sizeWeight
   const credits = new Set(
     [p.artwork.desktop, p.artwork.mobile, ...p.preferredBaits.map((b) => b.illustration)]
@@ -93,7 +95,7 @@ export default function CompendiumProfile({
               {p.preferredBaits.map((b, i) => (
                 <li key={i}>
                   <img
-                    src={catalogueImage(b.illustration.path, import.meta.env.BASE_URL)}
+                    src={catalogueImage(b.illustration.path, artworkBase)}
                     alt={b.illustration.alt}
                     loading="lazy"
                   />

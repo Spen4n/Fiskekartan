@@ -16,6 +16,7 @@ interface Props {
   id: number | null
   open: (id: number) => void
   state: 'error' | 'loading' | 'ready'
+  errorMessage?: string
   retry: () => void
   total: number
 }
@@ -27,6 +28,7 @@ export default function CatalogueBrowser({
   id,
   open,
   state,
+  errorMessage,
   retry,
   total,
 }: Props) {
@@ -75,7 +77,7 @@ export default function CatalogueBrowser({
         <p role="status">Loading species…</p>
       ) : state === 'error' ? (
         <p role="alert">
-          The species list could not be loaded. <button onClick={retry}>Try again</button>
+          {errorMessage ?? 'The species list could not be loaded.'} <button onClick={retry}>Try again</button>
         </p>
       ) : !total ? (
         <p role="status">No species profiles have been published yet.</p>

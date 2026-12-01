@@ -10,6 +10,7 @@ import { useProfileNavigation } from '../profile/ProfileNavigationContext'
 import { useFavourites } from '../pins/favourites/FavouritesContext'
 import FishNameLanguage from '../species/FishNameLanguage'
 import FishCompendium from '../species/FishCompendium'
+import { reviewReader } from '../species/reviewReader'
 import { useMapContext } from './MapContext'
 import Sidebar from './Sidebar'
 import MainMenuItems, { type MainMenuItemId } from './MainMenuItems'
@@ -17,6 +18,10 @@ import { ContinentShortcut } from './ContinentShortcut'
 import MenuPlaceholders from './MenuPlaceholders'
 import MobileMenu from './MobileMenu'
 import { useIsMobile } from '../hooks/useIsMobile'
+
+declare const __FISKEKARTAN_MENU_REVIEW__: boolean
+// The dedicated loopback launcher enables this define only for its Vite dev server.
+const menuReader = import.meta.env.DEV && __FISKEKARTAN_MENU_REVIEW__ ? reviewReader : undefined
 
 export default function MainMenuOverlay() {
   const { map, mapView } = useMapContext()
@@ -104,8 +109,14 @@ export default function MainMenuOverlay() {
         </ModDialog>
       )}
       {/* Works for guests, in Main_Menu and in Map_View. */}
-      {compendiumOpen && <FishCompendium onClose={closeCompendium}
-        returnFocusSelector={isMobile ? '.mobile-menu__button' : '[data-menu-item="fish-compendium"]'} />}
+      {compendiumOpen && (
+        <FishCompendium
+          onClose={closeCompendium}
+          reader={menuReader}
+          editorial={Boolean(menuReader)}
+          returnFocusSelector={isMobile ? '.mobile-menu__button' : '[data-menu-item="fish-compendium"]'}
+        />
+      )}
       {/* Hidden in Map_View. Task 10.1 (RightPanels) adds the slide animation. */}
       {!mapView && <MenuPlaceholders />}
     </>

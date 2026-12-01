@@ -55,7 +55,10 @@ export interface SpeciesProfile extends CatalogueEntry {
   factsReviewedOn: string | null
   artReviewedOn: string | null
 }
+export class CatalogueAccessError extends Error {}
+
 export interface CatalogueReader {
+  artworkBase?: string
   list(signal: AbortSignal): Promise<CatalogueEntry[]>
   profile(id: number, signal: AbortSignal): Promise<SpeciesProfile | null>
 }

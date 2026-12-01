@@ -4,13 +4,13 @@ import { useIsMobile } from '../hooks/useIsMobile'
 import { useSpeciesBackend } from './SpeciesContext'
 import { useSpeciesNavigation } from './useSpeciesNavigation'
 import SpeciesDetail from './SpeciesDetail'
-import { filterCatalogue, initialFilters, type CatalogueReader } from './catalogue'
+import { CatalogueAccessError, filterCatalogue, initialFilters, type CatalogueReader } from './catalogue'
 import { useFishLanguage } from './fishLanguage'
 import CatalogueBrowser from './CatalogueBrowser'
 import CompendiumProfile from './CompendiumProfile'
 import './compendium.css'
 
-type Reading<T> = { status: 'ready'; data: T } | { status: 'error' } | { status: 'loading' }
+type Reading<T> = { status: 'ready'; data: T } | { status: 'error'; message?: string } | { status: 'loading' }
 function useRead<T>(load: (signal: AbortSignal) => Promise<T>) {
   const [retry, setRetry] = useState(0)
   const [result, setResult] = useState<{ load: typeof load; retry: number; state: Reading<T> }>()
@@ -20,8 +20,11 @@ function useRead<T>(load: (signal: AbortSignal) => Promise<T>) {
       (data) => {
         if (!controller.signal.aborted) setResult({ load, retry, state: { status: 'ready', data } })
       },
-      () => {
-        if (!controller.signal.aborted) setResult({ load, retry, state: { status: 'error' } })
+      (error: unknown) => {
+        if (!controller.signal.aborted) {
+          const message = error instanceof CatalogueAccessError ? error.message : undefined
+          setResult({ load, retry, state: { status: 'error', message } })
+        }
       }
     )
     return () => controller.abort()
@@ -41,7 +44,7 @@ function Article({ id, reader }: { id: number; reader: CatalogueReader | null })
   if (state.status === 'error')
     return (
       <div className="fc-message" role="alert">
-        The species profile could not be loaded. <button onClick={retry}>Try again</button>
+        {state.message ?? 'The species profile could not be loaded.'} <button onClick={retry}>Try again</button>
       </div>
     )
   if (state.status === 'loading')
@@ -56,7 +59,14 @@ function Article({ id, reader }: { id: number; reader: CatalogueReader | null })
         <SpeciesDetail speciesId={id} />
       </div>
     )
-  return <CompendiumProfile key={id + ':' + state.data.revision} profile={state.data} lang={lang} />
+  return (
+    <CompendiumProfile
+      key={id + ':' + state.data.revision}
+      profile={state.data}
+      lang={lang}
+      artworkBase={reader?.artworkBase}
+    />
+  )
 }
 
 export interface FishCompendiumProps {
@@ -221,6 +231,7 @@ export default function FishCompendium({
               id={id}
               open={select}
               state={state.status}
+              errorMessage={state.status === 'error' ? state.message : undefined}
               retry={retry}
               total={state.status === 'ready' ? state.data.length : 0}
             />

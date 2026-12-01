@@ -1,48 +1,14 @@
 import assert from 'node:assert/strict'
-import { access, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { chromium } from 'playwright-core'
+import { openBrowser } from './chromium.mjs'
 import { build, preview } from 'vite'
 import { sha256 } from '../artwork.mjs'
 import { startPreview } from '../preview.mjs'
 import { pixels, sample } from './fixtures.mjs'
 
-async function openBrowser() {
-  // Prefer an explicit executable, then a locally installed Edge/Chrome.
-  const paths =
-    process.platform === 'win32'
-      ? [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA]
-          .filter(Boolean)
-          .flatMap((dir) => [
-            join(dir, 'Microsoft/Edge/Application/msedge.exe'),
-            join(dir, 'Google/Chrome/Application/chrome.exe'),
-          ])
-      : [
-          '/usr/bin/chromium',
-          '/usr/bin/google-chrome',
-          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-        ]
-  let executablePath = process.env.COMPENDIUM_BROWSER
-  if (!executablePath) {
-    for (const path of paths) {
-      try {
-        await access(path)
-        executablePath = path
-        break
-      } catch {
-        /* try the next browser */
-      }
-    }
-  }
-  if (!executablePath)
-    throw new Error('Set COMPENDIUM_BROWSER to a local Chrome, Chromium or Edge executable.')
-  return chromium.launch({
-    executablePath,
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-  })
-}
 async function allFiles(dir) {
   const files = []
   for (const item of await readdir(dir, { withFileTypes: true })) {
@@ -307,6 +273,10 @@ test('B2 in Chromium', async (t) => {
           for (const file of files) {
             const bytes = await readFile(file)
             assert.ok(!excluded.has(sha256(bytes)), file)
+            if (file.endsWith('.js') || file.endsWith('.html') || file.endsWith('.css')) {
+              assert.ok(!bytes.includes(Buffer.from('/__compendium_review/')), file)
+              for (const hash of excluded) assert.ok(!bytes.includes(Buffer.from(hash)), file)
+            }
             for (const d of drafts)
               if (d.description) assert.ok(!bytes.includes(Buffer.from(d.description)), file)
           }

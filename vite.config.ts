@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: { __FISKEKARTAN_MENU_REVIEW__: false },
   plugins: [
     react(),
     {

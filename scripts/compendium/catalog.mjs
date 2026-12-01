@@ -261,7 +261,8 @@ export async function loadCatalog(root, { previewDrafts = false } = {}) {
     taxa = new Set()
   for (const file of files) {
     try {
-      const d = JSON.parse(await readFile(join(root, 'species', file), 'utf8'))
+      const bytes = await readFile(join(root, 'species', file))
+      const d = JSON.parse(bytes.toString('utf8'))
       const item = await prepare(d, root, previewDrafts)
       requireValue(file === d.slug + '.json', 'Filename must match slug')
       const name = d.scientificName.toLowerCase()
@@ -272,6 +273,7 @@ export async function loadCatalog(root, { previewDrafts = false } = {}) {
         requireValue(!taxa.has(key), 'Duplicate taxon identity')
         taxa.add(key)
       }
+      if (previewDrafts) item.sourceSha256 = sha256(bytes)
       entries.push(item)
     } catch (error) {
       throw new Error(file + ': ' + error.message, { cause: error })

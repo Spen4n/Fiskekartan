@@ -35,6 +35,11 @@ test('B1 resolves the 27 register IDs and keeps all 100 drafts outside both publ
       assert.equal(row.disclosed, 0)
       const listed = await tx`select slug from public.list_compendium_species(0,200) where slug in ${tx(slugs)}`
       assert.equal(listed.length, 0)
+      // The pin picker uses search_species, even when the main menu reviews local drafts.
+      const picker = await tx`select s.slug, m.species_id from public.species s
+        cross join lateral public.search_species(s.scientific_name) m
+        where s.slug in ${tx(slugs)} and s.slug=m.slug order by s.species_id`
+      assert.deepEqual(picker.map(r => [r.slug, r.species_id]), before.map(r => [r.slug, r.species_id]))
       const [p] = await tx`select has_table_privilege(current_user, ${oid}::oid, 'select') as can_read`
       assert.equal(p.can_read, false)
     })
