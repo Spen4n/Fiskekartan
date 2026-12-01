@@ -71,6 +71,8 @@ class PrepareDeliveryTests(unittest.TestCase):
         self.prepare()
         lock = json.loads((self.output / "delivery-lock.json").read_text())
         self.assertEqual(len(lock), 100)
+        self.assertNotIn(b"\r", (self.output / "delivery-lock.json").read_bytes())
+        self.assertNotIn(b"\r", (self.output / "species" / "seed-0.json").read_bytes())
         self.assertEqual(len(list((self.output / "artwork").iterdir())), 200)
         for slug in delivery.PILOTS:
             self.assertEqual((self.output / "species" / (slug + ".json")).read_bytes(),

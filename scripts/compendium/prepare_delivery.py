@@ -26,7 +26,8 @@ def require(condition, message):
 
 
 def write_json(path, value):
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # Pin the on-disk bytes so that profile hashes agree on Windows and Unix.
+    path.write_bytes((json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 
 def assemble(source, masters, editorial, destination):
