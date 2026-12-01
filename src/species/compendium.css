@@ -351,7 +351,7 @@ body:has([data-global-control]) .fc-controls {
      approved portraits contains the fish from dorsal to ventral fin. */
   --plate-width: min(
     calc(min(100cqw, var(--fc-stage-limit)) - var(--fc-gutter) * 2),
-    calc(var(--fc-fish-room) / var(--ratio) / 0.33)
+    calc(var(--fc-fish-room) / var(--ratio) / var(--subject-span, 0.33))
   );
 }
 .fc-habitat {
@@ -727,4 +727,15 @@ body:has([data-global-control]) .fc-controls {
   .fc-habitat {
     opacity: 0.25;
   }
+}
+
+/* Preserve the whole recorded subject through the side/bottom fades. Older
+   plates keep the original B2 composition and its original mask. */
+.fc-profile[data-framed] .fc-habitat picture {
+  mask-image:
+    linear-gradient(#000 var(--subject-bottom), transparent 100%),
+    linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent),
+    linear-gradient(transparent max(0%, var(--subject-top) - 7%), #000 var(--subject-top),
+      #000 var(--subject-bottom), transparent min(100%, var(--subject-bottom) + 10%));
+  mask-composite: intersect, add;
 }

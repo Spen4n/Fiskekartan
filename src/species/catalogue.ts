@@ -50,7 +50,7 @@ export interface SpeciesProfile extends CatalogueEntry {
   description: string
   distributionHabitat: string
   preferredBaits: { category: string; description: string; illustration: CatalogueImage }[]
-  artwork: { desktop: CatalogueImage; mobile: CatalogueImage | null; focus: [number, number] }
+  artwork: { desktop: CatalogueImage; mobile: CatalogueImage | null; focus: [number, number]; subjectBand?: [number, number] }
   sources: { title: string; url: string; accessedOn: string; fields: string[] }[]
   factsReviewedOn: string | null
   artReviewedOn: string | null

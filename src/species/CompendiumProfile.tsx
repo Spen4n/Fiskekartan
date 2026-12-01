@@ -26,16 +26,23 @@ export default function CompendiumProfile({
       .filter((image) => image !== null)
       .map((image) => image.credit + ' ' + image.rights)
   )
+  const band = p.artwork.subjectBand
+  const focusY = p.artwork.focus[1]
   const style = {
     '--art-desktop': desktop ? `url("${desktop}")` : 'none',
     '--art-mobile': mobile ? `url("${mobile}")` : undefined,
     '--art-ratio': p.artwork.desktop.height / p.artwork.desktop.width,
     '--mobile-ratio': p.artwork.mobile ? p.artwork.mobile.height / p.artwork.mobile.width : undefined,
-    '--art-focus': p.artwork.focus[1],
+    '--art-focus': focusY,
+    ...(band && {
+      '--subject-span': Math.max(0.33, 2 * Math.max(focusY - band[0], band[1] - focusY)),
+      '--subject-top': band[0] * 100 + '%',
+      '--subject-bottom': band[1] * 100 + '%',
+    }),
     '--art-x': p.artwork.focus[0] * 100 + '%',
   } as CSSProperties
   return (
-    <article className="fc-profile" style={style} aria-label={commonName(p, lang)}>
+    <article className="fc-profile" data-framed={band ? true : undefined} style={style} aria-label={commonName(p, lang)}>
       <div className="fc-habitat">
         {desktop && !broken && (
           <picture>
