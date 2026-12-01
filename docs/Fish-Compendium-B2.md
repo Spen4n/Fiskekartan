@@ -1,5 +1,7 @@
 # Fiskekartan · Fish Compendium B2
 
+För den integrerade lokala katalogen med 100 arter, se [Fish Compendium · 100 arter](Fish-Compendium-100.md). Denna sida beskriver den tidigare pilotleveransen.
+
 ## Vad som går att öppna
 
 Från huvudmenyn kan både gäster och inloggade öppna Atlantisbiblioteket. I den vanliga appen läses artlistan och faktabladen genom de två publika läsanropen från B1. Om ni ännu inte har publicerat något faktablad står det **No species profiles have been published yet** i artlistan. Ett artkort från en fiskeplats eller ett område kan fortfarande visa det godkända registernamnet.
