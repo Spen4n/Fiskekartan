@@ -49,6 +49,18 @@ export default function FishRow({ species, onOpenSpecies }: FishRowProps) {
     return () => el.removeEventListener('wheel', onWheel)
   }, [scrollable, species.length])
 
+  // The popup overlays the map: a swipe or drag on the row must scroll only the row, never reach the map.
+  useEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    const keep = (event: Event) => event.stopPropagation()
+    const gestures = ['touchstart', 'touchmove', 'pointerdown', 'pointermove'] as const
+    for (const name of gestures) el.addEventListener(name, keep, { passive: true })
+    return () => {
+      for (const name of gestures) el.removeEventListener(name, keep)
+    }
+  }, [])
+
   function onMouseDown(event: ReactMouseEvent<HTMLUListElement>) {
     const el = listRef.current
     if (!scrollable || !el || event.button !== 0) return
@@ -96,7 +108,7 @@ export default function FishRow({ species, onOpenSpecies }: FishRowProps) {
     >
       {species.map((s) => (
         <li key={s.id}>
-          <FishCard species={s} size="compact" onSelect={onOpenSpecies} />
+          <FishCard species={s} size="compact" onSelect={onOpenSpecies} illustrated />
         </li>
       ))}
     </ul>

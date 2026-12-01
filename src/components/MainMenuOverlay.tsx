@@ -11,6 +11,7 @@ import { useFavourites } from '../pins/favourites/FavouritesContext'
 import FishNameLanguage from '../species/FishNameLanguage'
 import FishCompendium from '../species/FishCompendium'
 import { reviewReader } from '../species/reviewReader'
+import { isReviewMode } from '../species/reviewMode'
 import { useMapContext } from './MapContext'
 import Sidebar from './Sidebar'
 import MainMenuItems, { type MainMenuItemId } from './MainMenuItems'
@@ -19,9 +20,8 @@ import MenuPlaceholders from './MenuPlaceholders'
 import MobileMenu from './MobileMenu'
 import { useIsMobile } from '../hooks/useIsMobile'
 
-declare const __FISKEKARTAN_MENU_REVIEW__: boolean
-// The dedicated loopback launcher enables this define only for its Vite dev server.
-const menuReader = import.meta.env.DEV && __FISKEKARTAN_MENU_REVIEW__ ? reviewReader : undefined
+// The dedicated loopback launcher enables review mode only for its Vite dev server.
+const menuReader = isReviewMode() ? reviewReader : undefined
 
 export default function MainMenuOverlay() {
   const { map, mapView } = useMapContext()

@@ -12,17 +12,19 @@ export interface FishCardProps {
   showScientificName?: boolean
   /** Headline name override (search results). Otherwise uses the preferred fish name language. */
   displayName?: string
+  /** Show the profile illustration when one is available (silhouette otherwise). Default false. */
+  illustrated?: boolean
 }
 
 /** Reusable species card. The species is identified by `species.id` everywhere. */
-export default function FishCard({ species, onSelect, size = 'regular', showScientificName, displayName }: FishCardProps) {
+export default function FishCard({ species, onSelect, size = 'regular', showScientificName, displayName, illustrated }: FishCardProps) {
   const language = useFishLanguage()
   const name = displayName ?? registerName(species, language)
   const scientific = showScientificName ?? size === 'regular'
   const className = `fish-card fish-card--${size}`
   const content = (
     <>
-      <FishIllustration speciesId={species.id} slug={species.slug} size={size} />
+      <FishIllustration speciesId={species.id} slug={species.slug} size={size} illustrated={illustrated} name={name} />
       <span className="fish-card__text">
         <span className="fish-card__name">{name}</span>
         {scientific && <i className="fish-card__scientific">{species.scientificName}</i>}

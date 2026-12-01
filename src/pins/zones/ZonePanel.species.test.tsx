@@ -37,6 +37,10 @@ it('starts closed, deduplicates ids, opens more than 15 cards from a keyboard an
   expect(within(region).getAllByRole('button')).toHaveLength(32)
   fireEvent.click(within(region).getByRole('button',{name:species[31].nameEn}))
   await screen.findByRole('heading',{name:species[31].nameEn})
+  // The compact view, not the full Compendium; no profile is published for this fixture.
+  expect(screen.queryByRole('dialog',{name:'Fish Compendium'})).toBeNull()
+  expect(await screen.findByText('A full profile has not been published yet.')).toBeTruthy()
+  expect(screen.queryByRole('button',{name:'View in Fish Compendium'})).toBeNull()
   fireEvent.click(screen.getByRole('button',{name:'Back to area'}))
   await waitFor(()=>expect(document.activeElement).toBe(screen.getByRole('button',{name:species[31].nameEn})))
   expect(screen.getByRole('button',{name:'Fish in This Area (32 species)'}).getAttribute('aria-expanded')).toBe('true')

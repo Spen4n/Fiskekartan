@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../auth'
 import { useViewOnMap } from '../../map/MapNavigationContext'
 import { useProfileNavigation } from '../../profile/ProfileNavigationContext'
-import FishCompendium from '../../species/FishCompendium'
+import PinSpeciesFlow from './PinSpeciesFlow'
 import FavouriteAction from '../favourites/FavouriteAction'
 import EditPinForm from '../forms/EditPinForm'
 import type { KnownPinFields } from './PinPopupContext'
@@ -32,18 +32,19 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
 
   // Escape closes the innermost layer first: delete confirmation, gallery (enlarged image, then
   // grid), then the popup. While the edit dialog is open it handles Escape itself (discard question).
-  const { confirmingDelete, deleting, galleryOpen, galleryIndex, editing, cancelDelete, closeGallery, showGalleryGrid } = data
+  const { confirmingDelete, deleting, galleryOpen, galleryIndex, editing, cancelDelete, closeGallery, showGalleryGrid, speciesId, back } = data
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || editing) return
-      if (confirmingDelete) cancelDelete()
+      if (speciesId !== null) back()
+      else if (confirmingDelete) cancelDelete()
       else if (galleryOpen && galleryIndex !== null) showGalleryGrid()
       else if (galleryOpen) closeGallery()
       else if (!deleting) onClose()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [confirmingDelete, deleting, galleryOpen, galleryIndex, editing, cancelDelete, closeGallery, showGalleryGrid, onClose])
+  }, [confirmingDelete, deleting, galleryOpen, galleryIndex, editing, cancelDelete, closeGallery, showGalleryGrid, speciesId, back, onClose])
 
   // The creator is a link only when the id is known AND a profile view exists (never a dead link).
   const { userId } = useAuth()
@@ -69,6 +70,7 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
         }} />
     : !userId && publicOriginal ? <p className="favourite-action">Sign in through My Profile to save this spot to your favourites.</p> : null
   const editOpen = editing && data.canEdit && data.updatedAt
+  const openSpecies = data.speciesId === null ? null : (data.species.find(s => s.id === data.speciesId) ?? null)
   return (
     <div ref={rootRef}>
       <PinPopupView
@@ -122,9 +124,9 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
         onOpenSpecies={data.openSpecies}
         onOpenGallery={data.openGallery}
         speciesView={
-          data.speciesId !== null ? (
-            <FishCompendium initialSpeciesId={data.speciesId} onClose={data.back} closeLabel="Back to fishing spot"
-              returnFocusSelector={`[data-pin-popup] [data-species-target="${data.speciesId}"]`} />
+          openSpecies ? (
+            <PinSpeciesFlow key={openSpecies.id} species={openSpecies} backLabel="Back to fishing spot" onBack={data.back}
+              returnFocusSelector={`[data-pin-popup] [data-species-target="${openSpecies.id}"]`} />
           ) : null
         }
         galleryOpen={data.galleryOpen}

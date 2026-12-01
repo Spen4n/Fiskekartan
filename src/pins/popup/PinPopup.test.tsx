@@ -279,12 +279,42 @@ describe('pin popup actions', () => {
     setup({ species: { catalogue: sampleReader } })
     await open()
     await user.click(await screen.findByRole('button', { name: 'Northern pike' }))
+    // The compact view comes first; the full Compendium only opens from its button.
+    expect(screen.queryByText('Description for gadda')).toBeNull()
+    await user.click(await screen.findByRole('button', { name: 'View in Fish Compendium' }))
     expect(await screen.findByText('Description for gadda')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: /Previous/ }))
     expect(await screen.findByText('Description for torsk')).toBeTruthy()
-    await user.keyboard('{Escape}')
+    await user.keyboard('{Escape}') // Compendium -> compact view
+    expect(screen.queryByRole('dialog', { name: 'Fish Compendium' })).toBeNull()
+    await user.keyboard('{Escape}') // compact view -> pin panel
     expect(screen.getByText('A nice bay.')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Northern pike' })))
+  })
+
+  it('compact view: View in Fish Compendium opens that species, Back keeps the same pin panel', async () => {
+    const user = userEvent.setup()
+    setup({ species: { catalogue: sampleReader } })
+    await open()
+    const panel = screen.getByRole('dialog', { name: /Storsjöviken/ })
+    await user.click(await screen.findByRole('button', { name: 'Northern pike' }))
+    expect(screen.queryByRole('dialog', { name: 'Fish Compendium' })).toBeNull()
+    await user.click(await screen.findByRole('button', { name: 'View in Fish Compendium' }))
+    expect(await screen.findByRole('article', { name: 'Northern Pike' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Back to species' }))
+    expect(screen.queryByRole('dialog', { name: 'Fish Compendium' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Back to fishing spot' }))
+    expect(screen.getByRole('dialog', { name: /Storsjöviken/ })).toBe(panel)
+    expect(screen.getByText('A nice bay.')).toBeTruthy()
+  })
+
+  it('compact view of a species without a published profile has no Compendium link', async () => {
+    const user = userEvent.setup()
+    setup({ species: { catalogue: sampleReader } })
+    await open()
+    await user.click(await screen.findByRole('button', { name: 'European perch' }))
+    expect(await screen.findByText('A full profile has not been published yet.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'View in Fish Compendium' })).toBeNull()
   })
 
   const imageSetup = (count: number) => {

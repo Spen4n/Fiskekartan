@@ -223,3 +223,18 @@
 @media (prefers-reduced-motion: reduce) {
   .pin-popup__backdrop { animation: none; }
 }
+
+/* Illustrated gallery: card = picture above the name. A swipe on the row scrolls only the row. */
+.pin-popup__fish .fish-card { flex-direction: column; align-items: stretch; text-align: center; padding: 4px; }
+.pin-popup__fish--scroll { touch-action: pan-x; overscroll-behavior-x: contain; }
+
+/* Compact species view */
+.pin-species-compact { display: grid; gap: var(--pp-space-small); justify-items: stretch; }
+.pin-species-compact__head { display: grid; gap: 4px; justify-items: center; text-align: center; }
+.pin-species-compact__head h3 { margin: 0; }
+.pin-species-compact__facts { display: grid; gap: 6px; margin: 0; }
+.pin-species-compact__facts dt { color: #b79f6c; font-size: 13px; }
+.pin-species-compact__facts dd { margin: 0; overflow-wrap: anywhere; }
+.pin-species-compact__note { margin: 0; color: #b79f6c; }
+.pin-species-compact__preview { color: #b79f6c; font-size: 12px; }
+.pin-species-compact__actions { display: flex; flex-wrap: wrap; gap: 8px; }
