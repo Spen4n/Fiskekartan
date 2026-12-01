@@ -6,7 +6,7 @@ import json
 import re
 import tempfile
 from pathlib import Path
-from shutil import copyfile, rmtree
+from shutil import rmtree
 from zipfile import ZipFile
 
 PILOTS = {"gadda", "roding", "torsk"}
@@ -89,7 +89,8 @@ def assemble(source, masters, editorial, destination):
                     rel = "web/" + variant + "/" + slug + ".webp"
                     require(row["image_web_" + variant] == rel, "Unexpected image path: " + slug)
                     checksum = row["image_web_" + variant + "_sha256"]
-                    require(digest((source / rel).read_bytes()) == checksum, "WebP mismatch: " + rel)
+                    web_bytes = (source / rel).read_bytes()
+                    require(digest(web_bytes) == checksum, "WebP mismatch: " + rel)
                     key = d["image"][variant]
                     filename = slug + "_" + variant + ".webp"
                     if slug in PILOTS:
@@ -102,7 +103,7 @@ def assemble(source, masters, editorial, destination):
                             "credit": "Illustration supplied and visually approved by the Fiskekartan project team.",
                             "rights": "Project-approved for local editorial review. Confirm rights before public release."
                         }
-                    copyfile(source / rel, stage / "artwork" / filename)
+                    (stage / "artwork" / filename).write_bytes(web_bytes)
                 out = stage / "species" / (slug + ".json")
                 if slug in PILOTS:
                     out.write_bytes(raw)

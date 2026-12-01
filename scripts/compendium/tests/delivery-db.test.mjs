@@ -16,6 +16,10 @@ test('B1 resolves the 27 register IDs and keeps all 100 drafts outside both publ
   const slugs = entries.map(e => e.data.slug)
   const before = await sql`select species_id, slug from public.species where slug in ${sql(slugs)} order by species_id`
   assert.equal(before.length, 27, 'Run on the pre-publication B2 seed in the disposable lab.')
+  const keys = before.map(r => r.species_id)
+  const pinLinks = () => sql`select pin_id, species_id, sort_order from public.pin_species
+    where species_id in ${sql(keys)} order by pin_id, sort_order`
+  const linksBefore = await pinLinks()
   const plan = await importCatalog(sql, entries, { apply: false, publicDir: input })
   assert.deepEqual(new Set(plan.filter(r => r.speciesId).map(r => r.speciesId)), new Set(before.map(r => r.species_id)))
   assert.equal(plan.filter(r => r.speciesId === null && r.slug.startsWith('eu-')).length, 73)
@@ -37,4 +41,5 @@ test('B1 resolves the 27 register IDs and keeps all 100 drafts outside both publ
   }
   const after = await sql`select species_id, slug from public.species where slug in ${sql(slugs)} order by species_id`
   assert.deepEqual([...before], [...after])
+  assert.deepEqual([...(await pinLinks())], [...linksBefore])
 })
