@@ -63,16 +63,21 @@ test('ordinary Vite has no review API and protects local source files', async (t
     assert.ok(!response.headers.get('content-type')?.includes('application/json'))
     assert.ok(!(await response.text()).includes('distributionHabitat'))
   }
-  for (const path of ['/compendium/species/gadda.json', '/compendium/artwork/gadda_desktop.webp']) {
-    const response = await fetch(origin + path)
+  const input = resolve(process.env.COMPENDIUM_REVIEW_INPUT)
+  const external = resolve(input, 'species', 'gadda.json').replaceAll('\\', '/')
+  for (const path of ['/compendium/species/gadda.json', '/compendium/artwork/gadda_desktop.webp', '/@fs/' + external]) {
+    const response = await fetch(origin + path, { headers: { Accept: 'application/json,image/webp' } })
     assert.ok([403, 404].includes(response.status))
   }
 })
 
 test('pilot files validate through the ordinary B1 import path and share the same editorial projection', async () => {
-  const root = resolve(process.env.COMPENDIUM_REVIEW_INPUT || 'compendium')
+  assert.ok(process.env.COMPENDIUM_REVIEW_INPUT, 'Set COMPENDIUM_REVIEW_INPUT to the prepared private B1 catalogue.')
+  const root = resolve(process.env.COMPENDIUM_REVIEW_INPUT)
   const entries = await loadCatalog(root, { previewDrafts: true })
-  for (const e of entries.filter((e) => ['gadda', 'roding', 'torsk'].includes(e.data.slug))) {
+  const pilots = entries.filter((e) => ['gadda', 'roding', 'torsk'].includes(e.data.slug))
+  assert.equal(pilots.length, 3)
+  for (const e of pilots) {
     const plate = (e.preview ?? e).artwork
     const decoded = (name) => readFile(resolve(root, 'artwork', e.data.assets[e.data.image[name]].file))
     for (const variant of ['desktop', 'mobile']) {

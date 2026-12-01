@@ -33,9 +33,8 @@ def assemble(source, masters, editorial, destination):
     source, destination = source.resolve(), destination.resolve()
     require(not destination.exists(), "Use a new private output directory.")
     for directory in (source, destination.parent, editorial.resolve().parent, masters.resolve().parent):
-        require(not directory.is_relative_to(REPO) and
-                not any((parent / ".git").exists() for parent in (directory, *directory.parents)),
-                "Keep source packs, editorial input and output outside Git working trees.")
+        require(not directory.is_relative_to(REPO),
+                "Keep source packs, editorial input and output outside the application repository.")
     # Only paths from this manifest contract are accepted, including for the masters ZIP.
     with (source / MANIFEST).open(encoding="utf-8-sig", newline="") as stream:
         rows = list(csv.DictReader(stream))

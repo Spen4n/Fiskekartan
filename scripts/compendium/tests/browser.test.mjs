@@ -57,10 +57,10 @@ async function screenshot(page, name) {
     await page.screenshot({ path: join(process.env.COMPENDIUM_SCREENSHOTS, name + '.png') })
 }
 
-// The three approved portraits contain the entire fish between 19% and 51% of
-// image height. Check that band (including the outermost fins), not just its focal point.
-async function checkProfileLayout(page) {
-  const layout = await page.evaluate(() => {
+// Pilot framing predates explicit subject bounds. Other plates carry the band
+// inspected against the master, including fins and the full horizontal extent.
+async function checkProfileLayout(page, subjectBand = [0.19, 0.51]) {
+  const layout = await page.evaluate(([top, bottom]) => {
     const box = (selector) => document.querySelector(selector).getBoundingClientRect()
     const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
     const img = document.querySelector('.fc-habitat img')
@@ -68,8 +68,8 @@ async function checkProfileLayout(page) {
     const fish = {
       left: plate.left,
       right: plate.right,
-      top: plate.top + plate.height * 0.19,
-      bottom: plate.top + plate.height * 0.51,
+      top: plate.top + plate.height * top,
+      bottom: plate.top + plate.height * bottom,
     }
     const scroller = document.querySelector('.fc-page')
     const frame = scroller.getBoundingClientRect()
@@ -111,7 +111,7 @@ async function checkProfileLayout(page) {
       hero: (title.top - frame.top) / frame.height,
       visibleCard: Math.min(firstCard.bottom, frame.bottom) - firstCard.top,
     }
-  })
+  }, subjectBand)
   const context = JSON.stringify(layout)
   assert.ok(layout.fullPage && layout.fits && layout.scroll === 0, context)
   assert.ok(layout.wholeFish && layout.controlsClear && layout.sideButtons && layout.touchTargets, context)
@@ -148,7 +148,11 @@ test('B2 in Chromium', async (t) => {
     try {
       const index = await (await fetch(new URL('index', review.url))).json()
       const entries = index.sort((a, b) => a.names.en.localeCompare(b.names.en, 'en'))
-      assert.equal(entries.length, 3)
+      assert.ok([3, 100].includes(entries.length), 'Use the explicit 100-species handoff or the three original B2 pilots.')
+      if (entries.length === 100) {
+        const lock = JSON.parse(await readFile(resolve(process.env.COMPENDIUM_REVIEW_INPUT, 'delivery-lock.json'), 'utf8'))
+        assert.deepEqual(new Set(entries.map(e => e.slug)), new Set(lock.map(e => e.slug)))
+      }
       for (const [width, height] of [
         [2560, 1080],
         [1920, 1080],
@@ -184,7 +188,13 @@ test('B2 in Chromium', async (t) => {
             await checkCornerControls(page)
             if (mobile) await activate(browse)
             await page.getByRole('button', { name: new RegExp(entries[0].scientific_name) }).click()
-            for (const [i, e] of entries.entries()) {
+            // Walk every neighbour on a desktop and a touch phone. The other
+            // sizes cover the two ends, original pilots and unusual body shapes.
+            const sequence = width === 1366 || width === 390 || entries.length === 3 ? entries :
+              entries.filter((e,i) => i === 0 || i === entries.length - 1 ||
+                ['gadda','roding','torsk','eu-sea-lamprey','eu-turbot','eu-john-dory'].includes(e.slug))
+            for (const [step, e] of sequence.entries()) {
+              const i = entries.indexOf(e)
               const data = await (await fetch(new URL('profile/' + e.species_id, review.url))).json()
               await page.getByRole('heading', { level: 1, name: e.names.en, exact: true }).waitFor()
               const plate = page.locator('.fc-habitat picture img')
@@ -199,7 +209,9 @@ test('B2 in Chromium', async (t) => {
                   .count(),
                 4
               )
-              await checkProfileLayout(page)
+              await checkProfileLayout(page, data.artwork.subjectBand)
+              assert.equal(await page.locator('.fc-chapters p').first().textContent(), data.description)
+              assert.equal(await page.locator('.fc-chapters p').last().textContent(), data.distributionHabitat)
               assert.equal(
                 await page.getByRole('button', { name: 'Previous', exact: true }).isDisabled(),
                 i === 0
@@ -214,8 +226,14 @@ test('B2 in Chromium', async (t) => {
               assert.ok((await page.getByRole('link').count()) > 0)
               await page.getByRole('heading', { name: 'Distribution & Habitat' }).scrollIntoViewIfNeeded()
               await checkCornerControls(page)
-              if (i + 1 < entries.length)
+              const following = sequence[step + 1]
+              if (following === undefined) continue
+              if (following === entries[i + 1]) {
                 await activate(page.getByRole('button', { name: 'Next', exact: true }))
+              } else {
+                await activate(browse)
+                await activate(page.getByRole('button', { name: new RegExp(following.scientific_name) }))
+              }
             }
             assert.ok(await page.getByRole('button', { name: /Next/ }).isDisabled())
             await activate(page.getByRole('button', { name: 'Previous', exact: true }))
@@ -228,6 +246,17 @@ test('B2 in Chromium', async (t) => {
             await page.getByText(/No species match/).waitFor()
             await page.getByRole('button', { name: 'Clear filters' }).click()
             await page.getByLabel('Fish Name Language').selectOption('sv')
+            if (entries.length === 100) {
+              await page.getByLabel('Water Type').selectOption('freshwater')
+              const expected = entries.filter(e => e.water_types.includes('freshwater')).sort((a,b) =>
+                a.names.sv.localeCompare(b.names.sv,'sv',{sensitivity:'accent'}) || a.species_id - b.species_id)
+              assert.deepEqual(await page.locator('.fc-entries strong').allTextContents(), expected.map(e => e.names.sv))
+              await activate(page.getByRole('button', { name: new RegExp(expected[0].scientific_name) }))
+              await activate(page.getByRole('button', { name: 'Next', exact: true }))
+              await page.getByRole('heading', { name: expected[1].names.sv, exact: true }).waitFor()
+              await activate(browse)
+              await page.getByLabel('Water Type').selectOption('both')
+            }
             await page.getByLabel('Search fish').fill('esox')
             await page.getByRole('button', { name: /Gädda/ }).click()
             await page.getByRole('heading', { name: 'Gädda', exact: true }).waitFor()
@@ -266,7 +295,7 @@ test('B2 in Chromium', async (t) => {
           })
           // Search every production file for the actual draft texts and image bytes.
           const drafts = []
-          const speciesDir = resolve(process.env.COMPENDIUM_REVIEW_INPUT || 'compendium', 'species')
+          const speciesDir = resolve(process.env.COMPENDIUM_REVIEW_INPUT, 'species')
           for (const name of await readdir(speciesDir)) {
             if (name.endsWith('.json')) {
               const d = JSON.parse(await readFile(resolve(speciesDir, name), 'utf8'))
