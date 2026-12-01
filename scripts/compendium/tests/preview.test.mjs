@@ -11,6 +11,8 @@ import { pixels, sample, save, workspace } from './fixtures.mjs'
 test('local review renders drafts without publishing, exposes only verified art, and rejects external origins', async (t) => {
   const input = await workspace(t)
   const d = sample('gadda')
+  d.scientificName = 'Esox lucius'
+  d.taxon = { authority: 'gbif', key: '2346633' }
   d.status = 'draft'
   d.review.facts = null
   await save(input, d)

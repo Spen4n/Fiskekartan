@@ -5,39 +5,25 @@ import { createServer } from 'vite'
 import { loadCatalog } from './catalog.mjs'
 import { sha256, sourceFile } from './artwork.mjs'
 
-// Read the three identities and aliases from the immutable FL6 seed. This is
-// only the offline preview. The public app obtains actual IDs and aliases from B1.
-async function pilotRegister(root) {
-  const seed = await readFile(resolve(root, 'supabase/migrations/20261119005326_species_seed.sql'), 'utf8')
-  const pilots = new Map()
-  const speciesRows = /^\s*\('([^']+)', '[^']+', '[^']+', '[^']+', 'approved'\)/gm
-  let id = 0
-  for (const [, slug] of seed.matchAll(speciesRows)) {
-    id++
-    if (['roding', 'gadda', 'torsk'].includes(slug)) pilots.set(slug, { id, aliases: [] })
-  }
-  if (pilots.size !== 3) throw new Error('Could not resolve the three FL6 pilot identities')
-  for (const [, slug, lang, name] of seed.matchAll(/^\s*\('([^']+)', '([^']+)', '([^']+)'\)/gm)) {
-    pilots.get(slug)?.aliases.push({ lang, name })
-  }
-  return pilots
-}
+import { readSeedRegister, reviewIdentity } from './review-registry.mjs'
+
 const prefix = '/__compendium_review/'
 export async function startPreview({
   root = process.cwd(),
-  input = resolve(root, process.env.COMPENDIUM_REVIEW_INPUT || 'compendium'),
+  input = process.env.COMPENDIUM_REVIEW_INPUT,
   port = 4174,
 } = {}) {
+  if (!input) throw new Error('Set COMPENDIUM_REVIEW_INPUT to the prepared private B1 catalogue directory.')
+  input = resolve(root, input)
   const catalogue = await loadCatalog(input, { previewDrafts: true })
-  const pilots = await pilotRegister(root)
+  const register = await readSeedRegister(root)
   const profiles = new Map(),
     images = new Map(),
     index = []
   for (const e of catalogue) {
-    const d = e.data,
-      seed = pilots.get(d.slug)
-    if (!seed) continue
-    const id = seed.id
+    const d = e.data
+    const { id, aliases } = reviewIdentity(d, register)
+    if (profiles.has(String(id))) throw new Error('Duplicate local review ID: ' + id)
     const { artwork, baits } = e.preview ?? e
     if (!artwork?.desktop || !d.description || !d.distributionHabitat)
       throw new Error('Missing preview content: ' + d.slug)
@@ -48,7 +34,7 @@ export async function startPreview({
       revision: d.revision,
       names: d.names,
       aliases: [
-        ...seed.aliases,
+        ...aliases,
         ...Object.entries(d.aliases).flatMap(([lang, values]) => values.map((name) => ({ lang, name }))),
       ],
       regions: d.regions,
@@ -112,7 +98,7 @@ export async function startPreview({
               '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fish Compendium · Editorial preview</title></head><body><div id="root"></div><script type="module" src="/scripts/compendium/preview/main.tsx"></script></body></html>'
             )
             type = 'text/html; charset=utf-8'
-          } else if (path === prefix + 'index' || /^\/__compendium_review\/profile\/\d+$/.test(path)) {
+          } else if (path === prefix + 'index' || /^\/__compendium_review\/profile\/-?\d+$/.test(path)) {
             payload = JSON.stringify(
               path === prefix + 'index' ? index : (profiles.get(path.split('/').at(-1)) ?? null)
             )
