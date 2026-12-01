@@ -1,6 +1,6 @@
 -- FL3. Exercise the exposed RPCs as two authenticated users and an anonymous guest.
 begin;
-select plan(48);
+select plan(56);
 
 select tests.create_user('fl3-a@example.test',true,'Fl3_A') as a,
        tests.create_user('fl3-b@example.test',true,'Fl3_B') as b \gset
@@ -122,6 +122,36 @@ select tests.as_anon();
 select is((select array_agg((v->>'id')::int order by (v->>'id')::int)
              from jsonb_array_elements(public.get_map_zone_detail(:'grid',7,3)->'species') v),
           (:'approved_ids'::int[])[1:24],'guest receives all unique public species and no private species');
-select tests.clear_auth();
+-- Etapp E. A copy freezes species ids (above 27) and their order, adds no catalogue rows
+-- and never leaks into area summaries; the original's later edits do not reach it.
+select tests.create_user('fl3-c@example.test',true,'Fl3_C') as c \gset
+select array_agg(species_id order by species_id) as high_ids from
+  (select species_id from public.species where status='approved' order by species_id offset 27 limit 3) s \gset
+select tests.authenticate_as(:'c');
+select public.create_pin('Frozen bank',0.25,118.25,'no',null,null,'public',
+       array[(:'high_ids'::int[])[3],(:'high_ids'::int[])[1],(:'high_ids'::int[])[2]]) as frozen \gset
+select tests.authenticate_as(:'b');
+select count(*) as species_rows from public.species \gset
+select public.favorite_pin(:'frozen') as frozen_copy \gset
+select is((select array_agg(species_id order by sort_order) from public.pin_species where pin_id=:'frozen_copy'),
+          array[(:'high_ids'::int[])[3],(:'high_ids'::int[])[1],(:'high_ids'::int[])[2]],'copy keeps ids above 27 in the saved order');
+select is((select count(*) from public.species),:'species_rows'::bigint,'favouriting adds no catalogue rows');
+select tests.authenticate_as(:'c');
+select updated_at as frozen_version from public.pins where pin_id=:'frozen' \gset
+select public.save_pin_edit(:'frozen',gen_random_uuid(),:'frozen_version','public',
+       jsonb_build_object('species',jsonb_build_array((:'approved_ids'::int[])[1])));
+select is((select array_agg(species_id) from public.pin_species where pin_id=:'frozen'),array[(:'approved_ids'::int[])[1]],'original species were changed');
+select tests.authenticate_as(:'b');
+select is((select array_agg(species_id order by sort_order) from public.pin_species where pin_id=:'frozen_copy'),
+          array[(:'high_ids'::int[])[3],(:'high_ids'::int[])[1],(:'high_ids'::int[])[2]],'copy list and order unchanged after the original edit');
+select is((select count(*) from public.species),:'species_rows'::bigint,'editing the original adds no catalogue rows');
+select is((select array_agg((v->>'id')::int order by (v->>'id')::int)
+             from jsonb_array_elements(public.get_map_zone_detail(:'grid',7,3)->'species') v),
+          (:'approved_ids'::int[])[1:24],'copy owner sees no copy or private-spot species in the area (own private pins are excluded too)');
+select is((public.get_map_zone_detail(:'grid',7,3)->>'total')::int,5,'copy counts as a member of the cluster');
+select tests.as_anon();
+select is((select array_agg((v->>'id')::int order by (v->>'id')::int)
+             from jsonb_array_elements(public.get_map_zone_detail(:'grid',7,3)->'species') v),
+          (:'approved_ids'::int[])[1:24],'guest never receives copy species');
 select * from finish();
 rollback;

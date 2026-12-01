@@ -23,7 +23,10 @@ $config = $config -replace '\b5432([0-9])\b','5532$1' -replace '(?m)^inspector_p
 # Exclude project seed files from the disposable instance. The species catalogue is in migrations.
 $config = $config -replace '(?ms)(^\[db\.seed\][^\[]*?^enabled\s*=\s*)true','${1}false'
 [IO.File]::WriteAllText((Join-Path $dest 'config.toml'), $config, (New-Object Text.UTF8Encoding($false)))
-& $cli --workdir $testRoot start -x vector,logflare | Out-Null
+# The CLI writes update notices to stderr; under 'Stop' that would abort before the marker is created.
+$ErrorActionPreference = 'Continue'
+& $cli --workdir $testRoot start -x vector,logflare 2>&1 | Out-Null
+$ErrorActionPreference = 'Stop'
 if ($LASTEXITCODE -ne 0) { throw "Failed to start the new isolated project $stackId. Test directory: $testRoot" }
 $container = "supabase_db_$stackId"
 $ports = @(docker port $container '5432/tcp')

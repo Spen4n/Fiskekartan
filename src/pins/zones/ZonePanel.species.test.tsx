@@ -31,6 +31,7 @@ it('starts closed, deduplicates ids, opens more than 15 cards from a keyboard an
   expect(screen.queryByRole('button',{name:species[0].nameEn})).toBeNull()
   const region=document.getElementById(title.getAttribute('aria-controls')!)!
   expect(region.hidden).toBe(true)
+  expect(region.className).toContain('zone-panel__fish-scroll')
   title.focus()
   await userEvent.keyboard('{Enter}')
   expect(title.getAttribute('aria-expanded')).toBe('true')
