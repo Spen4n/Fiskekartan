@@ -135,7 +135,7 @@ describe('step D database properties', () => {
       lat: fc.double({ min: -89, max: 89, noNaN: true }), lng: fc.double({ min: -179, max: 179, noNaN: true }),
       permit: fc.constantFrom('yes', 'no', 'unknown'), info: fc.option(fc.string({ maxLength: 50 }), { nil: null }),
       desc: fc.option(fc.string({ maxLength: 80 }), { nil: null }),
-      species: fc.uniqueArray(fc.integer({ min: 1, max: 27 }), { maxLength: 5 }),
+      species: fc.uniqueArray(fc.integer({ min: 1, max: 100 }), { maxLength: 5 }),
     })
     await fc.assert(fc.asyncProperty(fields, async (f) => {
       await withRollback(async (tx) => {

@@ -97,7 +97,7 @@ select is((select array_agg(slug) from public.search_species('northern')), array
 select is_empty($$select * from public.search_species('test')$$, 'draft species are not found');
 select is_empty($$select * from public.search_species('%')$$, 'wildcards are literal');
 select is_empty($$select * from public.search_species('')$$, 'an empty query returns nothing');
-select is((select count(*)::int from public.species), 27, 'anon reads approved species only (the 27 seeded)');
+select is((select count(*)::int from public.species), 100, 'anon reads approved species only (the 100 registered)');
 select throws_ok($$insert into public.species (slug, scientific_name, name_sv, name_en) values ('x', 'X x', 'X', 'X')$$, '42501', null, 'species cannot be written through the API');
 select tests.clear_auth();
 

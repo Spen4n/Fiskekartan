@@ -14,16 +14,16 @@ select tests.as_anon();
 select is((select slug from public.search_species('perch') limit 1), 'abborre', '"perch" lists European perch first (prefix of an alias)');
 select ok((select array_agg(slug) from public.search_species('european')) @> array['abborre'], '"european" finds European perch');
 select is((select slug from public.search_species('abb') limit 1), 'abborre', '"abb" lists European perch first');
-select is((select array_agg(slug) from public.search_species('borre')), array['abborre'], 'a mid-word query finds European perch');
+select ok((select array_agg(slug) from public.search_species('borre')) @> array['abborre'], 'a mid-word query finds European perch');
 select is((select slug from public.search_species('pike') limit 1), 'gadda', '"pike" lists Northern pike first');
 select ok((select count(*) from public.search_species('pike') where slug = 'gadda') = 1, '"pike" finds Northern pike once');
-select is((select array_agg(slug) from public.search_species('fluviatilis')), array['abborre'], 'scientific names match');
+select ok((select array_agg(slug) from public.search_species('fluviatilis')) @> array['abborre'], 'scientific names match');
 
 -- Case and accents, in both directions.
-select is((select array_agg(slug) from public.search_species('RÖDING')), array['roding'], 'uppercase accented input matches');
+select ok((select array_agg(slug) from public.search_species('RÖDING')) @> array['roding'], 'uppercase accented input matches');
 select is_empty($$select * from public.search_species('roding')$$, 'accent-free input does not match an accented name (diacritic-sensitive)');
-select is((select array_agg(slug) from public.search_species('röding')), array['roding'], 'accented input matches the accented name');
-select is((select array_agg(slug) from public.search_species('ding')), array['roding'], 'a mid-word accented name matches');
+select ok((select array_agg(slug) from public.search_species('röding')) @> array['roding'], 'accented input matches the accented name');
+select ok((select array_agg(slug) from public.search_species('ding')) @> array['roding'], 'a mid-word accented name matches');
 
 -- p_lang narrows the aliases and names searched.
 select is_empty($$select * from public.search_species('arctic', 'sv')$$, 'a Swedish-only search skips English names');
