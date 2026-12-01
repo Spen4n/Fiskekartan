@@ -4,6 +4,8 @@ import type { PinHit, PinRenderer } from '../renderer/PinRenderer'
 import type { ZoneFrame } from '../zones/useMapZones'
 
 const DWELL_MS = 250
+/** A brief gap between the pin and the empty map keeps the card mounted, so a jittery cursor does not flicker. */
+const LEAVE_MS = 120
 
 /** The mesh and its count badge are two hit targets for the same marker. */
 export function usePinHover(map: MapLibreMap | null, renderer: PinRenderer | null, frame: ZoneFrame | null,
@@ -13,22 +15,34 @@ export function usePinHover(map: MapLibreMap | null, renderer: PinRenderer | nul
   const badge = useRef<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
+  const shownRef = useRef<{ hit: PinHit; frame: ZoneFrame } | null>(null)
+  const show = useCallback((value: { hit: PinHit; frame: ZoneFrame } | null) => {
+    shownRef.current = value
+    setShown(value)
+  }, [])
+
   const clear = useCallback(() => {
     clearTimeout(timer.current)
     target.current = null
     badge.current = null
-    setShown(null)
-  }, [])
+    show(null)
+  }, [show])
 
   const rest = useCallback((hit: PinHit | null) => {
     if (target.current === (hit?.id ?? null)) return
     clearTimeout(timer.current)
-    setShown(null)
     target.current = hit?.id ?? null
-    if (hit && frame && enabled) {
-      timer.current = setTimeout(() => setShown({ hit, frame }), DWELL_MS)
+    if (!hit) {
+      if (shownRef.current) timer.current = setTimeout(() => show(null), LEAVE_MS)
+      return
     }
-  }, [frame, enabled])
+    // Back on the same pin during the grace period: keep the card as it is.
+    if (shownRef.current?.hit.id === hit.id && shownRef.current.frame === frame) return
+    show(null)
+    if (frame && enabled) {
+      timer.current = setTimeout(() => show({ hit, frame }), DWELL_MS)
+    }
+  }, [frame, enabled, show])
 
   const onBadgeHover = useCallback((hit: PinHit | null, nextMesh?: PinHit | null) => {
     badge.current = hit?.id ?? null

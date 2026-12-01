@@ -2,10 +2,11 @@ import { useFishLanguage, registerName } from '../../species/fishLanguage'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { PinImagesBackend, Species } from '../../supabase/backend'
-import { useSpeciesBackend } from '../../species/SpeciesContext'
+import PinHoverPreview from '../preview/PinHoverPreview'
+import { usePinHoverData } from '../preview/usePinHoverData'
 import { usePinImagesBackend } from '../gallery/PinImagesContext'
 import type { PinHit } from '../renderer/PinRenderer'
-import type { MapZone, MapZonesBackend, ZonePage } from '../zones/mapZonesApi'
+import type { MapSpot, MapZone, MapZonesBackend, ZonePage } from '../zones/mapZonesApi'
 import type { ZoneFrame } from '../zones/useMapZones'
 import { positionHoverCard } from './hoverLayout'
 import './mapHover.css'
@@ -98,26 +99,34 @@ function Card({ map, hit, cluster, children }: {
   </aside>
 }
 
+/** One spot: the shared preview body. Species and description load here, after the hover delay. */
+function SingleSpot({ leader, creator, count, sign, fallback }: {
+  leader: MapSpot; creator: string | null | undefined; count: number | null; sign: SignPhoto; fallback: Species[]
+}) {
+  const data = usePinHoverData(leader.id, { isOwn: leader.isOwn })
+  return <PinHoverPreview name={leader.name} creator={creator} permit={leader.permitRequired}
+    photo={<PreviewPhoto pinId={leader.id} sign={sign} />}
+    meta={<>
+      <span>{leader.pinType === 'favorite' ? 'Private favourite copy' : leader.visibility === 'private' ? 'Private' : 'Public'}</span>
+      {count != null && <span><span aria-hidden="true">♡ </span>{count.toLocaleString()} {count === 1 ? 'favourite' : 'favourites'}</span>}
+    </>}
+    species={data.species.length || leader.visibility !== 'public' ? data.species : fallback} description={data.description} />
+}
+
 function ReadPreview({ map, frame, hit, zone, backend, filter, sign }: Props & {
   hit: PinHit; zone: MapZone; sign: SignPhoto
 }) {
   const [page, setPage] = useState<ZonePage | null>(null)
-  const [ownSpecies, setOwnSpecies] = useState<Species[]>([])
-  const species = useSpeciesBackend()
   useEffect(() => {
     const request = new AbortController()
-    backend.detail(frame.cells, filter, zone.zone, null, request.signal).then(async result => {
+    backend.detail(frame.cells, filter, zone.zone, null, request.signal).then(result => {
       const leader = result.leader
       if (request.signal.aborted || !leader || !result.total || leader.id !== hit.id ||
           (result.total > 1) !== (zone.total > 1) || (!leader.isOwn && leader.visibility !== 'public')) return
       setPage(result)
-      if (result.total === 1 && leader.isOwn && leader.visibility === 'private' && species) {
-        const response = await species.listPinSpecies(leader.id)
-        if (!request.signal.aborted && !response.error && response.species) setOwnSpecies(response.species)
-      }
     }).catch(() => {})
     return () => request.abort()
-  }, [backend, frame, filter, hit.id, zone, species])
+  }, [backend, frame, filter, hit.id, zone])
 
   if (!page?.leader) return null
   const leader = page.leader
@@ -131,20 +140,8 @@ function ReadPreview({ map, frame, hit, zone, backend, filter, sign }: Props & {
       <ol className="map-preview__ranking">
         {(page.topSpots ?? [leader]).slice(0, 3).map(spot => <li key={spot.id}><span>{spot.name}</span></li>)}
       </ol>
-    </> : <>
-      <div className="map-preview__head">
-        <div className="map-preview__identity">
-          <h2 className="map-preview__title">{leader.name}</h2>
-          {creator && <p className="map-preview__creator">By {creator}</p>}
-        </div>
-        <PreviewPhoto pinId={leader.id} sign={sign} />
-      </div>
-      <p className="map-preview__meta">
-        <span>{leader.pinType === 'favorite' ? 'Private favourite copy' : leader.visibility === 'private' ? 'Private' : 'Public'}</span>
-        {count != null && <span><span aria-hidden="true">♡ </span>{count.toLocaleString()} {count === 1 ? 'favourite' : 'favourites'}</span>}
-      </p>
-    </>}
-    <SpeciesSummary species={!cluster && leader.visibility === 'private' ? ownSpecies : page.species} cluster={cluster} />
+      <SpeciesSummary species={page.species} cluster />
+    </> : <SingleSpot leader={leader} creator={creator} count={count} sign={sign} fallback={page.species} />}
   </Card>
 }
 

@@ -1,0 +1,33 @@
+.pin-hover__permit { margin: 4px 0 0; }
+.pin-hover__species { display: flex; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; pointer-events: none; }
+.pin-hover__species li { flex: 1 1 0; min-width: 0; }
+.pin-hover__species .fish-card { pointer-events: none; max-width: 100%; }
+.pin-hover__species .fish-card__name { overflow-wrap: anywhere; }
+.pin-hover__species img { pointer-events: none; }
+.pin-hover .map-preview__more { display: block; margin-top: 2px; color: var(--fk-text-muted); }
+.pin-hover__description {
+  margin: 6px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* Cluster panel list: a floating card positioned in JS next to the row. */
+.pin-hover-card {
+  position: fixed;
+  z-index: 40;
+  visibility: hidden;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: 288px;
+  max-width: calc(100vw - 16px);
+  padding: 10px 12px;
+  border: 1px solid var(--fk-accent);
+  border-radius: 10px 4px;
+  background: linear-gradient(155deg, var(--fk-panel-top), var(--fk-panel-bottom) 85%);
+  box-shadow: 0 3px 12px var(--fk-scrim);
+  color: var(--fk-text);
+  font: 400 .8125rem/1.35 var(--fk-font-ui);
+}

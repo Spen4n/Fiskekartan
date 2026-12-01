@@ -1,6 +1,7 @@
 import { useFishLanguage, registerName } from '../../species/fishLanguage'
 import { useEffect, useId, useRef, useState } from 'react'
 import FishCard from '../../species/FishCard'
+import HoverRow from '../preview/HoverRow'
 import PinSpeciesFlow from '../popup/PinSpeciesFlow'
 import PinSlot3D from '../popup/PinSlot3D'
 import type { ZoneFrame } from './useMapZones'
@@ -80,11 +81,11 @@ export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClos
             : 'No species reported on public spots in this area.'}</p>)}
         </div>
         <h3>Fishing spots</h3>
-        <ul className="zone-panel__spots">{page.spots.map(p => <li key={p.id}>
+        <ul className="zone-panel__spots">{page.spots.map(p => <HoverRow key={p.id} pin={p}>
           <button className="pin-list__item" onClick={() => onOpen(p.id)}>
             {p.name}{p.isOwn && p.visibility === 'private' ? ' · Private' : ''}
           </button>
-        </li>)}</ul>
+        </HoverRow>)}</ul>
         <div className="pin-form__actions">
           {cursors.length > 1 && <button className="pin-panel__button" onClick={() => setCursors(xs => xs.slice(0,-1))}>Previous</button>}
           {page.next && <button className="pin-panel__button" onClick={() => setCursors(xs => [...xs, page.next])}>Next</button>}
