@@ -61,6 +61,18 @@ describe('CreatePinForm species', () => {
     )
   })
 
+  it('sends the ids in the order set with the reorder buttons', async () => {
+    const user = userEvent.setup()
+    const createPin = vi.fn(async () => ({ pinId: 'p', error: null }))
+    setup(createPin)
+    await fillAndPick(user)
+    await user.click(screen.getByRole('button', { name: 'Move European perch earlier' }))
+    await user.click(screen.getByRole('button', { name: 'Save fishing spot' }))
+    await waitFor(() =>
+      expect(createPin).toHaveBeenCalledWith(expect.objectContaining({ species: [PERCH.id, PIKE.id] })),
+    )
+  })
+
   it('sends no species key when none are chosen, and has no picker without a species backend', async () => {
     const user = userEvent.setup()
     const createPin = vi.fn(async () => ({ pinId: 'p', error: null }))

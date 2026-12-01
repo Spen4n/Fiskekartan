@@ -2,7 +2,7 @@
 -- pins, order, duplicates, the 15 limit, unapproved species and privacy of pin_species.
 -- 00400_pins.test.sql covers the basics (order on create, draft on create, 16 on set, search).
 begin;
-select plan(21);
+select plan(27);
 
 select tests.create_user('owner@example.test', true, 'pin_owner') as o \gset
 select tests.create_user('other@example.test', true, 'other_user') as x \gset
@@ -40,6 +40,16 @@ select is((select max(sort_order)::int from public.pin_species where pin_id = :'
 -- Unapproved or unknown species
 select throws_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', array[%s]))', :'a', :draft), '22023', 'unknown_species', 'a draft species is rejected');
 select throws_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', array[999999]))', :'a'), '22023', 'unknown_species', 'a non-existent species id is rejected');
+
+-- The 100-species register: ids above 27 can be saved, keep their order and can be reordered
+select array_agg(species_id order by species_id desc) as hi from (select species_id from public.species where status = 'approved' and species_id > 27 order by species_id desc limit 15) s \gset
+select public.create_pin('H', 4, 4, 'yes', null, null, 'private', :'hi'::int[]) as h \gset
+select is((select array_agg(species_id order by sort_order) from public.pin_species where pin_id = :'h'), :'hi'::int[], 'create_pin keeps 15 species with ids above 27 in the given order');
+select is((select max(sort_order)::int from public.pin_species where pin_id = :'h'), 14, 'the 15th species of the new pin has sort_order 14');
+select throws_ok($$select public.create_pin('I', 4, 4, 'yes', null, null, 'private', (select array_agg(species_id) from (select species_id from public.species where species_id > 27 limit 16) s))$$, '22023', 'too_many_species', 'create_pin rejects 16 species above id 27');
+select lives_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', (select array_agg(x order by o desc) from unnest(%L::int[]) with ordinality t(x, o))))', :'h', :'hi'), 'owner reverses the order of 15 species');
+select is((select array_agg(species_id order by sort_order) from public.pin_species where pin_id = :'h'), (select array_agg(x order by o desc) from unnest(:'hi'::int[]) with ordinality t(x, o)), 'the reversed order is stored in sort_order');
+select throws_ok(format('select tests.edit_pin(%L, jsonb_build_object(''species'', array[%s, 999]))', :'h', :perch), '22023', 'unknown_species', 'species id 999 is unknown');
 select tests.clear_auth();
 
 -- Other users cannot change or read the species of a private pin

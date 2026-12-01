@@ -13,6 +13,10 @@ export const LIMIT_MESSAGE = 'You can add up to 15 species.'
 export const NO_RESULTS_MESSAGE = 'No matching species.'
 export const SEARCH_ERROR_MESSAGE = "Species search didn't work. Check your connection and try again."
 export const UNAVAILABLE_MESSAGE = 'Species search is not available right now.'
+export const MISSING_SPECIES_HELP = "Can't find a species? Mention it in the description."
+/** `search_species` returns at most this many rows. */
+export const SEARCH_RESULT_LIMIT = 10
+export const MORE_MATCHES_MESSAGE = `Showing the first ${SEARCH_RESULT_LIMIT} matches. Type more to narrow.`
 
 export interface SpeciesPickerProps {
   /** Ordered `species_id`s. The order is the order saved on the pin. */
@@ -172,6 +176,8 @@ export default function SpeciesPicker({ value, onChange }: SpeciesPickerProps) {
   else if (search?.status === 'error') note = { text: SEARCH_ERROR_MESSAGE, error: true }
   else if (search?.status === 'ready' && results.length === 0) note = { text: NO_RESULTS_MESSAGE }
 
+  const hasMore = !atLimit && search?.status === 'ready' && search.results.length >= SEARCH_RESULT_LIMIT
+
   return (
     <fieldset className="species-picker">
       <legend>Fish species (optional)</legend>
@@ -240,6 +246,7 @@ export default function SpeciesPicker({ value, onChange }: SpeciesPickerProps) {
           {note.text}
         </p>
       )}
+      <p className="species-picker__note">{MISSING_SPECIES_HELP}</p>
       {!atLimit && results.length > 0 && (
         <ul className="species-picker__results" aria-label="Matching species" onKeyDown={onResultsKeyDown}>
           {results.map((s) => (
@@ -254,6 +261,11 @@ export default function SpeciesPicker({ value, onChange }: SpeciesPickerProps) {
             </li>
           ))}
         </ul>
+      )}
+      {hasMore && (
+        <p className="species-picker__note" role="status">
+          {MORE_MATCHES_MESSAGE}
+        </p>
       )}
     </fieldset>
   )

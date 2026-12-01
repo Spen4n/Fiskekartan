@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SpeciesContext } from '../../species/SpeciesContext'
 import { ALL_SPECIES, CHAR, fakeSpeciesBackend, GARFISH, PERCH, PIKE, TROUT } from '../../species/testing'
 import type { Species, SpeciesBackend } from '../../supabase/backend'
-import SpeciesPicker, { LIMIT_MESSAGE, MAX_SPECIES, NO_RESULTS_MESSAGE } from './SpeciesPicker'
+import SpeciesPicker, {
+  LIMIT_MESSAGE,
+  MAX_SPECIES,
+  MISSING_SPECIES_HELP,
+  MORE_MATCHES_MESSAGE,
+  NO_RESULTS_MESSAGE,
+} from './SpeciesPicker'
 
 let latest: number[] = []
 
@@ -192,6 +198,98 @@ describe('SpeciesPicker', () => {
       </SpeciesContext.Provider>,
     )
     expect(screen.getByText(/not available/i)).toBeTruthy()
+  })
+
+  describe('with a register of 100 species', () => {
+    const register: Species[] = Array.from({ length: 100 }, (_, i) => {
+      const n = i + 1
+      return {
+        id: n,
+        slug: `art${n}`,
+        scientificName: `Genus sp${n}x`,
+        nameEn: `Fish ${n}`,
+        nameSv: `Fisk ${n}`,
+      }
+    })
+    // Species 77 also has a Swedish alias.
+    const aliases: Record<number, string> = { 77: 'storfångst' }
+    const hits = (q: string): Species[] => {
+      const t = q.normalize('NFC').toLowerCase()
+      const out: Species[] = []
+      for (const s of register) {
+        const cands: Array<[string, string, string | null]> = [
+          ['en', s.nameEn, s.nameEn],
+          ['sv', s.nameSv, s.nameSv],
+          ...(aliases[s.id] ? ([['sv', aliases[s.id], aliases[s.id]]] as Array<[string, string, string | null]>) : []),
+          ['sci', s.scientificName, null],
+        ]
+        const hit = cands.find(([, text]) => text.toLowerCase().includes(t))
+        if (hit) out.push({ ...s, matchedLang: hit[0], matchedName: hit[2] })
+      }
+      return out.slice(0, 10)
+    }
+    const backend100 = () =>
+      fakeSpeciesBackend({
+        searchSpecies: vi.fn(async (q: string) => ({ species: hits(q), error: null })),
+        getSpecies: vi.fn(async (id: number) => ({ species: register.find((s) => s.id === id) ?? null, error: null })),
+      })
+
+    it('finds species above id 27 by Swedish name, English name, alias and scientific name', async () => {
+      render(<Harness backend={backend100()} />)
+      await typeQuery('fisk 99')
+      expect(screen.getByRole('button', { name: 'Fisk 99' }).textContent).toContain('Genus sp99x')
+      await typeQuery('fish 88')
+      expect(screen.getByRole('button', { name: 'Fish 88' })).toBeTruthy()
+      await typeQuery('storf')
+      expect(screen.getByRole('button', { name: 'Storfångst' }).textContent).toContain('Genus sp77x')
+      await typeQuery('sp100x')
+      // Scientific-name match: the normal display name is the headline.
+      expect(screen.getByRole('button', { name: 'Fish 100' }).textContent).toContain('Genus sp100x')
+      fireEvent.click(screen.getByRole('button', { name: 'Fish 100' }))
+      expect(latest).toEqual([100])
+    })
+
+    it('says when only the first 10 matches are shown, and not otherwise', async () => {
+      render(<Harness backend={backend100()} />)
+      await typeQuery('fish')
+      expect(screen.getAllByRole('button', { name: /^Fish \d+$/ })).toHaveLength(10)
+      expect(screen.getByText(MORE_MATCHES_MESSAGE)).toBeTruthy()
+      await typeQuery('fish 99')
+      expect(screen.queryByText(MORE_MATCHES_MESSAGE)).toBeNull()
+    })
+
+    it('shows the missing-species help and offers no way to create a species', async () => {
+      render(<Harness backend={backend100()} />)
+      expect(screen.getByText(MISSING_SPECIES_HELP)).toBeTruthy()
+      await typeQuery('nonexistent')
+      expect(screen.getByText(NO_RESULTS_MESSAGE)).toBeTruthy()
+      expect(screen.getByText(MISSING_SPECIES_HELP)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /add|create/i })).toBeNull()
+    })
+
+    it('adds 15 species with no duplicates, then stops with the limit message', async () => {
+      render(<Harness backend={backend100()} />)
+      for (let n = 40; n < 55; n++) {
+        await typeQuery(`fish ${n}`)
+        fireEvent.click(screen.getByRole('button', { name: `Fish ${n}` }))
+      }
+      expect(latest).toEqual(Array.from({ length: 15 }, (_, i) => 40 + i))
+      expect(screen.getByText(LIMIT_MESSAGE)).toBeTruthy()
+      expect((screen.getByLabelText('Search fish species') as HTMLInputElement).disabled).toBe(true)
+    })
+
+    it('keeps the order of ids above 27 and labels the reorder buttons', async () => {
+      render(<Harness backend={backend100()} initial={[90, 31, 64]} />)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(chipNames()).toEqual(['Fish 90', 'Fish 31', 'Fish 64'])
+      fireEvent.click(screen.getByRole('button', { name: 'Move Fish 64 earlier' }))
+      expect(latest).toEqual([90, 64, 31])
+      fireEvent.click(screen.getByRole('button', { name: 'Move Fish 90 later' }))
+      expect(latest).toEqual([64, 90, 31])
+      expect(chipNames()).toEqual(['Fish 64', 'Fish 90', 'Fish 31'])
+    })
   })
 
   it('keeps species names for ids it did not search for', async () => {
