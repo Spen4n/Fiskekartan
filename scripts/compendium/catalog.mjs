@@ -193,7 +193,8 @@ async function prepare(d, root, previewDrafts) {
   identity(d)
   const reviewed = d.status === 'reviewed'
   content(d, reviewed)
-  record(d.image, 'image', ['desktop', 'mobile', 'focus'])
+  const hasBand = Object.hasOwn(d.image, 'subjectBand')
+  record(d.image, 'image', hasBand ? ['desktop', 'mobile', 'focus', 'subjectBand'] : ['desktop', 'mobile', 'focus'])
   const focus = d.image.focus
   requireValue(
     Array.isArray(focus) &&
@@ -201,6 +202,12 @@ async function prepare(d, root, previewDrafts) {
       focus.every((n) => Number.isFinite(n) && n >= 0 && n <= 1),
     'Invalid image focus [x,y]'
   )
+  if (hasBand) {
+    const band = d.image.subjectBand
+    requireValue(Array.isArray(band) && band.length === 2 && band.every(Number.isFinite) &&
+      band[0] >= 0 && band[0] < focus[1] && focus[1] < band[1] && band[1] <= 1,
+      'Subject band must enclose the vertical focus inside the image')
+  }
   record(d.assets, 'assets')
   const used = [d.image.desktop, d.image.mobile, ...d.preferredBaits.map((b) => b.asset)].filter(
     (k) => k !== null
@@ -234,7 +241,8 @@ async function prepare(d, root, previewDrafts) {
   const artwork = {
     desktop: published.get(d.image.desktop),
     mobile: published.get(d.image.mobile) ?? null,
-    focus
+    focus,
+    ...(hasBand ? { subjectBand: d.image.subjectBand } : {})
   }
   const baits = d.preferredBaits.map((b) => ({
     category: b.category,
