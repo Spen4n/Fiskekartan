@@ -1,6 +1,7 @@
+import { useFishLanguage, registerName } from '../../species/fishLanguage'
 import { useEffect, useId, useRef, useState } from 'react'
 import FishCard from '../../species/FishCard'
-import SpeciesDetail from '../../species/SpeciesDetail'
+import FishCompendium from '../../species/FishCompendium'
 import PinSlot3D from '../popup/PinSlot3D'
 import type { ZoneFrame } from './useMapZones'
 import type { MapZonesBackend, ZonePage } from './mapZonesApi'
@@ -46,9 +47,9 @@ export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClos
   }, [onClose, fish])
 
   const locale = document.documentElement.lang.toLowerCase().startsWith('sv') ? 'sv' : 'en'
-  const fishName = locale === 'sv' ? 'nameSv' : 'nameEn'
+  const language = useFishLanguage()
   const unique = new Map(page?.species.map(s => [s.id, s]))
-  const species = [...unique.values()].sort((a, b) => a[fishName].localeCompare(b[fishName], locale) || a.id - b.id)
+  const species = [...unique.values()].sort((a, b) => registerName(a,language).localeCompare(registerName(b,language), language) || a.id - b.id)
   const count = species.length
   const heading = locale === 'sv' ? `Fiskar i området (${count} ${count === 1 ? 'art' : 'arter'})`
     : `Fish in This Area (${count} species)`
@@ -61,7 +62,7 @@ export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClos
         setAttempt(n => n + 1)
       }}>Retry</button></p> :
       !page.leader ? <p>No fishing spots available in this area.</p> :
-      fish !== null && page.species.some(s => s.id === fish) ? <SpeciesDetail speciesId={fish} onBack={() => setFish(null)} backLabel="Back to area" /> :
+      fish !== null && page.species.some(s => s.id === fish) ? <FishCompendium initialSpeciesId={fish} onClose={() => setFish(null)} closeLabel="Back to area" returnFocusSelector={`.zone-panel [data-species-target="${fish}"]`} /> :
       <>
         <div className="zone-panel__leader">
           <div className="zone-panel__model"><PinSlot3D design={page.leader.design} /></div>
@@ -73,7 +74,7 @@ export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClos
         </button></h3>
         <div id={speciesRegion} className="zone-panel__fish-scroll" hidden={!speciesOpen}>
           {speciesOpen && (count ? <ul className="zone-panel__species">{species.map(s => <li key={s.id}>
-            <FishCard species={s} displayName={s[fishName]} size="compact" onSelect={setFish} />
+            <FishCard species={s} size="compact" onSelect={setFish} />
           </li>)}</ul> : <p>{locale === 'sv' ? 'Inga fiskarter rapporterade på offentliga platser i området.'
             : 'No species reported on public spots in this area.'}</p>)}
         </div>

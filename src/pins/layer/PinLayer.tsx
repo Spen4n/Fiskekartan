@@ -247,7 +247,8 @@ export default function PinLayer({ frame, backend, filter, onFilterChange }: {
 
   const compendium =
     compendiumSpeciesId !== null ? (
-      <FishCompendium initialSpeciesId={compendiumSpeciesId} onClose={closeCompendium} />
+      <FishCompendium initialSpeciesId={compendiumSpeciesId} onClose={closeCompendium}
+        returnFocusSelector={`.pin-info [data-species-target="${compendiumSpeciesId}"]`} />
     ) : null
   const fresh = publicPreview?.hit === shownHit && publicPreview.frame === frame ? publicPreview : null
   const pin = ownId ? previewZone?.spot : fresh?.spot

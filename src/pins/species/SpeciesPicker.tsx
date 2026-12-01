@@ -1,3 +1,4 @@
+import { useFishLanguage, registerName } from '../../species/fishLanguage'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import FishCard from '../../species/FishCard'
 import { displayNameForSearchResult } from '../../species/searchDisplay'
@@ -30,6 +31,7 @@ type SearchState =
  * no free-text creation. Reusable in the future full create/edit form.
  */
 export default function SpeciesPicker({ value, onChange }: SpeciesPickerProps) {
+  const language = useFishLanguage()
   const backend = useSpeciesBackend()
   const [query, setQuery] = useState('')
   const [searchState, setSearch] = useState<SearchState | null>(null)
@@ -177,7 +179,7 @@ export default function SpeciesPicker({ value, onChange }: SpeciesPickerProps) {
         <ol className="species-picker__chips" aria-label="Selected species" ref={chipsRef}>
           {value.map((id, index) => {
             const species = known[id]
-            const name = species ? species.nameEn : `Species ${id}`
+            const name = species ? registerName(species,language) : `Species ${id}`
             return (
               <li key={id} className="species-picker__chip" data-species-id={id}>
                 {species ? <FishCard species={species} size="compact" /> : <span>{name}</span>}

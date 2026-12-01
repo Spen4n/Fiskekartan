@@ -8,7 +8,7 @@ const css = [
   'src/components/MainMenuItems.css',
   'src/profile/profile.css',
   'src/pins/popup/pinPopup.css',
-  'src/species/species.css',
+  'src/species/compendium.css',
   'src/pin-creator/PinCreator.css',
 ].map((path) => readFileSync(path, 'utf8')).join('\n')
 
@@ -32,7 +32,7 @@ describe('UI theme', () => {
       <button class="main-menu-items__button"></button>
       <div class="pf-backdrop"><div class="pf"><div class="pf__pin"></div></div></div>
       <div class="pin-popup__backdrop"><div class="pin-popup"><div class="pin-popup__pin"></div></div></div>
-      <div class="fish-compendium"></div><div class="pin-creator__preview"></div>`
+      <div class="fc-atlantis"></div><div class="pin-creator__preview"></div>`
     document.body.append(fixture)
   })
 
@@ -53,7 +53,7 @@ describe('UI theme', () => {
   })
 
   it('changes the pin stage in each viewer independently of panel art and the scrim', () => {
-    const panels = ['.pf', '.pin-popup', '.fish-compendium']
+    const panels = ['.pf', '.pin-popup', '.fc-atlantis']
     const stages = ['.pf__pin', '.pin-popup__pin', '.pin-creator__preview']
     const images = (selectors: string[]) => selectors.map((selector) => styleOf(selector).backgroundImage)
     fixture.style.setProperty('--fk-art-profile', 'url("profile.webp")')

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { FLOTET_V1 } from '../../pin-design/defaults'
@@ -38,6 +38,7 @@ it('starts closed, deduplicates ids, opens more than 15 cards from a keyboard an
   fireEvent.click(within(region).getByRole('button',{name:species[31].nameEn}))
   await screen.findByRole('heading',{name:species[31].nameEn})
   fireEvent.click(screen.getByRole('button',{name:'Back to area'}))
+  await waitFor(()=>expect(document.activeElement).toBe(screen.getByRole('button',{name:species[31].nameEn})))
   expect(screen.getByRole('button',{name:'Fish in This Area (32 species)'}).getAttribute('aria-expanded')).toBe('true')
   fireEvent.click(screen.getByRole('button',{name:'Fish in This Area (32 species)'}))
   fireEvent.click(screen.getByRole('button',{name:leader.name}))

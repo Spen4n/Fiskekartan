@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../auth'
 import { useViewOnMap } from '../../map/MapNavigationContext'
 import { useProfileNavigation } from '../../profile/ProfileNavigationContext'
-import SpeciesDetail from '../../species/SpeciesDetail'
+import FishCompendium from '../../species/FishCompendium'
 import FavouriteAction from '../favourites/FavouriteAction'
 import EditPinForm from '../forms/EditPinForm'
 import type { KnownPinFields } from './PinPopupContext'
@@ -123,7 +123,8 @@ export default function PinPopup({ pinId, known, onClose }: PinPopupProps) {
         onOpenGallery={data.openGallery}
         speciesView={
           data.speciesId !== null ? (
-            <SpeciesDetail speciesId={data.speciesId} onBack={data.back} backLabel="Back to fishing spot" />
+            <FishCompendium initialSpeciesId={data.speciesId} onClose={data.back} closeLabel="Back to fishing spot"
+              returnFocusSelector={`[data-pin-popup] [data-species-target="${data.speciesId}"]`} />
           ) : null
         }
         galleryOpen={data.galleryOpen}

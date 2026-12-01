@@ -8,6 +8,7 @@ import { tr } from '../moderation/labels'
 import { AuthPanel, useAuth } from '../auth'
 import { useProfileNavigation } from '../profile/ProfileNavigationContext'
 import { useFavourites } from '../pins/favourites/FavouritesContext'
+import FishNameLanguage from '../species/FishNameLanguage'
 import FishCompendium from '../species/FishCompendium'
 import { useMapContext } from './MapContext'
 import Sidebar from './Sidebar'
@@ -20,6 +21,7 @@ import { useIsMobile } from '../hooks/useIsMobile'
 export default function MainMenuOverlay() {
   const { map, mapView } = useMapContext()
   const isMobile = useIsMobile()
+  const [guestOptions, setGuestOptions] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [compendiumOpen, setCompendiumOpen] = useState(false)
   const closeProfile = useCallback(() => setProfileOpen(false), [])
@@ -42,6 +44,14 @@ export default function MainMenuOverlay() {
   const closeCompendium = useCallback(() => setCompendiumOpen(false), [])
   // Shared by the Sidebar (desktop, Main_Menu and Map_View) and the Mobile_Menu.
   const onSelect = (id: MainMenuItemId) => {
+    setGuestOptions(id === 'options' && !auth.userId)
+    if (id === 'options' && !auth.userId) {
+      setAccountWindow(null)
+      setProfileOpen(false)
+      setCompendiumOpen(false)
+      closeList()
+      return
+    }
     if (auth.userId && (id === 'options' || (id === 'administration' && api && access?.role))) {
       setProfileOpen(false)
       setCompendiumOpen(false)
@@ -75,8 +85,10 @@ export default function MainMenuOverlay() {
       <MobileMenu mapView={mapView} onSelect={onSelect} />
       {/* On mobile the profile stays reachable in Map_View through the Mobile_Menu. */}
       {profileOpen && (!mapView || isMobile) && <AuthPanel onClose={closeProfile} />}
+      {guestOptions && !auth.userId && <ModDialog title="Options" close={()=>setGuestOptions(false)}><FishNameLanguage/></ModDialog>}
       {currentWindow?.view === 'options' && (
         <ModDialog key={currentWindow.user} title={tr('Options', 'Inställningar')} close={closeAccountWindow}>
+          <FishNameLanguage/>
           <PinVisibilityOptions userId={currentWindow.user} />
           {api && <button type="button" onClick={() => setAccountWindow({ user: currentWindow.user, view: 'factor' })}>
             {tr('Authenticator', 'Autentiseringsapp')}
@@ -92,7 +104,8 @@ export default function MainMenuOverlay() {
         </ModDialog>
       )}
       {/* Works for guests, in Main_Menu and in Map_View. */}
-      {compendiumOpen && <FishCompendium onClose={closeCompendium} />}
+      {compendiumOpen && <FishCompendium onClose={closeCompendium}
+        returnFocusSelector={isMobile ? '.mobile-menu__button' : '[data-menu-item="fish-compendium"]'} />}
       {/* Hidden in Map_View. Task 10.1 (RightPanels) adds the slide animation. */}
       {!mapView && <MenuPlaceholders />}
     </>

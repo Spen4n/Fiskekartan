@@ -1,0 +1,730 @@
+/* Keep the compendium below the global fullscreen control (z-index 10). */
+.fc-book {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  box-sizing: border-box;
+  overflow: hidden;
+  --fc-edge: clamp(12px, 1.6vw, 28px);
+  --fc-top: max(12px, env(safe-area-inset-top));
+  --fc-controls-clearance: calc(var(--fc-top) + 52px);
+  --fc-hero-height: 48dvh;
+  --fc-stage-limit: 1440px;
+  --fc-art-top: max(54px, calc(env(safe-area-inset-top) + 54px));
+  --fc-art-bottom: 14px;
+  --fc-fish-room: calc(var(--fc-hero-height) - var(--fc-art-top) - var(--fc-art-bottom));
+  --fc-fish-line: calc(var(--fc-art-top) + var(--fc-fish-room) / 2);
+  --fc-turn-width: 100px;
+  --fc-gutter: calc(var(--fc-edge) + var(--fc-turn-width) + 10px);
+  --fc-ink: #f8efcf;
+  --fc-muted: #c5cbbb;
+  --fc-brass: var(--fk-text);
+  --fc-line: #ad985d82;
+  --fc-paper: linear-gradient(125deg, #15382fec, #09271fee);
+  color: var(--fc-ink);
+  background: #09251e;
+  font: 400 15px/1.48 var(--fk-font-ui);
+  color-scheme: dark;
+  text-align: left;
+}
+.fc-book *,
+.fc-book *::before,
+.fc-book *::after {
+  box-sizing: border-box;
+}
+.fc-book:focus {
+  outline: none;
+}
+.fc-book h1,
+.fc-book h2,
+.fc-book h3 {
+  margin: 0;
+  font-family: var(--fk-font-display);
+  font-weight: normal;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.fc-book button,
+.fc-book select,
+.fc-book input,
+.fish-language select {
+  font: inherit;
+}
+.fc-book button,
+.fc-book summary {
+  cursor: pointer;
+}
+.fc-book button {
+  min-height: 44px;
+  color: var(--fc-ink);
+  border: 1px solid var(--fc-line);
+  background: #12372eee;
+  border-radius: 5px;
+  padding: 6px 13px;
+}
+.fc-book button:enabled:hover,
+.fc-book summary:hover {
+  color: #fff5d6;
+  border-color: var(--fk-hover-border);
+  background-color: #235044;
+}
+.fc-book button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.fc-book :focus-visible,
+.fish-language select:focus-visible {
+  outline: 2px solid var(--fk-focus);
+  outline-offset: 2px;
+}
+.fc-controls {
+  position: absolute;
+  z-index: 4;
+  inset: var(--fc-top) max(var(--fc-edge), env(safe-area-inset-right)) auto
+    max(var(--fc-edge), env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 8px;
+  pointer-events: none;
+}
+/* The ordinary app can also show its existing fullscreen button in this corner. */
+body:has([data-global-control]) .fc-controls {
+  right: calc(max(12px, env(safe-area-inset-right)) + 52px);
+}
+.fc-controls button,
+.fc-turn button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #0b2b23ed;
+  box-shadow: 0 2px 8px #03171070;
+}
+.fc-controls button {
+  justify-self: start;
+  white-space: nowrap;
+}
+.fc-controls button span[aria-hidden] {
+  font-size: 1.2em;
+  line-height: 1;
+  color: var(--fc-brass);
+}
+.fc-controls .fc-close {
+  grid-column: 3;
+  justify-self: end;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 1.3rem;
+}
+.fc-draft,
+.fc-position {
+  align-self: center;
+  justify-self: center;
+  padding: 3px 10px;
+  border: 1px solid var(--fc-line);
+  border-radius: 4px;
+  color: #f2d993;
+  background: #0a271fe8;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.fc-draft {
+  min-width: 0;
+  max-width: 100%;
+}
+.fc-draft span {
+  white-space: nowrap;
+}
+.fc-draft span + span::before {
+  content: '· ';
+}
+.fc-content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.fc-page {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-top: var(--fc-controls-clearance);
+  container-type: inline-size;
+  background: #0b2820;
+}
+.fc-page:focus-visible {
+  outline: 2px solid var(--fk-focus);
+  outline-offset: -3px;
+}
+.fc-drawer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 3;
+  width: min(320px, calc(100% - 35px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: var(--fc-controls-clearance);
+  background: linear-gradient(145deg, #193b30, #09251ffb);
+  border-right: 1px solid var(--fc-line);
+  box-shadow: 8px 0 26px #06171250;
+  overscroll-behavior: contain;
+}
+.fc-drawer[hidden] {
+  display: none;
+}
+.fc-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #03130dbb !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+@media (min-width: 768px) {
+  .fc-book[data-intro='true'] .fc-drawer {
+    position: relative;
+    flex: 0 0 clamp(268px, 24vw, 330px);
+    width: auto;
+  }
+}
+.fc-atlantis {
+  min-height: 100%;
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  padding: max(var(--fc-controls-clearance), 5vw) clamp(26px, 5vw, 84px) clamp(26px, 5vw, 84px);
+  color: #fff5d9;
+  background:
+    linear-gradient(0deg, #031a15f7 2%, #05271da8 23%, transparent 65%),
+    var(--fk-art-compendium) 54% center / cover no-repeat;
+}
+.fc-introduction {
+  width: min(530px, 100%);
+  text-shadow: 0 2px 9px #03170d;
+}
+.fc-rule {
+  width: 70px;
+  height: 1px;
+  background: #dcbc7a;
+  margin-bottom: 20px;
+  position: relative;
+}
+.fc-rule:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  background: #ddc792;
+  transform: rotate(45deg);
+}
+.fc-introduction h1 {
+  font-size: clamp(3rem, 6vw, 6.2rem);
+  letter-spacing: -0.036em;
+}
+.fc-introduction p {
+  max-width: 46ch;
+  font-size: clamp(0.98rem, 1.45vw, 1.15rem);
+  line-height: 1.62;
+  margin: 16px 0 0;
+  color: #eee9ce;
+}
+.fc-intro-action {
+  margin-top: 20px;
+}
+.fc-browser {
+  overflow: auto;
+  padding: 8px 22px 24px;
+  display: grid;
+  gap: 17px;
+}
+.fc-browser h2 {
+  font-size: 1.85rem;
+  color: var(--fc-ink);
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--fc-line);
+}
+.fc-browser label,
+.fish-language label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  color: var(--fk-text);
+}
+.fc-browser select,
+.fc-browser input,
+.fish-language select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid #8b865d;
+  border-radius: 4px;
+  color: #faefd3;
+  background: #092b23;
+  font: 400 0.95rem var(--fk-font-ui);
+}
+.fc-browser input::placeholder {
+  color: #afb9a9;
+}
+.fc-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.fish-language p,
+.fc-browser [role='status'],
+.fc-browser [role='alert'] {
+  margin: 7px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--fk-text);
+}
+.fc-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--fc-line);
+}
+.fc-entries li {
+  border-bottom: 1px solid #9e8b544e;
+}
+.fc-entries li button {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 10px 5px;
+  overflow-wrap: break-word;
+}
+.fc-entries strong {
+  font: normal 1.21rem var(--fk-font-display);
+}
+.fc-entries i {
+  color: var(--fc-muted);
+  font-family: var(--fk-font-display);
+}
+.fc-entries button[aria-current='page'] {
+  background: #284a3d;
+  box-shadow: inset 3px 0 #d9c183;
+  padding-left: 12px;
+}
+.fc-message {
+  max-width: 52ch;
+  margin: clamp(30px, 8vw, 100px) auto;
+  padding: 24px;
+  background: var(--fc-paper);
+  border: 1px solid var(--fc-line);
+  border-radius: 6px;
+}
+.fc-profile {
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  padding: 0 0 32px;
+  overflow: hidden;
+  --art: var(--art-desktop);
+  --ratio: var(--art-ratio);
+  /* Keep the full width of the sharp plate. The central third of the three
+     approved portraits contains the fish from dorsal to ventral fin. */
+  --plate-width: min(
+    calc(min(100cqw, var(--fc-stage-limit)) - var(--fc-gutter) * 2),
+    calc(var(--fc-fish-room) / var(--ratio) / 0.33)
+  );
+}
+.fc-habitat {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #0a2a26;
+  --plate-height: calc(var(--plate-width) * var(--ratio));
+  --plate-top: calc(var(--fc-fish-line) - var(--plate-height) * var(--art-focus));
+  --wing: calc((100cqw - var(--plate-width)) / 2);
+  --blend: min(var(--wing), 7vw, 90px);
+}
+.fc-habitat:before {
+  content: '';
+  position: absolute;
+  inset: -18px;
+  background:
+    linear-gradient(#0a241f33, #06211be0),
+    var(--art) var(--art-x, 50%) bottom / 100% 230% no-repeat;
+  filter: blur(4px);
+}
+/* Carry only the outermost water at either edge into the side margins.
+   Align the same source pixels vertically as in the central illustration. */
+.fc-habitat::after {
+  content: '';
+  position: absolute;
+  inset-inline: calc(var(--wing) - var(--blend));
+  top: var(--plate-top);
+  height: var(--plate-height);
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 calc(var(--blend) + var(--plate-width) * 0.012);
+  border-image-source: var(--art);
+  border-image-slice: 0 1.2%;
+  filter: blur(7px);
+  mask-image:
+    linear-gradient(90deg, transparent, #000 var(--blend), #000 calc(100% - var(--blend)), transparent),
+    linear-gradient(#000 55%, transparent);
+  mask-composite: intersect;
+}
+.fc-habitat picture {
+  display: block;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--plate-width);
+  z-index: 1;
+  top: var(--plate-top);
+  mask-image:
+    linear-gradient(#000 55%, transparent 100%),
+    linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent),
+    linear-gradient(transparent 12%, #000 19%, #000 51%, transparent 64%);
+  mask-composite: intersect, add;
+}
+.fc-habitat picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.fc-reading {
+  width: min(1160px, calc(100% - 64px));
+  margin: 0 auto;
+  position: relative;
+  padding-top: var(--fc-hero-height);
+}
+.fc-byline {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 22px;
+  padding: 13px 25px 15px 21px;
+  background: linear-gradient(98deg, #09251eef, #0b281fbd);
+  border-left: 3px solid #cfb275;
+  text-shadow: 0 2px 5px #031810;
+}
+.fc-byline h1 {
+  font-size: clamp(2.4rem, 4.9vw, 4.3rem);
+  letter-spacing: -0.035em;
+}
+.fc-byline i {
+  font: italic clamp(1rem, 2vw, 1.3rem) var(--fk-font-display);
+  color: #e0ce9e;
+}
+.fc-reading h2 {
+  font-size: clamp(1.45rem, 2.6vw, 2.1rem);
+  color: #f1deb2;
+}
+.fc-reading section[aria-label='Key Facts'] > h2 {
+  display: inline-block;
+  margin: 0 0 8px;
+  background: #0a251ee8;
+  padding: 6px 13px;
+  border-left: 2px solid var(--fc-line);
+}
+.fc-facts,
+.fc-chapters {
+  display: grid;
+  gap: 12px;
+}
+.fc-facts {
+  grid-template-columns: 1.24fr 0.85fr 1fr 1fr;
+}
+.fc-facts > section,
+.fc-chapters > section,
+.fc-baits,
+.fc-sources {
+  min-width: 0;
+  padding: clamp(15px, 1.8vw, 24px);
+  border: 1px solid var(--fc-line);
+  border-radius: 5px;
+  background: var(--fc-paper);
+}
+.fc-reading h3 {
+  font-size: 1.25rem;
+  color: #eed59b;
+}
+.fc-reading p {
+  margin: 9px 0 0;
+  line-height: 1.56;
+  overflow-wrap: break-word;
+}
+.fc-size {
+  display: flex;
+  gap: 5px 15px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-weight: 600;
+}
+.fc-range-note {
+  font-size: 0.85rem;
+  color: #d5dccd;
+}
+.fc-chapters {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 14px;
+}
+.fc-baits,
+.fc-sources {
+  margin-top: 14px;
+}
+.fc-baits ul,
+.fc-sources ul {
+  margin: 10px 0;
+  padding-left: 1.2em;
+}
+.fc-baits ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.fc-baits li {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+}
+.fc-baits img {
+  width: 65px;
+  height: 54px;
+  object-fit: contain;
+}
+.fc-sources {
+  font-size: 0.86rem;
+  color: var(--fc-muted);
+}
+.fc-sources summary {
+  min-height: 44px;
+  align-content: center;
+  font-weight: 600;
+  color: #f1deb2;
+}
+.fc-sources a {
+  color: #eed49b;
+  text-underline-offset: 3px;
+}
+.fc-turn {
+  position: absolute;
+  z-index: 1;
+  inset: 0 max(var(--fc-edge), env(safe-area-inset-right)) auto max(var(--fc-edge), env(safe-area-inset-left));
+  height: var(--fc-hero-height);
+  max-width: calc(var(--fc-stage-limit) - var(--fc-edge) * 2);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  pointer-events: none;
+}
+.fc-turn button {
+  grid-row: 1;
+  justify-self: start;
+  margin-top: calc(var(--fc-fish-line) - 22px);
+  width: var(--fc-turn-width);
+  min-height: 44px;
+  padding: 4px 8px;
+}
+.fc-turn button:disabled {
+  opacity: 1;
+  color: #a8ac99;
+  background: #1c3028dd;
+  border-color: #777758;
+  box-shadow: none;
+}
+.fc-turn button:last-of-type {
+  grid-column: 3;
+  justify-self: end;
+}
+.fc-arrow {
+  font: 1.65rem/1 var(--fk-font-display);
+}
+.fc-position {
+  grid-area: 1 / 3;
+  align-self: end;
+  justify-self: end;
+  margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Loading, errors and unpublished register entries have no illustration. Keep
+   their navigation in normal flow above the message. */
+.fc-page:has(> .fc-message) .fc-turn {
+  position: relative;
+  inset: auto;
+  height: auto;
+  margin: var(--fc-controls-clearance) var(--fc-edge) 0;
+  align-items: center;
+}
+.fc-page:has(> .fc-message) .fc-turn button {
+  margin-top: 0;
+}
+.fc-page:has(> .fc-message) .fc-position {
+  grid-column: 2;
+  justify-self: center;
+  align-self: center;
+  margin: 0;
+}
+@media (max-width: 1099px) {
+  .fc-book {
+    --fc-turn-width: 44px;
+  }
+  .fc-turn-label {
+    display: none;
+  }
+}
+@media (max-width: 950px) {
+  .fc-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .fc-drawer {
+    width: min(350px, calc(100% - 26px));
+  }
+  .fc-page {
+    scrollbar-gutter: auto;
+  }
+  .fc-controls {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .fc-controls button {
+    padding: 5px 9px;
+    gap: 5px;
+  }
+  .fc-draft {
+    padding: 3px 6px;
+  }
+  .fc-draft span {
+    display: block;
+  }
+  .fc-draft span + span::before {
+    content: none;
+  }
+  .fc-atlantis {
+    padding: var(--fc-controls-clearance) 22px min(12vh, 70px);
+    background-position:
+      center,
+      58% center;
+  }
+  .fc-introduction h1 {
+    font-size: clamp(2.6rem, 12vw, 4rem);
+  }
+  .fc-profile {
+    --art: var(--art-mobile, var(--art-desktop));
+    --ratio: var(--mobile-ratio, var(--art-ratio));
+  }
+  .fc-reading {
+    width: calc(100% - 28px);
+  }
+  .fc-byline {
+    padding: 9px 14px;
+    margin-bottom: 15px;
+  }
+  .fc-facts {
+    gap: 8px;
+  }
+  .fc-facts > section,
+  .fc-chapters > section {
+    padding: 14px;
+  }
+  .fc-chapters {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+}
+@media (max-width: 430px) {
+  .fc-facts {
+    grid-template-columns: 1fr;
+  }
+  .fc-browser {
+    padding-inline: 18px;
+  }
+}
+@media (max-width: 360px) {
+  .fc-controls button[aria-expanded] span[aria-hidden] {
+    display: none;
+  }
+  .fc-draft span {
+    white-space: normal;
+  }
+}
+/* On a narrow, tall phone the two 44px controls sit below the fish, so the
+   illustrated plate can still use the whole width. */
+@media (max-width: 767px) and (orientation: portrait) {
+  .fc-book {
+    --fc-art-top: var(--fc-controls-clearance);
+    --fc-art-bottom: 54px;
+    --fc-hero-height: calc(var(--fc-art-top) + 47vw + var(--fc-art-bottom));
+    --fc-gutter: 0px;
+  }
+  .fc-habitat picture {
+    mask-image: linear-gradient(#000 60%, transparent);
+  }
+  .fc-turn {
+    align-items: end;
+    padding-bottom: 5px;
+  }
+  .fc-turn button {
+    margin-top: 0;
+  }
+  .fc-position {
+    grid-column: 2;
+    justify-self: center;
+    align-self: end;
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 950px) and (orientation: landscape) and (max-height: 520px) {
+  .fc-book {
+    --fc-hero-height: clamp(156px, 55dvh, 245px);
+    --fc-art-top: var(--fc-controls-clearance);
+    --fc-turn-width: 44px;
+  }
+  .fc-turn-label {
+    display: none;
+  }
+  .fc-byline {
+    margin-bottom: 10px;
+    padding: 6px 14px;
+  }
+  .fc-byline h1 {
+    font-size: clamp(2rem, 5.6vh, 2.65rem);
+  }
+}
+@media (forced-colors: active) {
+  .fc-book button,
+  .fc-byline,
+  .fc-facts > section,
+  .fc-chapters > section {
+    border: 1px solid CanvasText;
+  }
+  .fc-habitat {
+    opacity: 0.25;
+  }
+}

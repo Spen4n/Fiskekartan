@@ -1,3 +1,4 @@
+import { useFishLanguage, registerName } from '../../species/fishLanguage'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { PinImagesBackend, Species } from '../../supabase/backend'
@@ -64,15 +65,14 @@ function PreviewPhoto({ pinId, sign }: { pinId: string; sign: SignPhoto }) {
 }
 
 function SpeciesSummary({ species, cluster }: { species: Species[]; cluster: boolean }) {
-  const swedish = document.documentElement.lang.toLowerCase().startsWith('sv')
-  const field = swedish ? 'nameSv' : 'nameEn'
+  const language = useFishLanguage()
   const all = [...new Map(species.map(fish => [fish.id, fish])).values()]
-  if (cluster) all.sort((a, b) => a[field].localeCompare(b[field], swedish ? 'sv' : 'en') || a.id - b.id)
+  if (cluster) all.sort((a, b) => registerName(a,language).localeCompare(registerName(b,language),language) || a.id - b.id)
   if (!all.length) return null
   return <div className="map-preview__fish">
     <span className="map-preview__label">{cluster ? 'Fish in this area' : 'Fish species'}</span>
     <ul className="map-preview__names">
-      {all.slice(0, 3).map(fish => <li key={fish.id}>{fish[field]}</li>)}
+      {all.slice(0, 3).map(fish => <li key={fish.id}>{registerName(fish,language)}</li>)}
       {all.length > 3 && <li className="map-preview__more">+{all.length - 3} more</li>}
     </ul>
   </div>

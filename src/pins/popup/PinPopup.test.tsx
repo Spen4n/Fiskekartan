@@ -1,3 +1,4 @@
+import { sampleReader } from '../../species/catalogue.fixtures.test-support'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -271,6 +272,19 @@ describe('pin popup actions', () => {
     await user.click(screen.getByRole('button', { name: 'Back to fishing spot' }))
     expect(screen.getByText('A nice bay.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Northern pike' })).toBeTruthy()
+  })
+
+  it('opens a published article from the fishing spot and restores keyboard focus to its original fish card', async () => {
+    const user = userEvent.setup()
+    setup({ species: { catalogue: sampleReader } })
+    await open()
+    await user.click(await screen.findByRole('button', { name: 'Northern pike' }))
+    expect(await screen.findByText('Description for gadda')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /Previous/ }))
+    expect(await screen.findByText('Description for torsk')).toBeTruthy()
+    await user.keyboard('{Escape}')
+    expect(screen.getByText('A nice bay.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Northern pike' })))
   })
 
   const imageSetup = (count: number) => {

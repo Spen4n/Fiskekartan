@@ -1,4 +1,5 @@
 import type { Species } from '../supabase/backend'
+import { useFishLanguage, registerName } from './fishLanguage'
 import FishIllustration from './FishIllustration'
 import './species.css'
 
@@ -9,13 +10,14 @@ export interface FishCardProps {
   size?: 'compact' | 'regular'
   /** Defaults to true for `regular` and false for `compact`. */
   showScientificName?: boolean
-  /** Headline name override (search results). Defaults to the English name. */
+  /** Headline name override (search results). Otherwise uses the preferred fish name language. */
   displayName?: string
 }
 
 /** Reusable species card. The species is identified by `species.id` everywhere. */
 export default function FishCard({ species, onSelect, size = 'regular', showScientificName, displayName }: FishCardProps) {
-  const name = displayName ?? species.nameEn
+  const language = useFishLanguage()
+  const name = displayName ?? registerName(species, language)
   const scientific = showScientificName ?? size === 'regular'
   const className = `fish-card fish-card--${size}`
   const content = (
@@ -33,6 +35,7 @@ export default function FishCard({ species, onSelect, size = 'regular', showScie
       type="button"
       className={`${className} fish-card--button`}
       aria-label={name}
+      data-species-target={species.id}
       onClick={() => onSelect(species.id)}
     >
       {content}

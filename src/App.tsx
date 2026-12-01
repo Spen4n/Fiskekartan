@@ -16,6 +16,7 @@ import MapDiscovery from './pins/zones/MapDiscovery'
 import PinPopupProvider from './pins/popup/PinPopupProvider'
 import PlacementStateProvider from './pins/placement/PlacementStateProvider'
 import PinTools from './pins/PinTools'
+import { FirstFishLanguage } from './species/FishNameLanguage'
 import SpeciesProvider from './species/SpeciesProvider'
 import MapNavigationProvider, { MapNavigationBridge } from './map/MapNavigationProvider'
 import { ProfileBackendContext } from './profile/ProfileBackendContext'
@@ -69,6 +70,7 @@ function App() {
           </MapLibreContainer>
           <ProfileHost />
           <FavouritesPanel />
+          <FirstFishLanguage />
           {/* The one global fullscreen control. Last in the DOM, above every modal. */}
           <FullscreenButton />
         </PinPopupProvider>

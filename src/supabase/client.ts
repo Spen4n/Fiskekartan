@@ -1,4 +1,5 @@
-﻿import { createModerationApi } from '../moderation/moderationApi'
+﻿import { createCatalogueReader } from '../species/catalogue'
+import { createModerationApi } from '../moderation/moderationApi'
 import { createFavouritesBackend } from '../pins/favourites/favouritesApi'
 import { createSupabasePinSettingsBackend } from '../pins/pinSettingsApi'
 import { createMapZonesBackend } from '../pins/zones/mapZonesApi'
@@ -331,6 +332,7 @@ function toSearchResult(row: SpeciesRow): Species {
  */
 export function createSupabaseSpeciesBackend(client: SupabaseClient): SpeciesBackend {
   return {
+    catalogue: createCatalogueReader(client),
     async listSpecies() {
       const { data, error } = await client
         .from('species')

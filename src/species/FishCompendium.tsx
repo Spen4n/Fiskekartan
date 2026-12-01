@@ -1,184 +1,294 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import type { Species } from '../supabase/backend'
-import FishCard from './FishCard'
-import { displayNameForSearchResult } from './searchDisplay'
-import SpeciesDetail from './SpeciesDetail'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useIsMobile } from '../hooks/useIsMobile'
 import { useSpeciesBackend } from './SpeciesContext'
 import { useSpeciesNavigation } from './useSpeciesNavigation'
-import './species.css'
+import SpeciesDetail from './SpeciesDetail'
+import { filterCatalogue, initialFilters, type CatalogueReader } from './catalogue'
+import { useFishLanguage } from './fishLanguage'
+import CatalogueBrowser from './CatalogueBrowser'
+import CompendiumProfile from './CompendiumProfile'
+import './compendium.css'
+
+type Reading<T> = { status: 'ready'; data: T } | { status: 'error' } | { status: 'loading' }
+function useRead<T>(load: (signal: AbortSignal) => Promise<T>) {
+  const [retry, setRetry] = useState(0)
+  const [result, setResult] = useState<{ load: typeof load; retry: number; state: Reading<T> }>()
+  useEffect(() => {
+    const controller = new AbortController()
+    load(controller.signal).then(
+      (data) => {
+        if (!controller.signal.aborted) setResult({ load, retry, state: { status: 'ready', data } })
+      },
+      () => {
+        if (!controller.signal.aborted) setResult({ load, retry, state: { status: 'error' } })
+      }
+    )
+    return () => controller.abort()
+  }, [load, retry])
+  return {
+    state: result?.load === load && result.retry === retry ? result.state : ({ status: 'loading' } as const),
+    retry: () => setRetry((n) => n + 1),
+  }
+}
+function Article({ id, reader }: { id: number; reader: CatalogueReader | null }) {
+  const lang = useFishLanguage()
+  const fetchProfile = useCallback(
+    (signal: AbortSignal) => reader?.profile(id, signal) ?? Promise.resolve(null),
+    [reader, id]
+  )
+  const { state, retry } = useRead(fetchProfile)
+  if (state.status === 'error')
+    return (
+      <div className="fc-message" role="alert">
+        The species profile could not be loaded. <button onClick={retry}>Try again</button>
+      </div>
+    )
+  if (state.status === 'loading')
+    return (
+      <p className="fc-message" role="status">
+        Loading species profile…
+      </p>
+    )
+  if (!state.data)
+    return (
+      <div className="fc-message">
+        <SpeciesDetail speciesId={id} />
+      </div>
+    )
+  return <CompendiumProfile key={id + ':' + state.data.revision} profile={state.data} lang={lang} />
+}
 
 export interface FishCompendiumProps {
   onClose: () => void
-  /** Open directly on the detail of this species (used by the pin info card). */
   initialSpeciesId?: number
+  closeLabel?: string
+  returnFocusSelector?: string
+  reader?: CatalogueReader
+  editorial?: boolean
 }
 
-export const LIST_ERROR = "The fish list couldn't be loaded. Check your connection and try again."
-export const UNAVAILABLE = 'The Fish Compendium is not available right now.'
-
-export const SEARCH_DEBOUNCE_MS = 200
-export const SEARCH_LIMIT = 10
-export const SEARCH_LIMIT_HINT = 'Showing the first 10 matches. Type more to narrow the search.'
-export const SEARCH_ERROR = "Search didn't work. Check your connection and try again."
-
-type ListState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; species: Species[] }
-/** The outcome of the search for one trimmed query. Outcomes of other queries are not shown. */
-type SearchState = { query: string; status: 'error' } | { query: string; status: 'ready'; species: Species[] }
-
-/**
- * Fish Compendium panel. Works for guests: it reads approved species only, which the database
- * allows for the anonymous role.
- *
- * An empty query shows the full list (`listSpecies`). A typed query uses the same server search as
- * the pin species picker (`searchSpecies`: case and accent insensitive substring search on names,
- * aliases and scientific names, at most 10 results), so both places always agree.
- *
- * No focus trap, like AuthPanel: Tab can reach the global fullscreen button, which stays on top.
- */
-export default function FishCompendium({ onClose, initialSpeciesId }: FishCompendiumProps) {
+export default function FishCompendium({
+  onClose,
+  initialSpeciesId,
+  closeLabel = 'Close',
+  returnFocusSelector,
+  reader: provided,
+  editorial = false,
+}: FishCompendiumProps) {
   const backend = useSpeciesBackend()
-  const panelRef = useRef<HTMLDivElement>(null)
-  const titleId = useId()
+  const reader = provided ?? backend?.catalogue ?? null
   const nav = useSpeciesNavigation(initialSpeciesId)
-  const [list, setList] = useState<ListState>({ status: 'loading' })
-  const [query, setQuery] = useState('')
-  const [searchState, setSearch] = useState<SearchState | null>(null)
-
+  const id = nav.view.kind === 'detail' ? nav.view.speciesId : null
+  const lang = useFishLanguage()
+  const mobile = useIsMobile()
+  const [showBrowse, setBrowse] = useState<boolean | null>(null)
+  const open = showBrowse ?? (id === null && !mobile)
+  const [filters, setFilters] = useState(initialFilters)
+  const root = useRef<HTMLDivElement>(null),
+    scroller = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const toggle = useRef<HTMLButtonElement>(null),
+    sidebarId = useId()
+  const getIndex = useCallback(
+    (signal: AbortSignal) =>
+      reader ? reader.list(signal) : Promise.reject(new Error('Catalogue unavailable')),
+    [reader]
+  )
+  const { state, retry } = useRead(getIndex)
+  const matches = useMemo(
+    () =>
+      state.status === 'ready'
+        ? filterCatalogue(state.data, lang, filters.query, filters.region, filters.water)
+        : [],
+    [state, lang, filters]
+  )
+  const at = matches.findIndex((s) => s.species_id === id)
+  useLayoutEffect(() => {
+    const panel = root.current
+    const active = document.activeElement
+    if (active instanceof HTMLElement && active !== document.body && !panel?.contains(active))
+      opener.current = active
+    panel?.focus()
+    return () => {
+      requestAnimationFrame(() => {
+        if (panel?.isConnected || document.querySelector('[data-compendium-dialog]')) return
+        const fallback = returnFocusSelector && document.querySelector<HTMLElement>(returnFocusSelector)
+        if (fallback) fallback.focus()
+        else if (opener.current?.isConnected) opener.current.focus()
+      })
+    }
+  }, [returnFocusSelector])
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0
+  }, [id])
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    panelRef.current?.focus()
-    return () => opener?.focus()
+    if (showBrowse && (mobile || id !== null))
+      root.current?.querySelector<HTMLInputElement>('.fc-search input')?.focus()
+  }, [showBrowse, mobile, id])
+  const closeBrowse = useCallback(() => {
+    setBrowse(false)
+    toggle.current?.focus()
   }, [])
-
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
-
-  useEffect(() => {
-    if (!backend) return
-    let current = true
-    backend.listSpecies().then(
-      (result) => {
-        if (!current) return
-        setList(result.error || !result.species ? { status: 'error' } : { status: 'ready', species: result.species })
-      },
-      () => {
-        if (current) setList({ status: 'error' })
-      },
-    )
-    return () => {
-      current = false
-    }
-  }, [backend])
-
-  // Debounced server search for a non-empty query, the same `searchSpecies` as the pin species
-  // picker. Every query change bumps the generation, so an answer for an older query is ignored.
-  const generation = useRef(0)
-  useEffect(() => {
-    const counter = generation
-    const mine = ++counter.current
-    const q = query.trim()
-    if (!backend || !q) return
-    const timer = setTimeout(() => {
-      backend.searchSpecies(q).then(
-        (result) => {
-          if (mine !== counter.current) return
-          setSearch(
-            result.error || !result.species
-              ? { query: q, status: 'error' }
-              : { query: q, status: 'ready', species: result.species },
+    const handle = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if (open && (mobile || id !== null)) closeBrowse()
+        else onClose()
+      } else if (e.key === 'Tab' && root.current) {
+        const focusable = Array.from(
+          root.current.querySelectorAll<HTMLElement>(
+            'button:not(:disabled),select,input,[href],summary,[tabindex="0"]'
           )
-        },
-        () => {
-          if (mine === counter.current) setSearch({ query: q, status: 'error' })
-        },
-      )
-    }, SEARCH_DEBOUNCE_MS)
-    return () => {
-      clearTimeout(timer)
-      counter.current++
-    }
-  }, [backend, query])
-
-  const trimmed = query.trim()
-  const search = searchState && searchState.query === trimmed ? searchState : null
-
-  let body
-  if (nav.view.kind === 'detail') {
-    body = <SpeciesDetail speciesId={nav.view.speciesId} onBack={nav.back} />
-  } else if (!backend) {
-    body = <p className="fish-compendium__note fish-compendium__note--error" role="alert">{UNAVAILABLE}</p>
-  } else if (list.status === 'loading') {
-    body = <p className="fish-compendium__note" role="status">Loading…</p>
-  } else if (list.status === 'error') {
-    body = <p className="fish-compendium__note fish-compendium__note--error" role="alert">{LIST_ERROR}</p>
-  } else {
-    const shown = trimmed ? (search?.status === 'ready' ? search.species : null) : list.species
-    let listBody
-    if (shown === null) {
-      listBody =
-        search?.status === 'error' ? (
-          <p className="fish-compendium__note fish-compendium__note--error" role="alert">{SEARCH_ERROR}</p>
-        ) : (
-          <p className="fish-compendium__note" role="status">Searching…</p>
+        ).filter(
+          (el) =>
+            el.tabIndex >= 0 &&
+            !el.closest('[hidden],[inert]') &&
+            (el.tagName === 'SUMMARY' || !el.closest('details:not([open])'))
         )
-    } else if (shown.length === 0) {
-      listBody = <p className="fish-compendium__note" role="status">No fish match your search.</p>
-    } else {
-      listBody = (
-        <>
-          <ul className="fish-compendium__list" aria-label="Fish species">
-            {shown.map((s) => (
-              <li key={s.id}>
-                <FishCard
-                  species={s}
-                  onSelect={nav.openSpecies}
-                  displayName={trimmed ? displayNameForSearchResult(s) : undefined}
-                />
-              </li>
-            ))}
-          </ul>
-          {trimmed && shown.length === SEARCH_LIMIT && (
-            <p className="fish-compendium__note" role="status">{SEARCH_LIMIT_HINT}</p>
-          )}
-        </>
-      )
+        const fullscreen = document.querySelector<HTMLElement>('[data-global-control]')
+        if (fullscreen) focusable.push(fullscreen)
+        const active = focusable.indexOf(document.activeElement as HTMLElement)
+        const next = e.shiftKey
+          ? active <= 0
+            ? focusable.length - 1
+            : active - 1
+          : (active + 1) % focusable.length
+        if (focusable[next]) {
+          e.preventDefault()
+          focusable[next].focus()
+        }
+      }
     }
-    body = (
-      <>
-        <input
-          type="search"
-          className="fish-compendium__search"
-          aria-label="Search fish"
-          placeholder="Search fish"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          autoComplete="off"
-        />
-        {listBody}
-      </>
-    )
+    document.addEventListener('keydown', handle, true)
+    return () => document.removeEventListener('keydown', handle, true)
+  }, [open, id, mobile, onClose, closeBrowse])
+  const select = (next: number) => {
+    nav.openSpecies(next)
+    setBrowse(false)
+    toggle.current?.focus()
   }
-
-  return (
+  const overlay = open && (mobile || id !== null)
+  return createPortal(
     <div
-      className="fish-compendium"
+      className="fc-book"
       role="dialog"
-      aria-labelledby={titleId}
+      aria-label="Fish Compendium"
+      aria-modal="true"
+      data-compendium-dialog=""
+      data-intro={id === null}
+      data-browse={open}
+      ref={root}
       tabIndex={-1}
-      ref={panelRef}
     >
-      <h2 id={titleId} className="fish-compendium__title">Fish Compendium</h2>
-      <div className="fish-compendium__body">{body}</div>
-      <div className="fish-compendium__footer">
-        <button type="button" className="fish-compendium__button" onClick={onClose}>
-          Close
+      <div className="fc-controls">
+        <button
+          type="button"
+          ref={toggle}
+          aria-expanded={open}
+          aria-controls={sidebarId}
+          onClick={() => setBrowse(!open)}
+        >
+          <span aria-hidden="true">☰</span> Browse Species
+        </button>
+        {editorial && (
+          <span className="fc-draft">
+            <span>Editorial preview</span> <span>Unpublished</span>
+          </span>
+        )}
+        <button className="fc-close" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+          <span aria-hidden="true">×</span>
         </button>
       </div>
-    </div>
+      <div className="fc-content">
+        {overlay && (
+          <button
+            className="fc-scrim"
+            aria-label="Dismiss species browser"
+            tabIndex={-1}
+            onClick={closeBrowse}
+          />
+        )}
+        <div hidden={!open} id={sidebarId} className="fc-drawer">
+          {open && (
+            <CatalogueBrowser
+              entries={matches}
+              lang={lang}
+              filters={filters}
+              change={setFilters}
+              id={id}
+              open={select}
+              state={state.status}
+              retry={retry}
+              total={state.status === 'ready' ? state.data.length : 0}
+            />
+          )}
+        </div>
+        <div
+          className="fc-page"
+          ref={scroller}
+          inert={overlay}
+          role="region"
+          aria-label={id === null ? 'Introduction' : 'Species profile'}
+          tabIndex={id === null ? -1 : 0}
+        >
+          {id !== null && (
+            <nav className="fc-turn" aria-label="Species navigation">
+              <button
+                type="button"
+                aria-label="Previous"
+                title="Previous"
+                disabled={at <= 0}
+                onClick={() => nav.openSpecies(matches[at - 1].species_id)}
+              >
+                <span className="fc-arrow" aria-hidden="true">
+                  ‹
+                </span>
+                <span className="fc-turn-label">Previous</span>
+              </button>
+              {at >= 0 && (
+                <span className="fc-position" aria-live="polite" aria-atomic="true">
+                  {at + 1} of {matches.length}
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label="Next"
+                title="Next"
+                disabled={at < 0 || at === matches.length - 1}
+                onClick={() => nav.openSpecies(matches[at + 1].species_id)}
+              >
+                <span className="fc-turn-label">Next</span>
+                <span className="fc-arrow" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            </nav>
+          )}
+          {id === null ? (
+            <main className="fc-atlantis">
+              <div className="fc-introduction">
+                <div className="fc-rule" aria-hidden="true" />
+                <h1>Fish Compendium</h1>
+                <p>
+                  Explore fish in their natural habitats. Browse the collection by region or water type, or
+                  search for a species by name.
+                </p>
+                {!open && (
+                  <button className="fc-intro-action" onClick={() => setBrowse(true)}>
+                    Browse the collection <span aria-hidden="true">→</span>
+                  </button>
+                )}
+              </div>
+            </main>
+          ) : (
+            <Article key={id} id={id} reader={reader} />
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body
   )
 }

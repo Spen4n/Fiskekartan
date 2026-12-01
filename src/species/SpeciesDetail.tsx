@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { Species } from '../supabase/backend'
+import { useFishLanguage, registerName } from './fishLanguage'
 import FishIllustration from './FishIllustration'
 import { useSpeciesBackend } from './SpeciesContext'
 import './species.css'
 
 export interface SpeciesDetailProps {
   speciesId: number
-  onBack: () => void
+  onBack?: () => void
   backLabel?: string
 }
 
@@ -16,10 +17,11 @@ type State =
 
 export const DETAIL_ERROR = "This species couldn't be loaded. Check your connection and try again."
 export const DETAIL_MISSING = 'This species is not available.'
-export const INFORMATION_LATER = 'Information coming later.'
+export const INFORMATION_LATER = 'A full profile has not been published yet.'
 
 /** Detail of one species, looked up by id. Reusable inside any panel (see `useSpeciesNavigation`). */
 export default function SpeciesDetail({ speciesId, onBack, backLabel = 'Back to list' }: SpeciesDetailProps) {
+  const lang = useFishLanguage()
   const backend = useSpeciesBackend()
   const [state, setState] = useState<State | null>(null)
 
@@ -55,7 +57,7 @@ export default function SpeciesDetail({ speciesId, onBack, backLabel = 'Back to 
     body = (
       <>
         <FishIllustration speciesId={s.id} slug={s.slug} size="large" />
-        <h3 className="species-detail__name">{s.nameEn}</h3>
+        <h3 className="species-detail__name">{registerName(s,lang)}</h3>
         <p className="species-detail__scientific">
           <i>{s.scientificName}</i>
         </p>
@@ -69,9 +71,9 @@ export default function SpeciesDetail({ speciesId, onBack, backLabel = 'Back to 
 
   return (
     <div className="species-detail" data-species-id={speciesId}>
-      <button type="button" className="fish-compendium__button species-detail__back" onClick={onBack}>
+      {onBack && <button type="button" className="fish-compendium__button species-detail__back" onClick={onBack}>
         {backLabel}
-      </button>
+      </button>}
       {body}
     </div>
   )

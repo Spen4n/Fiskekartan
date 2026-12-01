@@ -15,6 +15,9 @@
     "test:db": "vitest --run --config vitest.db.config.ts",
     "test:db:pgtap": "supabase test db",
     "check:secrets": "node scripts/check-secrets.mjs",
+    "compendium:preview": "node scripts/compendium/preview.mjs",
+    "test:compendium:browser": "node --test scripts/compendium/tests/browser.test.mjs",
+    "test:compendium:preview": "node --test scripts/compendium/tests/preview.test.mjs",
     "compendium:import": "node scripts/compendium/import.mjs",
     "test:compendium": "node --test scripts/compendium/tests/catalog.test.mjs scripts/compendium/tests/editorial-server.test.mjs",
     "test:compendium:db": "node --test scripts/compendium/tests/publication.test.mjs"
@@ -39,6 +42,7 @@
     "fast-check": "^4.10.2",
     "jsdom": "^31.0.1",
     "oxlint": "^1.90.0",
+    "playwright-core": "1.62.1",
     "postgres": "^4.1.1",
     "supabase": "^3.2.0",
     "typescript": "~7.0.2",

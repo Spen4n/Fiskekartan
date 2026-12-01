@@ -29,6 +29,7 @@ export default function MainMenuItems({ onSelect, exclude = [] }: MainMenuItemsP
         <li key={id}>
           <button
             type="button"
+            data-menu-item={id}
             className="main-menu-items__button"
             aria-current={id === 'world-map' ? 'page' : undefined}
             onClick={() => onSelect?.(id)}

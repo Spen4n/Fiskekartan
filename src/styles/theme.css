@@ -67,7 +67,7 @@
   --fk-art-menu: url("../assets/themes/undervatten/lake.webp");
   --fk-art-profile: none;
   --fk-art-options: none; /* Reserved for the future Options panel. */
-  --fk-art-compendium: none;
+  --fk-art-compendium: url("../assets/compendium/atlantis.webp");
   --fk-art-popup: none;
   --fk-art-pin-stage: initial; /* Use each viewer's default. An explicit none clears its art. */
 

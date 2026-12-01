@@ -169,7 +169,7 @@ function content(d, reviewed) {
       requireValue(covered.has(field), 'Missing source for ' + field)
     }
 }
-async function prepare(d, root) {
+async function prepare(d, root, previewDrafts) {
   record(d, 'profile', [
     'schemaVersion',
     'status',
@@ -230,7 +230,7 @@ async function prepare(d, root) {
       rights: asset.rights
     })
   }
-  if (!reviewed) return { data: d, assets: [] }
+  if (!reviewed && !previewDrafts) return { data: d, assets: [] }
   const artwork = {
     desktop: published.get(d.image.desktop),
     mobile: published.get(d.image.mobile) ?? null,
@@ -241,10 +241,11 @@ async function prepare(d, root) {
     description: b.description,
     illustration: published.get(b.asset)
   }))
+  if (!reviewed) return { data: d, assets: [], preview: { artwork, baits: baits.filter(b => b.illustration) } }
   const fingerprint = sha256(JSON.stringify(stable({ ...d, assets: Object.fromEntries(published) })))
   return { data: d, assets, artwork, baits, fingerprint }
 }
-export async function loadCatalog(root) {
+export async function loadCatalog(root, { previewDrafts = false } = {}) {
   const files = (await readdir(join(root, 'species'))).filter((f) => f.endsWith('.json')).sort()
   requireValue(files.length, 'No species JSON files in species/')
   const entries = [],
@@ -253,7 +254,7 @@ export async function loadCatalog(root) {
   for (const file of files) {
     try {
       const d = JSON.parse(await readFile(join(root, 'species', file), 'utf8'))
-      const item = await prepare(d, root)
+      const item = await prepare(d, root, previewDrafts)
       requireValue(file === d.slug + '.json', 'Filename must match slug')
       const name = d.scientificName.toLowerCase()
       requireValue(!names.has(name), 'Duplicate scientific name')

@@ -130,6 +130,7 @@ export interface Species {
 }
 
 export interface SpeciesBackend {
+  readonly catalogue?: import('../species/catalogue.ts').CatalogueReader
   /** All approved species ordered by English name. */
   listSpecies(): Promise<{ species: Species[] | null; error: BackendError | null }>
   /** One approved species, or `species: null` with no error when it does not exist or is not approved. */
