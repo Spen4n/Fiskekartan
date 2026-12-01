@@ -199,3 +199,5 @@ On the PC:
 On a Samsung Galaxy S22 (Chrome):
 1. Open the menu, tap **My Profile**. Portrait: a full-screen sheet with the pin on top, everything stacked; scroll to see all sections. Landscape: two columns (pin left).
 2. Check that **Back**, **×**, the cards, **Show more** and the filter are easy to hit (at least 44 px), that the fullscreen button is not covered, and that the turntable stops with "Remove animations" on.
+## Try 100 species in pins
+The species picker, saved order and compact species view in pin and area panels work with the 27 species in the current local database. All 100 species are available only after `20261201090000_species_register_100.sql` is applied (owner approval and a backup first) or in a disposable stack (`scripts/New-FL5TestStack.ps1`). Steps, review mode (`npm run dev:compendium`), limitations and test results: `docs/pins-compendium-100-delivery.md`.

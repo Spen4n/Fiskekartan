@@ -536,7 +536,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 26.7 Build the favourites UI
     - `src/pins/favorites/`: favourite and unfavourite, confirmation before removing a copy, "My favourites" list of copies and self-favourites, report action for pins and images
     - _Requirements: 14.10, 14.14, 15.4, 23.9_
-  - [-] 26.8 Build the profile and settings UI
+  - [ ] 26.8 Build the profile and settings UI
     - `src/profile/`: public profile via the profile RPCs (username, personal pin, public pins, favourite total, link from each public pin), username change, settings (default visibility, map style Original/Classic, background theme lake and deep_sea drawn dark and subdued)
     - _Requirements: 4.1, 4.2, 4.8, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
     - M1 backend done: published_at (D-49), profile pin/image/favourite RPCs; M2 data layer and navigation, M3 profile UI with placeholder card areas (D-50), M4 mini-maps after Beautifier, M5 favourites panel and gallery UI remain.
