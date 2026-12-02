@@ -225,7 +225,7 @@
 }
 
 /* Illustrated gallery: card = picture above the name. A swipe on the row scrolls only the row. */
-.pin-popup__fish .fish-card { flex-direction: column; align-items: stretch; text-align: center; padding: 4px; }
+.pin-popup__fish .fish-card { font-size: .875rem; }
 .pin-popup__fish--scroll { touch-action: pan-x; overscroll-behavior-x: contain; }
 
 /* Compact species view */

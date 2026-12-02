@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { useSpeciesContent, type SpeciesIllustration } from './speciesContent'
-import { subjectPosition } from './subjectPosition'
+import { subjectFit } from './subjectPosition'
 import './species.css'
 
 export interface FishIllustrationProps {
@@ -34,7 +34,8 @@ function Silhouette() {
 /** Width / height of the photo frame per size (matches species.css). */
 const FRAME_ASPECT = { compact: 4 / 3, regular: 4 / 3, large: 3 / 2 } as const
 
-/** The illustration image: whole plate visible (contain), subject centred when bounds are known. */
+/**
+ * The illustration image: whole plate visible (contain). When subject bounds are known the plate is scaled up (never\n * wider than the frame) so the subject band fills the frame, and shifted to centre the band.\n */
 export function IllustrationImage({
   art, name, size, lazy = true, onError,
 }: {
@@ -44,7 +45,10 @@ export function IllustrationImage({
   lazy?: boolean
   onError?: () => void
 }) {
-  const style: CSSProperties = { objectPosition: '50% ' + subjectPosition(art, FRAME_ASPECT[size]) + '%' }
+  const fit = subjectFit(art, FRAME_ASPECT[size])
+  const style: CSSProperties | undefined = fit.scale > 1 || fit.shiftPercent !== 0
+    ? { transform: `translateY(${fit.shiftPercent.toFixed(2)}%) scale(${fit.scale.toFixed(3)})` }
+    : undefined
   return (
     <img
       src={art.url}

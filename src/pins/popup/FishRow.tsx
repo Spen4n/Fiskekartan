@@ -108,7 +108,7 @@ export default function FishRow({ species, onOpenSpecies }: FishRowProps) {
     >
       {species.map((s) => (
         <li key={s.id}>
-          <FishCard species={s} size="compact" onSelect={onOpenSpecies} illustrated />
+          <FishCard species={s} size="compact" layout="stacked" onSelect={onOpenSpecies} illustrated />
         </li>
       ))}
     </ul>

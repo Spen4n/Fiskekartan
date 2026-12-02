@@ -23,12 +23,13 @@ describe('PinSpeciesCompact', () => {
     expect(screen.getAllByText(NO_VERIFIED_INFO)).toHaveLength(2) // diet + baits
     expect(screen.getByAltText('Northern pike')).toBeTruthy()
   })
-  it('uses the shared illustration image: whole plate, subject-bound positioning', () => {
+  it('uses the shared illustration image: whole plate, band centred by a vertical shift (a 3:1 plate is never scaled)', () => {
     mount(published())
     const img = screen.getByAltText('Northern pike') as HTMLImageElement
     expect(img.getAttribute('src')).toBe('/x.webp')
     expect(img.hasAttribute('data-framed')).toBe(true)
-    expect(img.style.objectPosition).toMatch(/^50% /)
+    // Band centre .4 of a plate that is already as wide as the 3:2 frame: shift down, no scale beyond 1.
+    expect(img.style.transform).toBe('translateY(5%) scale(1)') // (.5 - .4) x (1/3) / (2/3)
   })
   it('lists baits only when the profile has them', () => {
     mount(published({ baits: ['Soft plastics', 'Spinners'] }))
