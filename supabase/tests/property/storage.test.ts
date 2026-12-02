@@ -92,7 +92,7 @@ const read = (a: Actor | null, bucket: string, path: string) => call(`/storage/v
 
 let owner: Actor & { id: string }, other: Actor & { id: string }
 const guest: null = null
-let publicPin = '', privatePin = '', copyPin = ''
+let publicPin = '', privatePin = '', copyPin = '', pendingPin = ''
 let publicImg = { id: '', path: '' }, privateImg = publicImg, copyImg = publicImg, pendingPath = '', blockedPath = ''
 
 beforeAll(async () => {
@@ -112,13 +112,16 @@ beforeAll(async () => {
   privateImg = await activeImage(privatePin, owner.id)
   copyImg = await activeImage(copyPin, other.id)
 
-  // pending: slot reserved, no processed file in the database, but an object exists at a would-be path
+  // pending: slot reserved, no processed file in the database, but an object exists at a would-be path.
+  // The reserved slot lives on its own private pin: on publicPin it would block the private->public toggle
+  // (trigger pins_publish_pending raises uploads_pending) and leave publicPin private for later tests.
+  pendingPin = await rpc(owner, 'create_pin', { p_name: 'Pending spot', p_latitude: 57.52, p_longitude: 15.52, p_permit_required: 'yes', p_visibility: 'private' })
   const pendingId = randomUUID()
   imageIds.push(pendingId)
   await sql.begin(async (tx) => { // a reserved slot must be created in the transaction of its image
     await tx`insert into public.images (image_id, uploader_id, uploaded_to_pin_id, raw_path, status, upload_window_ends_at)
-             values (${pendingId}, ${owner.id}, ${publicPin}, ${`${owner.id}/${pendingId}`}, 'pending', now() + interval '2 hours')`
-    await tx`insert into public.pin_images (pin_id, image_id, sort_order, slot_state) values (${publicPin}, ${pendingId}, 1, 'reserved')`
+             values (${pendingId}, ${owner.id}, ${pendingPin}, ${`${owner.id}/${pendingId}`}, 'pending', now() + interval '2 hours')`
+    await tx`insert into public.pin_images (pin_id, image_id, sort_order, slot_state) values (${pendingPin}, ${pendingId}, 1, 'reserved')`
   })
   pendingPath = `${pendingId}/${randomUUID()}.webp`
   await putObject('pin-images', pendingPath, FAKE_WEBP, 'image/webp')
