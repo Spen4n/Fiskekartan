@@ -577,7 +577,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
     - **Validates: Requirements 20.14, 20.15, 20.16, 20.17, 29.21**
 
 - [ ] 28. Pre-launch GDPR review (separate documented task, D-31)
-  - [ ] 28.1 Prepare the GDPR review document
+  - [-] 28.1 Prepare the GDPR review document
     - Create `docs/gdpr-review.md` with an inventory derived from the implemented schema: personal data stored, Favorite_Copies retained after the original owner deletes content or the account, image handling, account deletion, retention periods (notification pin-name snapshots up to 30 days after reading, IP hashes 24 hours, guest contact emails 30 days after closing)
     - Mark the review as an owner task that must be completed before public deployment with real users' personal data; it does not block local development; the current solution stays until the review says otherwise
     - Also review the preliminary D-44 retention periods (completed deletion jobs 30 days, resolved storage alerts 90 days, closed reports 90 days, moderation logs 12 months, image tombstones 30 days) and the D-41 to D-47 outcomes for security, data protection and legal obligations (task 30)
