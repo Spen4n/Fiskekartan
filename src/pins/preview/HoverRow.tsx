@@ -17,7 +17,7 @@ function RowCard({ pin, anchor }: { pin: HoverRowPin; anchor: HTMLElement }) {
     const card = ref.current!
     const layout = () => {
       const a = anchor.getBoundingClientRect()
-      const width = card.offsetWidth || 288
+      const width = card.offsetWidth || 336
       const height = card.offsetHeight
       const { left, top } = placeBeside(a, { width, height }, { width: window.innerWidth, height: window.innerHeight })
       card.style.left = left + 'px'

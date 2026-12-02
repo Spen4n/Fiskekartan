@@ -36,7 +36,7 @@ export default function PinHoverPreview({ name, creator, meta, permit, photo, sp
     {shown.length > 0 && <div className="pin-hover__fish">
       <span className="map-preview__label">Fish species</span>
       <ul className="pin-hover__species" aria-label="Fish species">
-        {shown.map(fish => <li key={fish.id}><FishCard species={fish} size="compact" illustrated /></li>)}
+        {shown.map(fish => <li key={fish.id}><FishCard species={fish} size="compact" layout="stacked" illustrated /></li>)}
       </ul>
       {species.length > HOVER_SPECIES && <span className="map-preview__more">+{species.length - HOVER_SPECIES} more</span>}
     </div>}

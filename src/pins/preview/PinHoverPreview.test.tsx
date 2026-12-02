@@ -56,6 +56,14 @@ describe('PinHoverPreview content', () => {
     const img = await within(list).findByAltText('Fish 5')
     expect(img.getAttribute('src')).toContain('5'.repeat(64))
     expect(screen.getByText('+2 more')).toBeTruthy()
+    // Layout contract: a three-column grid of stacked cards whose names never break inside a word.
+    expect(list.className).toContain('pin-hover__species')
+    const cards = list.querySelectorAll('.fish-card--stacked')
+    expect(cards).toHaveLength(3)
+    for (const card of cards) {
+      const name = card.querySelector('.fish-card__name')!
+      expect(name.className).toContain('fish-card__name--nobreak')
+    }
   })
 
   it('has no "more" label for exactly three species and nothing interactive', async () => {
@@ -163,7 +171,7 @@ describe('HoverRow', () => {
     expect(screen.getByTestId('list').contains(card)).toBe(false)
     expect(card.parentElement).toBe(document.body)
     expect(card.querySelector('.pin-hover')).not.toBeNull()
-    expect(parseFloat(card.style.left)).toBe(850 - 8 - 288)
+    expect(parseFloat(card.style.left)).toBe(850 - 8 - 336)
     expect(card.style.visibility).toBe('visible')
     expect(within(card).getByText('A calm bay.')).toBeTruthy()
     fireEvent.scroll(screen.getByTestId('list'))

@@ -1,8 +1,17 @@
 .pin-hover__permit { margin: 4px 0 0; }
-.pin-hover__species { display: flex; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; pointer-events: none; }
-.pin-hover__species li { flex: 1 1 0; min-width: 0; }
-.pin-hover__species .fish-card { pointer-events: none; max-width: 100%; }
-.pin-hover__species .fish-card__name { overflow-wrap: anywhere; }
+/* Always three equal columns (one to three species), so a lone species is as large as one of three. Each
+   column is as wide as its cell; the card never sizes itself from its image or text. */
+.pin-hover__species {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(4.75rem, 1fr));
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.pin-hover__species li { display: flex; min-width: 0; }
+.pin-hover__species .fish-card { pointer-events: none; }
 .pin-hover__species img { pointer-events: none; }
 .pin-hover .map-preview__more { display: block; margin-top: 2px; color: var(--fk-text-muted); }
 .pin-hover__description {
@@ -21,8 +30,7 @@
   visibility: hidden;
   pointer-events: none;
   box-sizing: border-box;
-  width: 288px;
-  max-width: calc(100vw - 16px);
+  width: min(21rem, calc(100vw - 16px));
   padding: 10px 12px;
   border: 1px solid var(--fk-accent);
   border-radius: 10px 4px;
