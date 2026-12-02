@@ -302,28 +302,14 @@
 .zone-panel__model .pin-popup__pin-fallback { margin: 0; text-align: center; }
 .zone-panel > h3 { margin: 1.25rem 0 0.625rem; }
 .zone-panel__species, .zone-panel__spots { list-style: none; margin: 0; padding: 0; }
+/* Fish in this area: compact stacked cards, two or more columns where the width allows, one on a narrow panel. */
 .zone-panel__species {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
-  grid-auto-rows: 1fr;
-  gap: 0.625rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  gap: 0.5rem;
 }
 .zone-panel__species > li { display: flex; min-width: 0; }
-.zone-panel__species .fish-card {
-  flex-direction: column;
-  align-items: stretch;
-  text-align: center;
-  width: 100%;
-  min-width: 0;
-  min-height: 3.25rem;
-  padding: 0.5rem 10px;
-  gap: 0.25rem 10px;
-  font-size: 1rem;
-  line-height: 1.35;
-}
-/* At large text sizes the label can take a full line below the illustration. */
-.zone-panel__species .fish-card__text { flex: 1 1 8.5em; }
-.zone-panel__species .fish-card__name { min-width: 0; overflow-wrap: break-word; }
+.zone-panel__species .fish-card { font-size: .875rem; }
 .zone-panel .zone-panel__spots { overflow-wrap: anywhere; }
 .zone-panel__spots { display: grid; gap: 4px; margin-bottom: 10px; }
 .zone-panel__spots button { width: 100%; text-align: left; }

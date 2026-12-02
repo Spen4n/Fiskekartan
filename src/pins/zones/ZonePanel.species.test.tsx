@@ -86,6 +86,10 @@ it('shows illustrated cards only once opened, resolves lazily, and opens the com
   expect(first.getAttribute('src')).toContain('1'.repeat(64))
   expect(second.getAttribute('src')).toContain('2'.repeat(64))
   expect(first.hasAttribute('data-framed')).toBe(true)
+  // Compact grid: stacked cards in the auto-fill grid list, names never split inside a word.
+  const grid=region.querySelector('ul.zone-panel__species')!
+  expect(grid.querySelectorAll('.fish-card--stacked')).toHaveLength(3)
+  expect(grid.querySelector('.fish-card__name--nobreak')).toBeTruthy()
   expect(profile).toHaveBeenCalledTimes(3)
   fireEvent.click(within(region).getByRole('button',{name:fish[0].nameEn}))
   await screen.findByRole('heading',{name:fish[0].nameEn})
