@@ -2,6 +2,8 @@ import { useFishLanguage, registerName } from '../../species/fishLanguage'
 import { useEffect, useId, useRef, useState } from 'react'
 import FishCard from '../../species/FishCard'
 import HoverRow from '../preview/HoverRow'
+import PinThumb from '../preview/PinThumb'
+import type { PinDesign } from '../../pin-design/types'
 import PinSpeciesFlow from '../popup/PinSpeciesFlow'
 import PinSlot3D from '../popup/PinSlot3D'
 import type { ZoneFrame } from './useMapZones'
@@ -47,6 +49,17 @@ export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClos
     return () => document.removeEventListener('keydown', escape)
   }, [onClose, fish])
 
+  const [designs, setDesigns] = useState<{ page: ZonePage; map: Map<string, PinDesign> } | null>(null)
+  useEffect(() => {
+    if (!page || !backend.designs) return
+    const controller = new AbortController()
+    backend.designs(page.spots.map(s => s.id), controller.signal).then(map => {
+      if (!controller.signal.aborted) setDesigns({ page, map })
+    }, () => {})
+    return () => controller.abort()
+  }, [backend, page])
+  const spotDesigns = page && designs?.page === page ? designs.map : undefined
+
   const locale = document.documentElement.lang.toLowerCase().startsWith('sv') ? 'sv' : 'en'
   const language = useFishLanguage()
   const unique = new Map(page?.species.map(s => [s.id, s]))
@@ -83,7 +96,8 @@ export default function ZonePanel({ backend, frame, filter, zone, onOpen, onClos
         <h3>Fishing spots</h3>
         <ul className="zone-panel__spots">{page.spots.map(p => <HoverRow key={p.id} pin={p}>
           <button className="pin-list__item" onClick={() => onOpen(p.id)}>
-            {p.name}{p.isOwn && p.visibility === 'private' ? ' · Private' : ''}
+            <PinThumb design={spotDesigns?.get(p.id)} />
+            <span className="pin-thumb-label">{p.name}{p.isOwn && p.visibility === 'private' ? ' · Private' : ''}</span>
           </button>
         </HoverRow>)}</ul>
         <div className="pin-form__actions">

@@ -97,3 +97,33 @@ The root cause of the HTTP 400 in `process-upload` was not investigated. Propert
 - oxlint warning `react(set-state-in-effect)` in `src/components/MainMenuOverlay.tsx:45`.
 - The 5 pre-existing test failures listed above.
 - All 100 profile texts are still drafts without editorial fact sign-off, and no profile is published by this delivery.
+
+## UI polish (items 1–5)
+
+| # | Change | Commit |
+|---|---|---|
+| 1–3 | Earlier polish items (see the commit messages between `f341a3b` and `15d969b`) | `<fill in>` |
+| 4 | Shared extended hover preview for map pins and cluster list rows | `f194e3c` |
+| 5 | Static 3D pin thumbnail beside each name in the area (cluster) spot list | `<fill in>` |
+
+Item 5 files: `src/pins/renderer/PinSnapshot.ts` (new), `src/pins/renderer/PinRenderer.ts` (re-export),
+`src/pins/preview/pinThumbnails.ts`, `PinThumb.tsx`, `PinThumb.test.tsx` (new), `src/pins/zones/ZonePanel.tsx`,
+`src/pins/zones/mapZonesApi.ts` (optional `designs()`), `src/auth/AuthProvider.tsx` (cache clear), `src/pins/pins.css`.
+
+- Design source: the existing `get_pin_owner_info` RPC, one call per page (30 ids, limit 50). It returns the
+  owner's design for normal pins and the frozen snapshot for the caller's own copies. No SQL changed.
+- Rendering: one lazily created offscreen WebGL renderer (one context) draws thumbnails one at a time with the
+  existing `buildPin`, lights and shared caches, then returns PNG object URLs. Cached by design JSON; rows render
+  only once visible (IntersectionObserver). Disposed when the last row unmounts (panel closes) or after 2 s idle.
+  The cache is revoked on sign-out or user change.
+- WebGL contexts: thumbnails add at most 1, only while the area panel is open. Maximum at once: map overlay (1) +
+  Pin Creator preview (1) + popup pin (1) + thumbnails (1), plus MapLibre's own context.
+
+Limitations: look and timing of the thumbnails (framing, `preserveDrawingBuffer` on the S22, many distinct designs
+on one page rendering one after another) can only be checked in a browser or on the device. Spots whose design
+cannot be read (RPC error) keep the placeholder.
+
+Regression for items 1–5 (no DB code changed, so the DB suites were not run): `npx vitest run` 96 files / 750 tests
+passed, `npx tsc -b` clean, `npx oxlint` only the known `MainMenuOverlay.tsx:45` warning, `npm run build` ok,
+`npm run check:secrets` clean. `dist/` was scanned against the private delivery (file names, SHA-256 hashes, 1463
+distinctive profile strings): 0 hits. Commit hashes for items 1–3 and 5 are filled in when the owner commits.

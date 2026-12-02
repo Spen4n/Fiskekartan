@@ -30,6 +30,11 @@ export interface ZonePage {
 export interface MapZonesBackend {
   list(cells: MapCell[], filter: number, signal: AbortSignal): Promise<MapZone[]>
   detail(cells: MapCell[], filter: number, zone: number, after: string | null, signal: AbortSignal): Promise<ZonePage>
+  /**
+   * Designs of up to 50 listed spots (existing get_pin_owner_info: owner's design for normal pins, the
+   * frozen snapshot for the caller's own copies). Invalid designs fall back to the default. Optional.
+   */
+  designs?(ids: string[], signal: AbortSignal): Promise<Map<string, PinDesign>>
 }
 
 function safeDesign(spot: MapSpot): MapSpot {
@@ -51,6 +56,17 @@ export function createMapZonesBackend(client: SupabaseClient): MapZonesBackend {
       if (error) throw error
       const page = data as ZonePage
       return { ...page, leader: page.leader ? safeDesign(page.leader) : null }
+    },
+    async designs(ids, signal) {
+      const result = new Map<string, PinDesign>()
+      if (ids.length === 0) return result
+      const { data, error } = await client.rpc('get_pin_owner_info', { p_pin_ids: ids.slice(0, 50) }).abortSignal(signal)
+      if (error) throw error
+      for (const row of (data ?? []) as Array<{ pin_id: string; design_data: unknown }>) {
+        const parsed = validatePinDesign(row.design_data)
+        result.set(row.pin_id, parsed.ok ? parsed.value : FLOTET_V1)
+      }
+      return result
     },
   }
 }

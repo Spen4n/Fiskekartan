@@ -327,6 +327,10 @@
 .zone-panel .zone-panel__spots { overflow-wrap: anywhere; }
 .zone-panel__spots { display: grid; gap: 4px; margin-bottom: 10px; }
 .zone-panel__spots button { width: 100%; text-align: left; }
+.zone-panel__spots .pin-list__item { justify-content: flex-start; align-items: center; }
+.pin-thumb { flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.06); display: inline-flex; }
+.pin-thumb img { width: 36px; height: 36px; display: block; }
+.pin-thumb-label { min-width: 0; }
 
 .zone-panel__disclosure {
   display: flex; align-items: center; justify-content: space-between; gap: .75rem;

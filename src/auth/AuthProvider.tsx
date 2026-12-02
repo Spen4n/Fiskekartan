@@ -1,6 +1,7 @@
 ﻿import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { AuthBackend, AuthUser } from '../supabase/backend'
 import { createDefaultBackend } from '../supabase/client'
+import { clearPinThumbnails } from '../pins/preview/pinThumbnails'
 import { AuthContext, type AuthState } from './AuthContext'
 import { describeAuthError } from './errors'
 
@@ -43,6 +44,10 @@ export default function AuthProvider({ backend: backendProp, children }: AuthPro
   }, [backend])
 
   const userId = user?.id ?? null
+  useEffect(() => {
+    // Cached pin thumbnails may show private designs: drop them when the signed-in user changes or leaves.
+    return () => clearPinThumbnails()
+  }, [userId])
   useEffect(() => {
     if (!backend || !userId) return
     let active = true

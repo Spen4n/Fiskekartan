@@ -473,6 +473,8 @@ function drawPadlockCanvas(): HTMLCanvasElement {
   return canvas
 }
 
+export { createPinSnapshotRenderer, type PinSnapshotRenderer } from './PinSnapshot'
+
 export function createPinRenderer(): PinRenderer {
   return new ThreePinRenderer()
 }
