@@ -8,6 +8,8 @@ Branch `feature/pins-compendium-100`, based on `9da6ad9` (`feature/compendium-ma
 | `f1da0f5` | Species picker and saved order for 100 species |
 | `3741234` | Compact species view and publication-guarded Compendium link in pin and area panels |
 | `6326fc0` | Favourite and area species tests for 100 species, FL5 test script fix |
+| `f341a3b` | Delivery notes |
+| `171686c` | Restore 26.8 status |
 
 Delivery commit(s) for this document and the final test run are added on top by the orchestrator.
 
@@ -102,9 +104,10 @@ The root cause of the HTTP 400 in `process-upload` was not investigated. Propert
 
 | # | Change | Commit |
 |---|---|---|
-| 1–3 | Earlier polish items (see the commit messages between `f341a3b` and `15d969b`) | `<fill in>` |
-| 4 | Shared extended hover preview for map pins and cluster list rows | `f194e3c` |
-| 5 | Static 3D pin thumbnail beside each name in the area (cluster) spot list | `<fill in>` |
+| 1–2 | Earlier polish items (see the commit message) | `15d969b` |
+| 3–4 | Item 3 (see the commit message) and shared extended hover preview for map pins and cluster list rows | `f194e3c` |
+| 5 | Static 3D pin thumbnail beside each name in the area (cluster) spot list | `ca508d9` |
+| Tasks | Task status update | `6758bf5` |
 
 Item 5 files: `src/pins/renderer/PinSnapshot.ts` (new), `src/pins/renderer/PinRenderer.ts` (re-export),
 `src/pins/preview/pinThumbnails.ts`, `PinThumb.tsx`, `PinThumb.test.tsx` (new), `src/pins/zones/ZonePanel.tsx`,
@@ -126,4 +129,18 @@ cannot be read (RPC error) keep the placeholder.
 Regression for items 1–5 (no DB code changed, so the DB suites were not run): `npx vitest run` 96 files / 750 tests
 passed, `npx tsc -b` clean, `npx oxlint` only the known `MainMenuOverlay.tsx:45` warning, `npm run build` ok,
 `npm run check:secrets` clean. `dist/` was scanned against the private delivery (file names, SHA-256 hashes, 1463
-distinctive profile strings): 0 hits. Commit hashes for items 1–3 and 5 are filled in when the owner commits.
+distinctive profile strings): 0 hits.
+
+## Visual fixes after browser review
+
+- `3468158`: fish cards are filled with the subject band (`subjectFit`). It never cuts horizontally and changes nothing when a plate has no bounds.
+- `cd9043e`: hover preview uses a 3-column stacked layout with whole-word names.
+- `d9e8d4f`: compact Fish in This Area cards.
+
+Browser review was done with chrome-devtools as a guest in local review mode at 1440, 1024 and 390 px: map hover on pins with 3 and 10 species, cluster-list hover, area panel with 11 and 15 species, pin panel, compact view.
+
+Not reviewed: a 1-species hover (no such public pin in the local data) and hover on touch (by design not shown).
+
+Limitations:
+- Plates without `subjectBand` (e.g. Arctic char, Atlantic cod) stay unscaled and look small.
+- One full test run had 3 timing-related failures. They passed on re-runs.
