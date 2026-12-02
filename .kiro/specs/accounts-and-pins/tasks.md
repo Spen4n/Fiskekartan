@@ -553,7 +553,7 @@ Work follows the owner priority order: (1) database and Supabase foundation, (2)
   - [ ] 26.10 Write the frontend component tests
     - With a mocked Supabase client: auth forms and verification notice, pin forms and the exact publication notice, species autocomplete, gallery states, favourites confirmation, profile and settings, notification bell, user-facing text in English
     - _Requirements: 29.10, 10.12, 3.6, 14.10, 17.12_
-  - [ ] 26.11 Build the reusable pin popup (D-48)
+  - [-] 26.11 Build the reusable pin popup (D-48)
     - `src/pins/popup/`: data/logic hook `usePinPopupData(pinId)` plus presentational `PinPopupView` and sub-views (header, 3D pin slot, info, notes, gallery strip, fish row, species view) with plain props; one stylesheet with CSS custom properties; short README (presentation files, logic files, dependencies, integration points)
     - Layout per product spec §10: animated owner pin left, text right, owner-only private note, gallery (max seven) with larger view, fish cards switching to species view with back button, favourite count for public pins; desktop hover preview and click, mobile tap preview then tap to open, outside tap closes preview, X closes popup, mobile landscape works
     - Reuse `renderPreview`, `FishCard`, `SpeciesDetail`, `useSpeciesNavigation`, `PinImagesProvider`, `PhotoViewer`, `PinVisibilityControl`, OwnDesign context, `get_pin_owner_info`, `delete_own_pin`; owner-only edit and delete controls with explicit delete confirmation (D-41); no placeholder controls
