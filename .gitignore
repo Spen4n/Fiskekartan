@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
+
+# Private Fish Compendium catalogue (kept outside the repo; defence in depth)
+Fiskekartan-100-privat/
 
 # Installerade paket
 node_modules/
