@@ -44,12 +44,24 @@ See [`docs/deployment/kiroween-launch-runbook.md`](docs/deployment/kiroween-laun
 
 ## Image credits
 
-All illustrations and images were created with OpenAI's ChatGPT for the Fiskekartan project. Use is subject to OpenAI's terms and applicable law. No other claim is made.
+All images in this project (fish illustrations, backgrounds, theme art, relief material atlases, favicon and the concept images in `docs/design/`) were created with OpenAI's ChatGPT from text descriptions. The owner confirmed on 2026-12-03 that no external reference images were uploaded or used as templates.
+
+- Credit: "AI-generated illustration created for the Fiskekartan project using OpenAI's ChatGPT."
+- Rights: "Use subject to applicable OpenAI terms and applicable law."
+
+No exclusive copyright is claimed over the AI-generated images. They are not covered by the AGPLv3 code licence below.
 
 ## Fish Compendium content
 
-The 100 Fish Compendium profiles are prepared as `approved` (publication approval, not a separate fact check) and are published only through the B1 import after the owner's production approval. The illustrations were created with OpenAI's ChatGPT (see [Image credits](#image-credits)). The remaining check before public release is that no external reference images with restrictive rights were used. The public app shows the species register (names) and only profiles that have been explicitly published.
+The 100 Fish Compendium profiles are prepared as `approved` (publication approval, not a separate fact check) and are published only through the B1 import after the owner's production approval. The illustrations were created with OpenAI's ChatGPT (see [Image credits](#image-credits)). The owner confirmed that no external reference images were used. The public app shows the species register (names) and only profiles that have been explicitly published.
 
 ## Licence
 
-No licence has been chosen yet. Until one is added, all rights are reserved.
+SPDX-License-Identifier: AGPL-3.0-only
+
+The source code of Fiskekartan is © the Fiskekartan project owner and licensed under the [GNU Affero General Public License, version 3](LICENSE) (AGPLv3).
+
+- **Network use (AGPL section 13):** if you run a modified version that users interact with over a network, you must offer those users the corresponding source. For the official deployment the public GitHub repository of this project is that source offer.
+- **Third-party components** keep their own licences. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- **Images** are not covered by the AGPL code licence. See [Image credits](#image-credits).
+- **Name and services:** the Fiskekartan name and any future commercial services are not licensed by the code licence.

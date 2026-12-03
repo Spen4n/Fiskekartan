@@ -62,9 +62,17 @@ The project owner confirms (2026-12-03) that all illustrations and images in Fis
 
 No ownership or exclusive copyright claim is made. Use is subject to OpenAI's terms and applicable law.
 
+### Origin of the images (owner confirmation 2026-12-03)
+
+All images were created with OpenAI's ChatGPT from text descriptions. No external reference images were uploaded or used as templates. This answers the earlier open question about external reference images with restrictive rights.
+
+- Credit: "AI-generated illustration created for the Fiskekartan project using OpenAI's ChatGPT."
+- Rights: "Use subject to applicable OpenAI terms and applicable law."
+- The images are not covered by the AGPLv3 code licence (see `README.md`, Licence and Image credits).
+
 ### Remaining before public release
 
-- Owner to confirm that no external reference images with restrictive rights were used as input for any image. This is not documented and is not assumed either way.
+- The external reference image check is answered by the owner's confirmation above. Nothing remains for artwork origin.
 
 ### Note on regions
 

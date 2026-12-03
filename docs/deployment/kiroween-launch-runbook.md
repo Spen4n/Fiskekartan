@@ -40,7 +40,7 @@ Browser traffic: Vercel (static files) and the Supabase API (REST, Auth, Storage
 - **`.kiro/` stays versioned** (project rule). It contains specs and steering, no secrets. Check once with `npm run check:secrets` and a manual look before going public.
 - The tracked `compendium/` folder contains three pilot profiles (`gadda`, `roding`, `torsk`) and `TEMPORARY.svg`. These are draft texts. Decide whether they stay in the public repo (see section 9).
 - **History check before going public:** `git log --all --stat` must not show removed secrets or private files. If it does, publish from a fresh history instead of rewriting the existing one (owner decision).
-- **Licence:** none is chosen. Options: MIT (simple, permissive), Apache-2.0 (permissive with a patent grant), or no licence (all rights reserved, visible but not reusable). Check the Kiroween rules first, they may require an open-source licence for the repository. Image and text content (compendium) may need a separate licence from the code.
+- **Licence:** owner decision: the source code is licensed under GNU AGPLv3 (`LICENSE`, SPDX `AGPL-3.0-only`, see README). Third-party components keep their own licences (`THIRD_PARTY_NOTICES.md`). Images are not covered by the code licence (README, Image credits). Check the Kiroween rules page that an OSI-approved licence plus separately documented assets is accepted. Compendium text rights remain a separate decision.
 - Do not enable GitHub Actions secrets for this; nothing in the plan needs them.
 
 ## 4. Supabase (new competition project)
@@ -133,7 +133,7 @@ pg_net caveat: the key sits in the request headers. pg_net keeps a request in `n
 Migrations create `pin-images` and `uploads-raw`. Check in Dashboard → Storage that both exist and are **private** (not public buckets). Do not create other buckets.
 
 ### 4.9 Optional: compendium import **[OWNER APPROVAL]**
-Profiles are published only by `npm run compendium:import -- --apply` with a local `COMPENDIUM_DATABASE_URL`. The texts are unreviewed drafts and the only open artwork item is the owner's check that no external reference images were used (see `compendium-publication.md`). Do not run it until both are resolved. Run `--dry-run` first. Without the import the compendium shows the species register only.
+Profiles are published only by `npm run compendium:import -- --apply` with a local `COMPENDIUM_DATABASE_URL`. The texts are unreviewed drafts. The artwork origin question is answered: the owner confirmed on 2026-12-03 that all images were created with ChatGPT from text descriptions and no external reference images were used (see `compendium-publication.md`). Do not run it until the text drafts are resolved. Run `--dry-run` first. Without the import the compendium shows the species register only.
 
 ## 5. Vercel
 
@@ -208,7 +208,7 @@ $secret = Read-Host 'Secret/service key' -AsSecureString   # not echoed
 
 ## 9. Open decisions for the owner
 
-1. Licence for the repository (MIT, Apache-2.0, other, none) and Kiroween rule requirements.
+1. Licence for the repository: decided (AGPLv3). Open: `AGPL-3.0-only` vs `AGPL-3.0-or-later` in the SPDX note, and the Kiroween rule check.
 2. Whether the three pilot compendium profiles and `TEMPORARY.svg` stay in the public repo.
 3. Judge access model (recommended: B plus guest).
 4. Staging Supabase project and Vercel Preview setup, or one project only.
