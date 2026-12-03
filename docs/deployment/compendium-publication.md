@@ -47,8 +47,23 @@ npm run compendium:prepare-publication -- --input C:\Users\adamj\Fiskekartan-100
 - A corrected re-publication needs a `revision` bump in the catalogue JSON, then dry-run and apply again.
 - Redeploying the previous Vercel build restores the old front end. The image files are harmless if unreferenced.
 
-## Remaining rights questions
+## Artwork rights
 
-- The 100 fish illustrations are owner-confirmed as created with ChatGPT.
-- Not documented yet: the Atlantis background (`src/assets/compendium/atlantis.webp`), theme art (`src/assets/themes/undervatten/*`, `lake-backdrop.webp`), the relief materials PNGs, the favicon and the concept art in `docs/design/`.
-- Owner to confirm whether any external reference images were used for any illustration. This is not assumed either way.
+The project owner confirms (2026-12-03) that all illustrations and images in Fiskekartan were created with OpenAI's ChatGPT:
+
+- the 100 fish illustrations (200 WebP files),
+- the Atlantis background (`src/assets/compendium/atlantis.webp`),
+- the theme art (`src/assets/themes/undervatten/*`, `lake-backdrop.webp`),
+- the relief material atlases (`public/map-styles/relief/materials*.png`),
+- the favicon,
+- the concept images in `docs/design/`.
+
+No ownership or exclusive copyright claim is made. Use is subject to OpenAI's terms and applicable law.
+
+### Remaining before public release
+
+- Owner to confirm that no external reference images with restrictive rights were used as input for any image. This is not documented and is not assumed either way.
+
+### Note on regions
+
+The 100 species were chosen with a European focus, so the Europe region filter matching most species is expected. Region data is not changed in this delivery and may be reviewed separately.

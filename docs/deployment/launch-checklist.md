@@ -14,7 +14,7 @@ Companion to `kiroween-launch-runbook.md`. Tick each item and note the date. Ite
   `$env:VITE_SUPABASE_URL='https://example.supabase.co'; $env:VITE_SUPABASE_PUBLISHABLE_KEY='sb_publishable_dummy'; npm run build`
   then `npm run launch:preflight -- --require-env`. Expect OK. (Vite lets process env override `.env`; the preflight proves it.)
 - [ ] `npm run launch:preflight` fails on a dist built from the local `.env`. That is intended. Never upload that dist.
-- [ ] Rights and licence: licence decided, compendium text and artwork rights decided, pilot profiles in `compendium/` decided.
+- [ ] Rights and licence: licence decided, compendium text rights decided, artwork: only the external reference image check remains (see `compendium-publication.md`), pilot profiles in `compendium/` decided.
 - [ ] `git log --all --stat` shows no secrets or private catalogue files.
 - [ ] README reviewed; no LICENSE added without the owner's decision.
 

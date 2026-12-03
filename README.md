@@ -44,9 +44,13 @@ See [`docs/deployment/kiroween-launch-runbook.md`](docs/deployment/kiroween-laun
 - Country and coastline data: [Natural Earth](https://www.naturalearthdata.com) (public domain).
 - Species taxonomy references: [GBIF](https://www.gbif.org).
 
+## Image credits
+
+All illustrations and images were created with OpenAI's ChatGPT for the Fiskekartan project. Use is subject to OpenAI's terms and applicable law. No other claim is made.
+
 ## Fish Compendium content
 
-The Fish Compendium profile texts and illustrations are unreviewed drafts and are **not part of the public repository** until the artwork and text rights are confirmed. The public app shows the species register (names) and only profiles that have been explicitly published.
+The 100 Fish Compendium profiles are prepared as `approved` (publication approval, not a separate fact check) and are published only through the B1 import after the owner's production approval. The illustrations were created with OpenAI's ChatGPT (see [Image credits](#image-credits)). The remaining check before public release is that no external reference images with restrictive rights were used. The public app shows the species register (names) and only profiles that have been explicitly published.
 
 ## Licence
 

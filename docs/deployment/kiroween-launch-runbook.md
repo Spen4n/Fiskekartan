@@ -133,7 +133,7 @@ pg_net caveat: the key sits in the request headers. pg_net keeps a request in `n
 Migrations create `pin-images` and `uploads-raw`. Check in Dashboard → Storage that both exist and are **private** (not public buckets). Do not create other buckets.
 
 ### 4.9 Optional: compendium import **[OWNER APPROVAL]**
-Profiles are published only by `npm run compendium:import -- --apply` with a local `COMPENDIUM_DATABASE_URL`. The texts are unreviewed drafts and the artwork rights are marked "Confirm rights before public release". Do not run it until both are resolved. Run `--dry-run` first. Without the import the compendium shows the species register only.
+Profiles are published only by `npm run compendium:import -- --apply` with a local `COMPENDIUM_DATABASE_URL`. The texts are unreviewed drafts and the only open artwork item is the owner's check that no external reference images were used (see `compendium-publication.md`). Do not run it until both are resolved. Run `--dry-run` first. Without the import the compendium shows the species register only.
 
 ## 5. Vercel
 
