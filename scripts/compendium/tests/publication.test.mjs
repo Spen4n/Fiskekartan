@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 import { openFl5Lab } from '../../../supabase/tests/property/fl5Lab.ts'
 import { loadCatalog } from '../catalog.mjs'
 import { importCatalog } from '../publication.mjs'
-import { pixels, pilotDrafts, sample, save, workspace } from './fixtures.mjs'
+import { approvedSample, pixels, pilotDrafts, sample, save, workspace } from './fixtures.mjs'
 
 const run = promisify(execFile)
 const prefix = 'b1-' + randomUUID()
@@ -33,9 +33,9 @@ after(async () => {
     await sql.end()
   }
 })
-async function fixture(t, suffix) {
+async function fixture(t, suffix, make = sample) {
   const root = await workspace(t),
-    d = sample(prefix + '-' + suffix)
+    d = make(prefix + '-' + suffix)
   activeSlugs.add(d.slug)
   await save(root, d)
   return { root, d, publicDir: resolve(root, 'out') }
@@ -101,7 +101,7 @@ test('an incomplete or invalid revision preserves the public release', async (t)
   await save(f.root, f.d)
   assert.equal((await perform(f))[0].action, 'draft')
   assert.equal((await profile(id)).description, 'Synthetic description')
-  f.d.status = 'reviewed'
+  f.d.status = 'verified'
   await save(f.root, f.d)
   await assert.rejects(perform(f), /review/)
   assert.equal((await profile(id)).revision, 1)
@@ -219,4 +219,66 @@ test('an existing registry draft cannot be silently promoted', async (t) => {
     values(${f.d.slug},${f.d.scientificName},'Held','Held','draft') returning species_id`
   await assert.rejects(perform(f), /not approved/)
   assert.equal(await profile(r.species_id), null)
+})
+
+test('a draft is never published, even with a complete review block', async (t) => {
+  const f = await fixture(t, 'never-draft')
+  Object.assign(f.d, { status: 'draft' })
+  f.d.assets.plate.status = 'temporary'
+  await save(f.root, f.d)
+  const [r] = await perform(f)
+  assert.equal(r.action, 'draft')
+  assert.equal((await sql`select 1 from public.species where slug=${f.d.slug}`).length, 0)
+})
+test('approved publishes without a facts review and verified exposes its date but never a reviewer', async (t) => {
+  const a = await fixture(t, 'approved', approvedSample),
+    v = await fixture(t, 'verified')
+  const [{ speciesId: ida }] = await perform(a)
+  const [{ speciesId: idv }] = await perform(v)
+  const pa = await profile(ida),
+    pv = await profile(idv)
+  assert.equal(pa.readiness, 'approved')
+  assert.equal(pa.factsReviewedOn, null)
+  assert.equal(pa.artReviewedOn, '2026-11-30')
+  assert.equal(pv.readiness, 'verified')
+  assert.equal(pv.factsReviewedOn, '2026-11-30')
+  const [row] = await sql`select fact_review_method,published_on::text as published_on from private.compendium_publications where species_id=${idv}`
+  assert.equal(row.fact_review_method, 'Compared with synthetic sources')
+  assert.equal(row.published_on, '2026-12-01')
+  assert.doesNotMatch(JSON.stringify([pa, pv]), /Private|reviewer|publisher/)
+})
+test('approved to verified needs a revision bump, updates in place and keeps the profile readable', async (t) => {
+  const f = await fixture(t, 'upgrade', approvedSample)
+  const [{ speciesId: id }] = await perform(f)
+  const [before] = await sql`select xmin::text as generation from private.compendium_publications where species_id=${id}`
+  Object.assign(f.d, { status: 'verified' })
+  f.d.review.facts = sample().review.facts
+  await save(f.root, f.d)
+  await assert.rejects(perform(f), /revision/)
+  assert.equal((await profile(id)).readiness, 'approved')
+  f.d.revision = 2
+  await save(f.root, f.d)
+  assert.equal((await perform(f))[0].action, 'update')
+  const after = await profile(id)
+  assert.equal(after.readiness, 'verified')
+  assert.equal(after.factsReviewedOn, '2026-11-30')
+  assert.equal(after.revision, 2)
+  assert.equal((await sql`select 1 from public.species where slug=${f.d.slug}`).length, 1)
+  assert.notEqual(
+    (await sql`select xmin::text as generation from private.compendium_publications where species_id=${id}`)[0].generation,
+    before.generation
+  )
+})
+test('verified to approved with a revision bump clears the fact-check data', async (t) => {
+  const f = await fixture(t, 'downgrade')
+  const [{ speciesId: id }] = await perform(f)
+  Object.assign(f.d, { status: 'approved', revision: 2 })
+  f.d.review.facts = null
+  await save(f.root, f.d)
+  await perform(f)
+  const current = await profile(id)
+  assert.equal(current.readiness, 'approved')
+  assert.equal(current.factsReviewedOn, null)
+  const [row] = await sql`select fact_review_method from private.compendium_publications where species_id=${id}`
+  assert.equal(row.fact_review_method, null)
 })

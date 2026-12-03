@@ -5,7 +5,7 @@ import { readFile, readdir, writeFile, unlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { installArtwork, sha256 } from '../artwork.mjs'
 import { loadCatalog } from '../catalog.mjs'
-import { pixels, pilotDrafts, sample, save, workspace } from './fixtures.mjs'
+import { approvedSample, pixels, pilotDrafts, sample, save, workspace } from './fixtures.mjs'
 
 test('shipped pilot identities match their FL6 register sources', async () => {
   const entries = new Map((await loadCatalog(resolve('compendium'))).map(({ data }) => [data.slug, data]))
@@ -55,6 +55,63 @@ test('reviewed assets have stable public paths, decoded dimensions and illustrat
   assert.equal((await loadCatalog(root))[0].fingerprint, e.fingerprint)
 })
 const bad = [
+  [
+    'reviewed status',
+    (d) => {
+      d.status = 'reviewed'
+    },
+    /status 'reviewed' is no longer supported; use 'approved' or 'verified'/
+  ],
+  [
+    'verified without a facts review',
+    (d) => {
+      d.review.facts = null
+    },
+    /facts review/
+  ],
+  [
+    'verified without a fact-check method',
+    (d) => {
+      d.review.facts.method = ''
+    },
+    /method/
+  ],
+  [
+    'verified facts without method field',
+    (d) => {
+      delete d.review.facts.method
+    },
+    /method/
+  ],
+  [
+    'approved without publication review',
+    (d) => {
+      d.status = 'approved'
+      delete d.review.publication
+    },
+    /publication/
+  ],
+  [
+    'verified with null publication review',
+    (d) => {
+      d.review.publication = null
+    },
+    /publication/
+  ],
+  [
+    'invalid publication date',
+    (d) => {
+      d.review.publication.date = '2026-02-31'
+    },
+    /date/
+  ],
+  [
+    'unknown publication field',
+    (d) => {
+      d.review.publication.role = 'x'
+    },
+    /unknown field/
+  ],
   [
     'review',
     (d) => {
@@ -197,6 +254,26 @@ for (const [label, change, expected] of bad)
     await save(root, d)
     await assert.rejects(loadCatalog(root), expected)
   })
+test('approved status publishes without a facts review and keeps every other publication check', async (t) => {
+  const root = await workspace(t),
+    d = approvedSample()
+  await save(root, d)
+  const [e] = await loadCatalog(root)
+  assert.equal(e.data.status, 'approved')
+  assert.match(e.fingerprint, /^[0-9a-f]{64}$/)
+  d.facts.family = { text: null, gap: null }
+  await save(root, d)
+  await assert.rejects(loadCatalog(root), /explanation/)
+})
+test('drafts need no publication review and keep validating', async (t) => {
+  const root = await workspace(t),
+    d = sample()
+  Object.assign(d, { status: 'draft' })
+  d.review = { facts: null, art: null }
+  d.assets.plate.status = 'temporary'
+  await save(root, d)
+  assert.equal((await loadCatalog(root))[0].data.status, 'draft')
+})
 test('missing artwork and corrupt compressed pixels are rejected even with a matching digest', async (t) => {
   const root = await workspace(t),
     d = sample()

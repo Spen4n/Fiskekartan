@@ -1,6 +1,6 @@
 -- Disposable data, rolled back even when the catalogue already has real articles.
 begin;
-select plan(22);
+select plan(31);
 select is((select count(*) from private.compendium_taxa t join public.species s using(species_id)
   where (s.slug,t.authority,t.taxon_key) in (('gadda','gbif','2346633'),('roding','gbif','4284021'),('torsk','gbif','8084280'))),
   3::bigint,'the existing pilot register identities are known before the first publication');
@@ -25,7 +25,11 @@ select throws_ok(format('insert into private.compendium_regions values (%s,''glo
 select throws_ok(format('insert into private.compendium_waters values (%s,''both'')',:a),'23514',null,'Both is a UI filter');
 select throws_ok(format('insert into public.species_aliases(species_id,lang,alias,is_preferred) values (%s,''de'',''Andere'',true)',:a),
  '23505',null,'one preferred name per language');
-set local role anon;
+update private.compendium_publications set readiness='verified',fact_review_method='Synthetic fact check' where species_id=:b;
+select throws_ok(format('update private.compendium_publications set facts_reviewed_on=null where species_id=%s',:b),'23514',null,'verified needs a fact-check date');
+select throws_ok(format('update private.compendium_publications set fact_review_method=''  '' where species_id=%s',:b),'23514',null,'verified needs a non-empty fact-check method');
+select throws_ok(format('update private.compendium_publications set readiness=''reviewed'' where species_id=%s',:b),'23514',null,'only approved and verified exist');
+select lives_ok(format('update private.compendium_publications set facts_reviewed_on=null where species_id=%s',:a),'approved allows a missing facts review');set local role anon;
 select is((select species_id from public.list_compendium_species(:a-1,1)),:a,'guest can browse a publication');
 select is((select species_id from public.list_compendium_species(:a,1)),:b,'keyset pagination');
 select is(public.get_compendium_profile(:held),null::jsonb,'registered species without publication hidden');
@@ -38,7 +42,11 @@ select is(public.get_compendium_profile(:a)->'regions','["asia","europe"]'::json
 select is(public.get_compendium_profile(:a)->'water_types','["freshwater","saltwater"]'::jsonb,'two habitats share one identity');
 select ok((public.get_compendium_profile(:a)->'aliases') @> '[{"lang":"en","name":"Alias A"}]'::jsonb,'registered aliases in index');
 select ok(not (public.get_compendium_profile(:a) ?| array['fingerprint','reviewer','owner_id','pin_id','taxon_key']),'internal and pin fields excluded');
-select throws_ok('select * from private.compendium_publications','42501',null,'guest cannot read editorial storage directly');
+select is(public.get_compendium_profile(:a)->>'readiness','approved','approved readiness is exposed');
+select is(public.get_compendium_profile(:a)->'factsReviewedOn','null'::jsonb,'approved without a facts review has no fact-check date');
+select is(public.get_compendium_profile(:b)->>'readiness','verified','verified readiness is exposed');
+select is(public.get_compendium_profile(:b)->>'factsReviewedOn',current_date::text,'verified exposes its fact-check date');
+select ok(not (public.get_compendium_profile(:b) ?| array['by','method','factReviewMethod','fact_review_method','published_on','publishedOn']),'reviewer and method details are not exposed');select throws_ok('select * from private.compendium_publications','42501',null,'guest cannot read editorial storage directly');
 select throws_ok('select * from private.compendium_taxa','42501',null,'guest cannot access editorial taxon mapping');
 select ok(not has_table_privilege('anon','public.species','insert'),'guest cannot create a species');
 reset role;

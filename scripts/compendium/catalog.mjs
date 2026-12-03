@@ -15,6 +15,7 @@ const groups = [
   'distributionHabitat',
   'preferredBaits'
 ]
+const statuses = ['draft', 'approved', 'verified']
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const langPattern = /^[a-z]{2}$/
 function requireValue(ok, message) {
@@ -74,8 +75,10 @@ function stable(value) {
 }
 function identity(d) {
   requireValue(
-    d.schemaVersion === 1 && ['draft', 'reviewed'].includes(d.status),
-    'Unsupported schemaVersion or status'
+    d.schemaVersion === 1 && statuses.includes(d.status),
+    d.status === 'reviewed'
+      ? "status 'reviewed' is no longer supported; use 'approved' or 'verified'"
+      : 'Unsupported schemaVersion or status'
   )
   requireValue(
     Number.isSafeInteger(d.revision) && d.revision > 0 && d.revision <= 2147483647,
@@ -134,12 +137,31 @@ function content(d, reviewed) {
     if (reviewed || d[key] !== null) text(d[key], key)
   choices(d.regions, regions, 'regions', reviewed)
   choices(d.waterTypes, waters, 'waterTypes', reviewed)
-  record(d.review, 'review', ['facts', 'art'])
-  for (const [key, review] of Object.entries(d.review)) {
-    if (!reviewed && review === null) continue
-    record(review, key + ' review', ['by', 'date'])
-    text(review.by, 'reviewer')
-    date(review.date, key + ' review')
+  record(d.review, 'review')
+  const hasPublication = Object.hasOwn(d.review, 'publication')
+  record(d.review, 'review', hasPublication ? ['facts', 'art', 'publication'] : ['facts', 'art'])
+  const { facts, art, publication } = d.review
+  if (art !== null || reviewed) {
+    record(art, 'art review', ['by', 'date'])
+    text(art.by, 'reviewer')
+    date(art.date, 'art review')
+  }
+  if (publication != null || reviewed) {
+    requireValue(publication != null, 'Published status needs review.publication {by, date}')
+    record(publication, 'publication review', ['by', 'date'])
+    text(publication.by, 'reviewer')
+    date(publication.date, 'publication review')
+  }
+  if (d.status === 'verified') {
+    requireValue(facts !== null, 'Verified status needs a facts review {by, date, method}')
+    record(facts, 'facts review', ['by', 'date', 'method'])
+  } else if (facts !== null) {
+    record(facts, 'facts review', Object.hasOwn(facts, 'method') ? ['by', 'date', 'method'] : ['by', 'date'])
+  }
+  if (facts !== null) {
+    text(facts.by, 'reviewer')
+    date(facts.date, 'facts review')
+    if (Object.hasOwn(facts, 'method')) text(facts.method, 'facts review method')
   }
   array(d.preferredBaits, 'preferredBaits')
   for (const bait of d.preferredBaits) {
@@ -191,7 +213,7 @@ async function prepare(d, root, previewDrafts) {
     'assets'
   ])
   identity(d)
-  const reviewed = d.status === 'reviewed'
+  const reviewed = d.status !== 'draft'
   content(d, reviewed)
   const hasBand = Object.hasOwn(d.image, 'subjectBand')
   record(d.image, 'image', hasBand ? ['desktop', 'mobile', 'focus', 'subjectBand'] : ['desktop', 'mobile', 'focus'])

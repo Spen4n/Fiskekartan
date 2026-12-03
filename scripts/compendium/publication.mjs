@@ -14,12 +14,12 @@ async function planEntry(tx, entry, apply) {
     throw new Error(d.slug + ': conflicting registry identity; check the slug, scientific name and taxon')
   if (
     row?.taxon_key &&
-    (d.taxon || d.status === 'reviewed') &&
+    (d.taxon || d.status !== 'draft') &&
     (row.authority !== d.taxon?.authority || row.taxon_key !== d.taxon?.key)
   )
     throw new Error(d.slug + ': existing taxon identity differs')
   let action = 'draft'
-  if (d.status === 'reviewed') {
+  if (d.status !== 'draft') {
     if (row && row.status !== 'approved')
       throw new Error(d.slug + ': existing registry species is not approved')
     if (
@@ -71,8 +71,11 @@ async function publish(tx, { entry, row }) {
     revision: d.revision,
     fingerprint,
     has_swedish_name: hasSwedish,
-    facts_reviewed_on: d.review.facts.date,
+    readiness: d.status,
+    facts_reviewed_on: d.review.facts?.date ?? null,
+    fact_review_method: d.review.facts?.method ?? null,
     art_reviewed_on: d.review.art.date,
+    published_on: d.review.publication.date,
     facts: tx.json(d.facts),
     description: d.description,
     distribution_habitat: d.distributionHabitat,

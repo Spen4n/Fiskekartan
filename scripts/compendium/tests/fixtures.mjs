@@ -16,7 +16,7 @@ export async function workspace(t) {
 export function sample(slug = 'b1-fixture') {
   return {
     schemaVersion: 1,
-    status: 'reviewed',
+    status: 'verified',
     revision: 1,
     slug,
     scientificName: 'Test species ' + slug,
@@ -59,8 +59,9 @@ export function sample(slug = 'b1-fixture') {
       }
     ],
     review: {
-      facts: { by: 'Private test reviewer', date: '2026-11-30' },
-      art: { by: 'Private art reviewer', date: '2026-11-30' }
+      facts: { by: 'Private test reviewer', date: '2026-11-30', method: 'Compared with synthetic sources' },
+      art: { by: 'Private art reviewer', date: '2026-11-30' },
+      publication: { by: 'Private publisher', date: '2026-12-01' }
     },
     image: { desktop: 'plate', mobile: null, focus: [0.5, 0.3] },
     assets: {
@@ -74,6 +75,13 @@ export function sample(slug = 'b1-fixture') {
       }
     }
   }
+}
+// Cleared for publication, facts not separately checked.
+export function approvedSample(slug = 'b1-fixture') {
+  const d = sample(slug)
+  d.status = 'approved'
+  d.review.facts = null
+  return d
 }
 export async function save(root, d) {
   await writeFile(resolve(root, 'species', d.slug + '.json'), JSON.stringify(d))
