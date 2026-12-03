@@ -1,4 +1,4 @@
-﻿# Local testing notes
+# Local testing notes
 
 ## Creating users
 
@@ -30,11 +30,13 @@ Local setup (after `npm run db:start` and after every `supabase db reset`, which
 ./scripts/setup-local-storage-worker.ps1
 ```
 
-The script reads the service key from `npx supabase status -o env` at run time and pipes it to `psql` over stdin. It never writes the key to a file. The function URL inside the Docker network is `http://kong:8000/functions/v1/storage-worker`.
+The script reads the **secret key** (`SECRET_KEY`, `sb_secret_...`) from `npx supabase status -o env` at run time and pipes it to `psql` over stdin. The tick sends it on the `apikey` header; the worker rejects the legacy `SERVICE_ROLE_KEY` JWT, the publishable key and any key on `Authorization`. After pulling the migration `20261202090000_storage_worker_apikey.sql` apply it (`npx supabase migration up`) and run the script again, because an older Vault value holds the legacy JWT. It never writes the key to a file. The function URL inside the Docker network is `http://kong:8000/functions/v1/storage-worker`.
 
 If the edge runtime does not see a new function directory, run `npx supabase stop` and `npm run db:start`. `docker restart supabase_edge_runtime_Fishingproject` restarts the worker.
 
-Hosted project: store the project's function URL and the key that the function sees as `SUPABASE_SERVICE_ROLE_KEY` in the Vault under the same two names (SQL editor: `select vault.create_secret('<value>', 'storage_worker_service_key')`). The function rejects any other bearer token with 401.
+Hosted project: store the project's function URL and its default secret key (`sb_secret_...`) in the Vault under the same two names (SQL editor: `select vault.create_secret('<value>', 'storage_worker_service_key')`; see the launch runbook, sections 4.6 and 4.7). The function rejects every other key with 401.
+
+Authentication tests (disposable stack only, created with `scripts/New-FL5TestStack.ps1`): set `FL5_TEST_DB_URL` to `postgresql://postgres:postgres@127.0.0.1:55322/postgres` and `FL5_TEST_STACK` to the test directory, then run `npx vitest run --config vitest.db.config.ts supabase/tests/property/storageWorkerAuth.test.ts`. The test reads the keys at run time and never writes them to a file.
 
 ## Try sign-in in the web app
 1. Start the local stack: `npm run db:start`.

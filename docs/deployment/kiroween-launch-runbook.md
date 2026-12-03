@@ -95,21 +95,40 @@ npx supabase functions deploy process-upload  --project-ref <NEW_PROJECT_REF>
 npx supabase functions deploy storage-worker  --project-ref <NEW_PROJECT_REF>
 ```
 
-`supabase/config.toml` sets `verify_jwt = true` for `request-upload` and `process-upload`, and `verify_jwt = false` for `storage-worker` (it checks the service key itself and answers 401 to anything else). Confirm the same in Dashboard → Edge Functions after deploy.
+`supabase/config.toml` sets `verify_jwt = true` for `request-upload` and `process-upload`, and `verify_jwt = false` for `storage-worker` (it checks the project's default secret key on the `apikey` header itself and answers 401 to anything else, including the publishable key and a key sent as `Authorization: Bearer`). Confirm the same in Dashboard → Edge Functions after deploy.
 
 ### 4.6 Vault secrets for the deletion queue **[OWNER APPROVAL]**
 Without them the `storage-worker-tick` cron job does nothing and deleted images are never removed from storage. SQL editor TEMPLATE (placeholders only; paste real values only in the editor, never in a file or chat):
 
 ```sql
 select vault.create_secret('https://<NEW_PROJECT_REF>.supabase.co/functions/v1/storage-worker', 'storage_worker_url');
-select vault.create_secret('<VALUE THE FUNCTION SEES AS SUPABASE_SERVICE_ROLE_KEY>', 'storage_worker_service_key');
+select vault.create_secret('<DEFAULT sb_secret_ KEY OF THE PROJECT>', 'storage_worker_service_key');
 ```
 
-The function rejects any other bearer token. See the key model check next.
+The secret name keeps the word "service_key" for history; its value is now the project's **default secret key** (`sb_secret_...`, Dashboard → Project Settings → API Keys → Secret keys → `default`). The tick sends it on the `apikey` header (migration `20261202090000_storage_worker_apikey.sql`). The function rejects a legacy `service_role` JWT, the publishable key and any key on `Authorization`. To replace an existing value use `select vault.update_secret((select id from vault.secrets where name = 'storage_worker_service_key'), '<DEFAULT sb_secret_ KEY>');`. See the key model check next, which also gives the rollout order.
 
-### 4.7 Key model check
-Hosted projects now offer publishable/secret keys next to the legacy `anon`/`service_role` JWT keys. The functions read `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Verify on the new project that these are injected (Dashboard → Edge Functions → Secrets lists them) and that a function call works (checklist: photo upload). If the project only has the new key model, the legacy names may hold different formats: test `request-upload`, `process-upload` and the worker tick before relying on them. Whatever value the function sees as `SUPABASE_SERVICE_ROLE_KEY` is the one the Vault must hold. Never put it in Vercel or any `VITE_*` variable.
+### 4.7 Key model check and rollout order **[OWNER APPROVAL]**
+Hosted projects offer publishable/secret keys (`sb_publishable_...`, `sb_secret_...`) next to the legacy `anon`/`service_role` JWT keys. Edge Functions receive `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS` automatically (JSON, e.g. `{"default":"sb_secret_..."}`). The functions read the `default` entry. `request-upload` and `process-upload` fall back to the legacy `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_ANON_KEY` only when the new variable is absent (transition code in `supabase/functions/_shared/keys.ts`, remove it after the cut-over). `storage-worker` has no legacy fallback. Never put any key in Vercel or a `VITE_*` variable other than the publishable key.
 
+Rollout order (each step is a cloud action, so each needs owner approval):
+1. Deploy the updated functions (4.5). Until step 3 is done the worker answers 401 to the old Bearer tick; deletion jobs stay due and are retried every minute, nothing is lost.
+2. Apply the new migration (`supabase db push` as in section 4.3 for this project).
+3. Set or replace the Vault secret `storage_worker_service_key` with the default `sb_secret_` key (4.6).
+4. Verify the tick (below).
+5. Only then consider disabling the legacy `anon`/`service_role` keys (Dashboard → API Keys → Legacy). Before that, re-run the verification and the upload smoke test (checklist step 10 and the photo upload).
+
+Verify the tick (SQL editor, owner approval; never paste the key into chat or files). Use a spot with a photo you can delete, or a test spot:
+```sql
+select jobname, schedule, command from cron.job where jobname = 'storage-worker-tick';  -- command must be: select private.storage_worker_tick()
+select pg_get_functiondef('private.storage_worker_tick()'::regprocedure) like '%''apikey''%' as sends_apikey;  -- true
+select name, length(decrypted_secret) > 20 as has_value, left(decrypted_secret, 10) = 'sb_secret_' as is_secret_key from vault.decrypted_secrets where name in ('storage_worker_url', 'storage_worker_service_key');
+-- after deleting a photo in the app, wait 1-2 minutes:
+select status_code, created from net._http_response order by created desc limit 5;  -- 200, not 401
+select count(*) filter (where done_at is null) as open_jobs from public.storage_deletion_queue;  -- falls to 0
+```
+A `401` in `net._http_response` means the Vault value is not the default secret key (or the function is the old version). Do not read `decrypted_secret` fully in a shared screen.
+
+pg_net caveat: the key sits in the request headers. pg_net keeps a request in `net.http_request_queue` until it is sent (normally within a second) and keeps responses in `net._http_response` for `pg_net.ttl` (default 6 hours). Those two tables have default grants to every role, but the `net` schema is not exposed by the API (`api.schemas` is `public, graphql_public`; a test checks this). Never add `net` to the exposed schemas and never add SQL functions that return rows from `net.*`. The function does not echo the key in its responses.
 ### 4.8 Buckets
 Migrations create `pin-images` and `uploads-raw`. Check in Dashboard → Storage that both exist and are **private** (not public buckets). Do not create other buckets.
 

@@ -25,7 +25,9 @@ Companion to `kiroween-launch-runbook.md`. Tick each item and note the date. Ite
 - [ ] `supabase db push --dry-run` lists 34 migrations, then `db push` succeeded.
 - [ ] Extensions present, 5 cron jobs listed, `auth.users` trigger present.
 - [ ] Edge Functions deployed: `request-upload`, `process-upload`, `storage-worker` only. `e0-image-spike` not deployed.
-- [ ] Vault secrets `storage_worker_url` and `storage_worker_service_key` set.
+- [ ] Vault secrets `storage_worker_url` and `storage_worker_service_key` set. The key value is the project's **default `sb_secret_` key** (not the legacy `service_role` JWT); the tick sends it on the `apikey` header (migration `20261202090000_storage_worker_apikey.sql` applied).
+- [ ] Rollout order followed: functions deployed, migration applied, Vault secret set/replaced, tick verified (runbook 4.7). `net._http_response` shows 200 for the worker, not 401.
+- [ ] Legacy `anon`/`service_role` keys are disabled **only after** the tick verification and an upload smoke test (request-upload, process-upload) passed with the new keys. Re-test both afterwards.
 - [ ] Buckets `pin-images` and `uploads-raw` exist and are private.
 - [ ] Vercel project created from GitHub, env vars set for Production and Preview, first deploy is a Preview.
 
@@ -42,7 +44,7 @@ Browser console open for errors. Use a desktop and a phone.
 7. [ ] Make the pin public. A second judge account sees it on the map and in the popup, including the photo.
 8. [ ] The second judge favourites it. The copy appears in their spots.
 9. [ ] Delete the pin. Its photos disappear for the owner.
-10. [ ] Deletion queue drains: within a few minutes the image files are gone from Storage (Dashboard → Storage), and the queue is empty. If not, check the Vault secrets and the `storage-worker-tick` cron history (`select * from cron.job_run_details order by start_time desc limit 5;`).
+10. [ ] Deletion queue drains: within a few minutes the image files are gone from Storage (Dashboard → Storage), and the queue is empty. If not, check that the Vault value is the default `sb_secret_` key (a 401 in `net._http_response` means it is not), the Vault secrets and the `storage-worker-tick` cron history (`select * from cron.job_run_details order by start_time desc limit 5;`).
 11. [ ] Area (restricted area) panel opens on a marked area.
 12. [ ] Profile: own profile, popular spots, edit pin design, another user's public profile.
 13. [ ] A judge account shows **no** admin menu or moderation entry.
