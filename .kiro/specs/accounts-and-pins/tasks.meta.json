@@ -440,16 +440,6 @@
     ],
     "26.11 Build the reusable pin popup (D-48)": [
       {
-        "executionId": "b92d1fd0-9aea-4953-a057-443ef69aad3b",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796165375514
-      },
-      {
-        "executionId": "714f680b-f153-4135-a9a5-8e2b875b4ee0",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796175469434
-      },
-      {
         "executionId": "a020ea98-3e9f-4dcb-abc9-4c8eb6340f9a",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1796210571749
@@ -488,19 +478,19 @@
         "executionId": "3240c976-9b67-415a-acd6-20553c4bc5ef",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1796321755043
+      },
+      {
+        "executionId": "6548ed85-3cfe-4265-8784-d9029ae6796d",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796322188566
+      },
+      {
+        "executionId": "6548ed85-3cfe-4265-8784-d9029ae6796d",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796324094443
       }
     ],
     "26.8 Build the profile and settings UI": [
-      {
-        "executionId": "2f0d6a05-ef9d-49fd-9cdc-3d0d15e2aa61",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796181157059
-      },
-      {
-        "executionId": "2f0d6a05-ef9d-49fd-9cdc-3d0d15e2aa61",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796185873923
-      },
       {
         "executionId": "a020ea98-3e9f-4dcb-abc9-4c8eb6340f9a",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
@@ -540,29 +530,19 @@
         "executionId": "3240c976-9b67-415a-acd6-20553c4bc5ef",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1796321749848
+      },
+      {
+        "executionId": "6548ed85-3cfe-4265-8784-d9029ae6796d",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796322188277
+      },
+      {
+        "executionId": "6548ed85-3cfe-4265-8784-d9029ae6796d",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796324089111
       }
     ],
     "28.1 Prepare the GDPR review document": [
-      {
-        "executionId": "d4f088c2-8edc-4c28-9a5d-91035df63398",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796317122382
-      },
-      {
-        "executionId": "d4f088c2-8edc-4c28-9a5d-91035df63398",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796317127409
-      },
-      {
-        "executionId": "74e15ff0-cfe5-4c99-bb87-3a6e95ca185a",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796318212555
-      },
-      {
-        "executionId": "74e15ff0-cfe5-4c99-bb87-3a6e95ca185a",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796318228367
-      },
       {
         "executionId": "74e15ff0-cfe5-4c99-bb87-3a6e95ca185a",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
@@ -592,6 +572,26 @@
         "executionId": "3240c976-9b67-415a-acd6-20553c4bc5ef",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1796321667357
+      },
+      {
+        "executionId": "6548ed85-3cfe-4265-8784-d9029ae6796d",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796322183319
+      },
+      {
+        "executionId": "6548ed85-3cfe-4265-8784-d9029ae6796d",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796322188775
+      },
+      {
+        "executionId": "6548ed85-3cfe-4265-8784-d9029ae6796d",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796323867856
+      },
+      {
+        "executionId": "6548ed85-3cfe-4265-8784-d9029ae6796d",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796323873415
       }
     ]
   }
