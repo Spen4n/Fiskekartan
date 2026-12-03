@@ -30,15 +30,15 @@ import { LOCAL_DB_URL, asUser, clearAuth, createUser, expectError, sql, withRoll
 import { deleteTestRows, findTestRows } from './testCleanup.ts'
 
 // ---- stack access and Storage helpers --------------------------------------------------------
-type Stack = { API: string; ANON: string; SERVICE: string }
+type Stack = { API: string; ANON: string; SERVICE: string; SECRET: string }
 let stackEnv: Stack | null = null
 function stack(): Stack {
   if (stackEnv) return stackEnv
   const env = Object.fromEntries(
     execSync('npx supabase status -o env', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().split(/\r?\n/)
       .map((l) => /^([A-Z0-9_]+)="?(.*?)"?$/.exec(l)).filter((m): m is RegExpExecArray => !!m).map((m) => [m[1], m[2]]))
-  const s = { API: env.API_URL, ANON: env.ANON_KEY, SERVICE: env.SERVICE_ROLE_KEY }
-  if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(s.API) || !s.ANON || !s.SERVICE) throw new Error('local Supabase stack not running')
+  const s = { API: env.API_URL, ANON: env.ANON_KEY, SERVICE: env.SERVICE_ROLE_KEY, SECRET: env.SECRET_KEY }
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(s.API) || !s.ANON || !s.SERVICE || !s.SECRET) throw new Error('local Supabase stack not running')
   return (stackEnv = s)
 }
 
@@ -781,8 +781,9 @@ describe('real Edge Function scripts (task 18.11 c, d, e)', () => {
     for (let round = 0; round < 3; round++) {
       const ids = await failedImages(6, true)
       expect((await objectsOf(ids)).length, 'objects before').toBe(12)
-      const { SERVICE } = stack()
-      const runs = await Promise.all([0, 1].map(() => call('/functions/v1/storage-worker', { method: 'POST', token: SERVICE, json: {} })))
+      // The worker accepts the secret key on the apikey header only (not the legacy service_role JWT).
+      const { SECRET } = stack()
+      const runs = await Promise.all([0, 1].map(() => call('/functions/v1/storage-worker', { method: 'POST', headers: { apikey: SECRET }, json: {} })))
       const counts = runs.map((r) => { expect(r.status, r.body.toString('utf8')).toBe(200); return jsonOf(r) as Record<string, number> })
       expect(counts.reduce((s, c) => s + c.failed + c.stale + c.refused, 0), JSON.stringify(counts)).toBe(0)
       const jobs = await sql`select job_id, attempts, done_at from public.storage_deletion_queue where image_id = any(${ids}::uuid[])`

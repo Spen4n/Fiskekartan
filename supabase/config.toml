@@ -428,15 +428,17 @@ enabled = true
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
-# storage-worker is called by pg_cron/pg_net with the service-role key. verify_jwt is off
-# because the platform check accepts ANY valid project JWT (including anon and user tokens)
-# and does not understand the new non-JWT secret keys; the function itself compares the
-# bearer token with SUPABASE_SERVICE_ROLE_KEY and rejects everything else with 401.
+# storage-worker is called by pg_cron/pg_net with the project's default SECRET key (sb_secret_...)
+# on the apikey header. verify_jwt is off because the secret key is not a JWT, and because the
+# platform check accepts ANY valid project key or JWT (publishable, anon, user tokens). The function
+# itself compares the apikey header with SUPABASE_SECRET_KEYS (default) in constant time and
+# rejects everything else with 401 before touching the database (supabase/functions/storage-worker).
 [functions.storage-worker]
 verify_jwt = false
 
 # process-upload and request-upload are called by signed-in users with their own JWT, so the
-# platform JWT check (verify_jwt) stays on. Both functions validate the JWT again with
+# platform JWT check (verify_jwt) stays on. NOTE: verify_jwt also lets publishable and secret API keys
+# through, so the platform check alone does not prove a user. Both functions validate the JWT again with
 # auth.getUser and check that the caller owns the pin or image before doing anything.
 [functions.process-upload]
 verify_jwt = true

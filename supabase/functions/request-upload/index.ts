@@ -16,6 +16,7 @@
 // supabase.storage.from('uploads-raw').uploadToSignedUrl(path, token, file).
 // Tokens and JWTs are never logged.
 import { createClient } from '@supabase/supabase-js'
+import { privilegedKeyWithLegacyFallback, publicKeyWithLegacyFallback } from '../_shared/keys.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const RAW_PATH_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}$/i
@@ -45,8 +46,8 @@ async function handle(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
 
   const url = Deno.env.get('SUPABASE_URL')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+  const serviceKey = privilegedKeyWithLegacyFallback()
+  const anonKey = publicKeyWithLegacyFallback()
   if (!url || !serviceKey || !anonKey) return json(500, { error: 'not_configured' })
 
   const jwt = /^Bearer\s+(.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1]

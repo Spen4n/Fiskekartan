@@ -16,6 +16,7 @@
 // check accepts. The function validates the JWT again with auth.getUser (checks the session is
 // still valid) and then compares the caller with the image's uploader.
 import { createClient } from '@supabase/supabase-js'
+import { privilegedKeyWithLegacyFallback } from '../_shared/keys.ts'
 import * as jd from '@jsquash/jpeg/decode.js'
 import * as pd from '@jsquash/png/decode.js'
 import * as wd from '@jsquash/webp/decode.js'
@@ -125,7 +126,7 @@ async function handle(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
 
   const url = Deno.env.get('SUPABASE_URL')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const serviceKey = privilegedKeyWithLegacyFallback()
   if (!url || !serviceKey) return json(500, { error: 'not_configured' })
 
   const jwt = /^Bearer\s+(.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1]

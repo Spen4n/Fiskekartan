@@ -4,10 +4,14 @@
 // Claims due deletion jobs, deletes the objects idempotently (a missing object counts as
 // deleted) and reports each job back with finish, fail or refuse.
 //
-// Access: only a caller that presents the project's service-role key may run it
-// (verify_jwt is false in config.toml, see the comment there). The key is read from the
-// environment, never hard-coded. Tokens, keys and signed URLs are never logged.
+// Access: only a caller that presents the project's default SECRET key (sb_secret_...) on the
+// pikey header may run it. verify_jwt is false in config.toml (see the comment there), so this
+// check is the only gate. New API keys are not JWTs: a key on Authorization: Bearer is never
+// accepted, and neither is a publishable key or a legacy service_role JWT. The key is read from
+// the environment (_shared/keys.ts), never hard-coded. Keys, headers and signed URLs are never
+// logged. No database call happens before the check succeeds.
 import { createClient } from '@supabase/supabase-js'
+import { secretKey } from '../_shared/keys.ts'
 
 const BATCH_SIZE = 20
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
@@ -89,12 +93,12 @@ Deno.serve(async (req) => {
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
   const url = Deno.env.get('SUPABASE_URL')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const serviceKey = secretKey()
   if (!url || !serviceKey) return json(500, { error: 'not_configured' })
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
 
-  const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1]
-  if (!bearer || !(await secretsMatch(bearer, serviceKey))) return json(401, { error: 'unauthorized' })
+  const given = req.headers.get('apikey')
+  if (!given || !(await secretsMatch(given, serviceKey))) return json(401, { error: 'unauthorized' })
 
   const sb = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
