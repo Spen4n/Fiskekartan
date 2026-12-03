@@ -25,6 +25,8 @@
     "test:compendium:browser": "node --test scripts/compendium/tests/browser.test.mjs",
     "test:compendium:preview": "node --test scripts/compendium/tests/preview.test.mjs",
     "compendium:import": "node scripts/compendium/import.mjs",
+    "compendium:prepare-publication": "node scripts/compendium/prepare-publication-copy.mjs",
+    "test:compendium:prepare": "node --test scripts/compendium/tests/prepare-publication-copy.test.mjs",
     "test:compendium": "node --test scripts/compendium/tests/catalog.test.mjs scripts/compendium/tests/editorial-server.test.mjs",
     "test:compendium:db": "node --test scripts/compendium/tests/publication.test.mjs"
   },
