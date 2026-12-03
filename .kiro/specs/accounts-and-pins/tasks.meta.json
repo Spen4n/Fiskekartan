@@ -440,16 +440,6 @@
     ],
     "26.11 Build the reusable pin popup (D-48)": [
       {
-        "executionId": "e8c55214-e121-4754-971d-f8653c4fe1b4",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1795286037632
-      },
-      {
-        "executionId": "d9926584-188b-4ece-88e1-17456caf34bd",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1795288581671
-      },
-      {
         "executionId": "159f779d-ccdd-4958-97f5-55a92574af90",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1795294195636
@@ -488,19 +478,19 @@
         "executionId": "cf8dfb86-d654-4a97-a0f7-21e30a92fedc",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1796257825851
+      },
+      {
+        "executionId": "adf678ec-1755-41cc-a8c7-f627a308e00e",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796314958154
+      },
+      {
+        "executionId": "74e15ff0-cfe5-4c99-bb87-3a6e95ca185a",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796318218028
       }
     ],
     "26.8 Build the profile and settings UI": [
-      {
-        "executionId": "43002a2b-a1af-4a91-9343-581053e6d7a8",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796151797122
-      },
-      {
-        "executionId": "43002a2b-a1af-4a91-9343-581053e6d7a8",
-        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
-        "timestamp": 1796161245209
-      },
       {
         "executionId": "b92d1fd0-9aea-4953-a057-443ef69aad3b",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
@@ -540,6 +530,16 @@
         "executionId": "cf8dfb86-d654-4a97-a0f7-21e30a92fedc",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1796257825588
+      },
+      {
+        "executionId": "adf678ec-1755-41cc-a8c7-f627a308e00e",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796314957938
+      },
+      {
+        "executionId": "74e15ff0-cfe5-4c99-bb87-3a6e95ca185a",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796318212758
       }
     ],
     "28.1 Prepare the GDPR review document": [
@@ -547,6 +547,36 @@
         "executionId": "a020ea98-3e9f-4dcb-abc9-4c8eb6340f9a",
         "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
         "timestamp": 1796210571936
+      },
+      {
+        "executionId": "d4f088c2-8edc-4c28-9a5d-91035df63398",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796317122382
+      },
+      {
+        "executionId": "d4f088c2-8edc-4c28-9a5d-91035df63398",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796317127409
+      },
+      {
+        "executionId": "74e15ff0-cfe5-4c99-bb87-3a6e95ca185a",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796318212555
+      },
+      {
+        "executionId": "74e15ff0-cfe5-4c99-bb87-3a6e95ca185a",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796318228367
+      },
+      {
+        "executionId": "74e15ff0-cfe5-4c99-bb87-3a6e95ca185a",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796320075948
+      },
+      {
+        "executionId": "74e15ff0-cfe5-4c99-bb87-3a6e95ca185a",
+        "chatSessionId": "sess_8d30e8b8-ab33-48aa-80ed-725190566e9b",
+        "timestamp": 1796320083126
       }
     ]
   }
