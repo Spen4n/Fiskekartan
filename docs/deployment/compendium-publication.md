@@ -1,5 +1,7 @@
 # Compendium publication (100 species)
 
+> Path placeholders: `<private-catalogue>` is the private 100-species catalogue folder (outside the repo); `<publication-copy>` is the generated publication copy folder (outside the repo). Use your own local paths.
+
 ## What was prepared
 
 - `scripts/compendium/prepare-publication-copy.mjs` (`npm run compendium:prepare-publication`) reads the private catalogue and writes a publication copy outside the repository. The private catalogue is never modified.
@@ -10,10 +12,10 @@
 
 ## Copy location and regeneration
 
-Copy: `C:\Users\adamj\Fiskekartan-100-publicering` (outside the repo, not committed).
+Copy: `<publication-copy>` (outside the repo, not committed).
 
 ```
-npm run compendium:prepare-publication -- --input C:\Users\adamj\Fiskekartan-100-privat --output C:\Users\adamj\Fiskekartan-100-publicering [--force]
+npm run compendium:prepare-publication -- --input <private-catalogue> --output <publication-copy> [--force]
 ```
 
 `FISKEKARTAN_PRIVATE_CATALOGUE` can replace `--input`. The script refuses an output inside the repo, one that overlaps the input, and a non-empty output without `--force`. It writes `README.md` and `manifest.json` (counts, per-slug SHA-256 of each output JSON).
@@ -32,7 +34,7 @@ npm run compendium:prepare-publication -- --input C:\Users\adamj\Fiskekartan-100
 
 1. Back up the cloud database.
 2. `supabase migration list` against the cloud project. Confirm `20261130030000`, `20261201090000` and `20261204090000` are applied in that order. Apply any missing ones first.
-3. Dry run with the cloud `COMPENDIUM_DATABASE_URL`: `npm run compendium:import -- --dry-run --input C:\Users\adamj\Fiskekartan-100-publicering`. Expect 100 `new` and ids 1-100. Stop on any `update`, duplicate or error.
+3. Dry run with the cloud `COMPENDIUM_DATABASE_URL`: `npm run compendium:import -- --dry-run --input <publication-copy>`. Expect 100 `new` and ids 1-100. Stop on any `update`, duplicate or error.
 4. Owner approves the dry-run result.
 5. `--apply` with the same input and `--public-dir public`. Images are already committed in the repo, so the apply should write no new files.
 6. Verify with the SQL checks from "Local verification" step 5 against the cloud.

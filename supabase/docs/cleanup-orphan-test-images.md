@@ -1,7 +1,7 @@
 # Cleanup plan: orphan test images and registry rows (local DB)
 
 **NOT EXECUTED — requires owner approval.** Findings come from read-only SELECTs on the local DB (2026-11-21, after the test fix in section 7 was verified).
-Owner: `ad_the_kingman@hotmail.com`, `auth.users.id = 7c76b84f-17a2-40ba-91a5-e0cec11af1c2` (the only user).
+Owner: `<owner-account-email>`, `auth.users.id = <owner-user-id>` (the only user).
 
 Nothing here has to be executed for the app or the tests to work. The debris is harmless now that the tests no longer create more (section 7). Section 2 lists the choices that need the owner's decision.
 
@@ -113,7 +113,7 @@ rollback;
 begin;
 set local lock_timeout = '15s';
 do $$
-declare owner uuid := '7c76b84f-17a2-40ba-91a5-e0cec11af1c2';
+declare owner uuid := '<owner-user-id>';
 begin
   if exists (select 1 from public.images i where i.uploader_id is not null
              and i.image_id in (select image_id from cleanup_backup.images)) then raise exception 'owner image'; end if;

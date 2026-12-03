@@ -2,8 +2,6 @@
 
 Fiskekartan is an interactive global fishing map with a game-inspired look (dark aquatic style with restrained bronze ornaments). The world globe is the main menu. Built for the Kiroween 2026 hackathon by a solo developer working with AI assistance (Kiro).
 
-> Draft README. Licence and public release details are open owner decisions, see `docs/deployment/kiroween-launch-runbook.md`.
-
 ## Features
 
 - Globe and map with a 3D archipelago relief style, zoom-dependent detail and restricted-area information.
