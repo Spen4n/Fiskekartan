@@ -52,6 +52,8 @@ export interface SpeciesProfile extends CatalogueEntry {
   preferredBaits: { category: string; description: string; illustration: CatalogueImage }[]
   artwork: { desktop: CatalogueImage; mobile: CatalogueImage | null; focus: [number, number]; subjectBand?: [number, number] }
   sources: { title: string; url: string; accessedOn: string; fields: string[] }[]
+  /** Absent for editorial-review drafts, which are not published. */
+  readiness?: 'approved' | 'verified'
   factsReviewedOn: string | null
   artReviewedOn: string | null
 }

@@ -125,14 +125,15 @@ export default function CompendiumProfile({
               </li>
             ))}
           </ul>
-          {p.factsReviewedOn && (
+          {p.readiness === 'approved' && <p>Approved for publication · not separately fact-checked</p>}
+          {p.readiness === 'verified' && p.factsReviewedOn && (
             <p>
-              Facts reviewed <time dateTime={p.factsReviewedOn}>{p.factsReviewedOn}</time>
+              Fact-checked <time dateTime={p.factsReviewedOn}>{p.factsReviewedOn}</time>
             </p>
           )}
           {p.artReviewedOn && (
             <p>
-              Artwork reviewed <time dateTime={p.artReviewedOn}>{p.artReviewedOn}</time>
+              Artwork visually reviewed <time dateTime={p.artReviewedOn}>{p.artReviewedOn}</time>
             </p>
           )}
           {[...credits].map((credit) => (

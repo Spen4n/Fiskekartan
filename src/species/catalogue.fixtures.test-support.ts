@@ -71,6 +71,7 @@ export function sampleProfile(e: CatalogueEntry): SpeciesProfile {
         fields: ['family'],
       },
     ],
+    readiness: 'verified',
     factsReviewedOn: '2026-11-30',
     artReviewedOn: null,
   }
