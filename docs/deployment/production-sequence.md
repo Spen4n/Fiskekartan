@@ -32,8 +32,10 @@ npx supabase db push --linked --dry-run     # must list ONLY the two files below
 #   20261203170000_service_role_images_select.sql
 #   20261204090000_compendium_readiness.sql
 npx supabase db push --linked               # owner approval first; confirm the prompt
-npx supabase migration list --linked        # expect 38 rows, all with a Remote value
+npx supabase migration list --linked        # expect 36 rows, all with a Remote value
 ```
+
+Status: applied on 2026-12-04. Production had 34 applied migrations before the push and 36 after it (latest `20261204090000`). Verified afterwards: `public.species` 100 rows, `private.compendium_publications` 0 rows, the three new columns present, `facts_reviewed_on` nullable, both new check constraints present, one `get_compendium_profile` overload that now returns `readiness`, `anon` execute on the profile and list functions unchanged, `service_role` SELECT on `public.images` granted, `anon` and `authenticated` still without SELECT on `public.images`, cron job `storage-worker-tick` active, 2 private storage buckets, 2 Vault secrets. The import (section c) has not been run.
 
 Both are additive and re-runnable (`GRANT` is idempotent, columns use `add column if not exists`, constraints are added only if missing, `create or replace` keeps the `get_compendium_profile(integer)` signature and grants). `facts_reviewed_on` becomes nullable. The cloud table has 0 publication rows, so the new `readiness` default `'approved'` rewrites nothing of value.
 
